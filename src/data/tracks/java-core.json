@@ -172,6 +172,154 @@
         "Tái sử dụng một `Stream` đã gọi terminal operation sẽ ném `IllegalStateException` (Stream chỉ tiêu thụ được 1 lần).",
         "Nhầm `orElse(compute())` với `orElseGet(() -> compute())`: `orElse` LUÔN chạy `compute()` ngay cả khi Optional có giá trị!"
       ]
+    },
+    {
+      "id": "java-note-oop-modifiers-keywords",
+      "topicId": "oop-object",
+      "title": "Access Modifiers, Từ khóa static / final & Overloading vs Overriding",
+      "summary": "Nắm chắc 4 mức **Access Modifiers** (`public`, `protected`, package-private, `private`) cùng ngữ nghĩa của `static` và `final` là nền tảng để đóng gói (Encapsulation) đúng và tránh lỗi biên dịch cơ bản trong Java.",
+      "keyPoints": [
+        "**Access Modifiers** theo mức độ mở tăng dần: `private` (chỉ trong class) → `default` / package-private (cùng package) → `protected` (cùng package + subclass ở package khác) → `public` (mọi nơi).",
+        "**`static`** gắn thuộc tính/method với **Class** thay vì từng instance — nạp 1 lần vào bộ nhớ khi class được load, nên không thể truy cập `this` hay biến instance trực tiếp từ `static` method.",
+        "**`final`** trên biến = hằng số (không gán lại tham chiếu); trên method = cấm subclass override; trên class = cấm kế thừa (ví dụ `String`, `Integer`).",
+        "**Overloading** xảy ra trong cùng class (khác danh sách tham số — Compile-time); **Overriding** xảy ra giữa lớp cha và lớp con (cùng chữ ký — Runtime Dynamic Dispatch)."
+      ],
+      "comparisonTable": {
+        "headers": ["Modifier", "Cùng Class", "Cùng Package", "Subclass (khác Package)", "Mọi nơi"],
+        "rows": [
+          ["`private`", "Có", "Không", "Không", "Không"],
+          ["`default` (không ghi)", "Có", "Có", "Không", "Không"],
+          ["`protected`", "Có", "Có", "Có", "Không"],
+          ["`public`", "Có", "Có", "Có", "Có"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Biến tham chiếu final vẫn thay đổi được nội dung bên trong Object",
+        "code": "final List<String> skills = new ArrayList<>();\nskills.add(\"Java\");       // Hợp lệ: sửa nội dung object\n// skills = new ArrayList<>(); // Lỗi biên dịch: không thể gán lại biến final"
+      },
+      "pitfalls": [
+        "Hiểu nhầm `final List<String>` là danh sách bất biến — `final` chỉ khóa **biến tham chiếu**, muốn bất biến phải dùng `List.of(...)` hoặc `Collections.unmodifiableList(...)`.",
+        "Nghĩ rằng có thể Override một `static` method — thực tế đó là **Method Hiding** (gọi theo kiểu khai báo lúc biên dịch, không đa hình)."
+      ]
+    },
+    {
+      "id": "java-note-primitives-wrappers",
+      "topicId": "string-memory",
+      "title": "Primitive Types, Wrapper Classes, Autoboxing & Array vs ArrayList",
+      "summary": "Java có 8 kiểu dữ liệu nguyên thủy (**Primitive**: `byte`, `short`, `int`, `long`, `float`, `double`, `char`, `boolean`) lưu giá trị trực tiếp và 8 lớp bao tương ứng (**Wrapper**: `Integer`, `Long`, `Boolean`...) dạng Object dùng cho Generics và Collections.",
+      "keyPoints": [
+        "**Primitive** không thể nhận `null`, tốn ít bộ nhớ và tính toán nhanh; **Wrapper** là Object (có thể `null`), dùng được trong `List<Integer>`, `Map<Long, User>`.",
+        "**Autoboxing**: trình biên dịch tự chuyển `int` → `Integer` (`Integer.valueOf(x)`); **Unboxing**: tự chuyển `Integer` → `int` (`x.intValue()`).",
+        "`IntegerCache` mặc định cache giá trị từ `-128` đến `127`, nên luôn so sánh Wrapper bằng `.equals()` thay vì `==`.",
+        "**Array (`int[]`)** có kích thước cố định và chứa được primitive; **`ArrayList<Integer>`** co giãn động, nhiều method tiện lợi nhưng chỉ chứa Object."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "Primitive (`int`, `long`...)", "Wrapper (`Integer`, `Long`...)"],
+        "rows": [
+          ["Giá trị mặc định (field)", "`0`, `false`, `\\u0000`", "`null`"],
+          ["Có thể chứa `null`?", "Không", "Có (cẩn thận `NullPointerException` khi unboxing)"],
+          ["Dùng trong Collections?", "Không trực tiếp", "Có (`List<Integer>`)"],
+          ["Hiệu năng & Bộ nhớ", "Nhanh, nhẹ (Stack / inline)", "Tốn bộ nhớ Heap + chi phí boxing/unboxing"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Bẫy NullPointerException khi Unboxing một Wrapper null",
+        "code": "Integer count = null;\n// int total = count + 1; // Ném NullPointerException do gọi count.intValue()!\nint safeTotal = (count != null ? count : 0) + 1;"
+      },
+      "pitfalls": [
+        "Thực hiện `Long sum = 0L;` rồi cộng dồn trong vòng lặp `for` 1 triệu lần — mỗi vòng tự tạo 1 `Long` mới (autoboxing) gây chậm và tốn RAM.",
+        "Unboxing một biến `Integer` đang `null` vào `int` gây `NullPointerException` bất ngờ."
+      ]
+    },
+    {
+      "id": "java-note-collections-sorting-generics",
+      "topicId": "collections-hashmap",
+      "title": "Sắp xếp (Comparable vs Comparator) & Java Generics cơ bản",
+      "summary": "**Generics** giúp kiểm tra kiểu dữ liệu ngay lúc biên dịch (type-safe) thay vì ép kiểu thủ công dễ lỗi lúc chạy, còn **`Comparable`** và **`Comparator`** là hai interface chuẩn để định nghĩa thứ tự sắp xếp cho đối tượng trong `List.sort()` hay `TreeSet`.",
+      "keyPoints": [
+        "**`Comparable<T>`** cài đặt ngay bên trong class (`compareTo(T o)`) để định nghĩa **1 thứ tự tự nhiên mặc định** (ví dụ `String` theo alphabet, `User` theo `id`).",
+        "**`Comparator<T>`** viết tách riêng bên ngoài (`compare(T a, T b)`) để tạo **nhiều tiêu chí sắp xếp linh hoạt** (theo tên, theo giá, giảm dần...) mà không sửa class gốc.",
+        "**Generics** phát hiện lỗi sai kiểu lúc compile (`List<String>` không thể `add(123)`), loại bỏ ép kiểu thủ công `(String) list.get(0)`.",
+        "**Type Erasure**: thông tin kiểu Generic chỉ tồn tại lúc biên dịch; sau khi compile sang bytecode, JVM xóa kiểu `<T>` về `Object` (hoặc bound type) để tương thích ngược."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "Comparable<T>", "Comparator<T>"],
+        "rows": [
+          ["Package", "`java.lang`", "`java.util`"],
+          ["Method cần cài đặt", "`compareTo(T other)`", "`compare(T o1, T o2)`"],
+          ["Số cách sắp xếp", "1 thứ tự tự nhiên duy nhất", "Không giới hạn tiêu chí sắp xếp"],
+          ["Có phải sửa class gốc?", "Có (class phải `implements Comparable`)", "Không (truyền lambda hoặc class riêng)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Sắp xếp đa tiêu chí ngắn gọn với Comparator (Java 8+)",
+        "code": "List<User> users = new ArrayList<>(rawUsers);\nusers.sort(Comparator.comparing(User::getName)\n        .thenComparing(User::getId, Comparator.reverseOrder()));"
+      },
+      "pitfalls": [
+        "Viết phép trừ `a.getScore() - b.getScore()` trong `Comparator` có thể bị **integer overflow** với số âm lớn → luôn dùng `Integer.compare(a, b)`.",
+        "Dùng `new T()` hoặc `instanceof List<String>` sẽ báo lỗi biên dịch do **Type Erasure**."
+      ]
+    },
+    {
+      "id": "java-note-exception-best-practices",
+      "topicId": "jvm-exception",
+      "title": "Thực hành xử lý Exception: try-with-resources, throw vs throws & Custom Exception",
+      "summary": "Xử lý Exception tốt không phải là bọc `try-catch` khắp nơi mà là dùng **`try-with-resources`** để không rò rỉ tài nguyên, phân biệt đúng `throw` vs `throws`, và thiết kế **Custom Exception** rõ nghĩa cho tầng nghiệp vụ.",
+      "keyPoints": [
+        "**`throw`** dùng bên trong thân hàm để ném ra **1 instance** exception cụ thể (`throw new IllegalArgumentException(...)`).",
+        "**`throws`** đặt trên chữ ký hàm để khai báo phương thức **có thể ném** một hoặc nhiều exception cho caller tự xử lý.",
+        "**`try-with-resources`** tự động gọi `.close()` trên mọi đối tượng implement `AutoCloseable` (File, Connection, ResultSet) ngay cả khi có exception, tránh rò rỉ tài nguyên.",
+        "Trong các dự án hiện đại (đặc biệt Spring Boot), Custom Exception nghiệp vụ thường kế thừa **`RuntimeException`** (unchecked) để tránh làm bẩn chữ ký hàm và tương thích rollback mặc định của `@Transactional`."
+      ],
+      "comparisonTable": {
+        "headers": ["Từ khóa", "Vị trí dùng", "Mục đích", "Số lượng"],
+        "rows": [
+          ["`throw`", "Bên trong thân method", "Thực sự ném ra 1 đối tượng exception", "1 instance mỗi lần"],
+          ["`throws`", "Trên khai báo chữ ký method", "Cảnh báo caller xử lý exception", "Có thể liệt kê nhiều class"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Thiết kế Custom Unchecked Exception cho nghiệp vụ",
+        "code": "public class InsufficientBalanceException extends RuntimeException {\n    public InsufficientBalanceException(String message) {\n        super(message);\n    }\n}\n\npublic void withdraw(long amount, long balance) {\n    if (amount > balance) {\n        throw new InsufficientBalanceException(\"Số dư không đủ\");\n    }\n}"
+      },
+      "pitfalls": [
+        "Đặt `catch (Exception e)` trước `catch (IOException e)` sẽ gây lỗi biên dịch (unreachable catch block) — luôn bắt exception cụ thể trước, tổng quát sau.",
+        "Đặt lệnh `return` bên trong khối `finally` sẽ **ghi đè** giá trị return hoặc nuốt mất exception của khối `try`."
+      ]
+    },
+    {
+      "id": "java-note-modern-java-threads",
+      "topicId": "java8-concurrency",
+      "title": "Functional Interface, Java 17 Record & Runnable vs Callable",
+      "summary": "Hiểu 4 nhóm **Functional Interface** chuẩn (`Predicate`, `Function`, `Consumer`, `Supplier`), cú pháp **`record`** (Java 16/17+) để viết DTO bất biến siêu gọn, và sự khác nhau giữa `Runnable` với `Callable` giúp bạn trả lời trọn vẹn mảng Java hiện đại.",
+      "keyPoints": [
+        "4 Functional Interface cốt lõi trong `java.util.function`: **`Predicate<T>`** (`T -> boolean`), **`Function<T,R>`** (`T -> R`), **`Consumer<T>`** (`T -> void`), **`Supplier<T>`** (`() -> T`).",
+        "**Java `record`** (Java 16+): tự sinh constructor, getter, `equals()`, `hashCode()`, `toString()` và mặc định **immutable** — lý tưởng làm DTO trong Spring Boot.",
+        "**`Runnable.run()`** trả `void` và không ném được checked exception; **`Callable<V>.call()`** trả về kết quả `V` (qua `Future<V>`) và có thể ném `Exception`.",
+        "Luôn gọi **`thread.start()`** để JVM tạo luồng OS mới; gọi `thread.run()` trực tiếp chỉ chạy như một hàm bình thường trên luồng hiện tại!"
+      ],
+      "comparisonTable": {
+        "headers": ["Interface", "Signature", "Ví dụ dùng trong Stream"],
+        "rows": [
+          ["`Predicate<T>`", "`boolean test(T t)`", "`filter(u -> u.isActive())`"],
+          ["`Function<T, R>`", "`R apply(T t)`", "`map(User::getEmail)`"],
+          ["`Consumer<T>`", "`void accept(T t)`", "`forEach(System.out::println)`"],
+          ["`Supplier<T>`", "`T get()`", "`optional.orElseGet(User::new)`"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Java 17 record cho DTO bất biến gọn nhẹ",
+        "code": "public record UserDto(Long id, String email, String role) {}\n\nUserDto dto = new UserDto(1L, \"intern@example.com\", \"INTERN\");\nSystem.out.println(dto.email()); // Tự có getter, equals, hashCode, toString"
+      },
+      "pitfalls": [
+        "Gọi `new Thread(task).run()` thay vì `.start()` khiến code chạy tuần tự trên main thread mà không hề tạo luồng mới.",
+        "Thay đổi biến local từ bên trong Lambda expression — biến local dùng trong Lambda bắt buộc phải `final` hoặc **effectively final**."
+      ]
     }
   ],
   "questions": [
@@ -429,6 +577,293 @@
       "source": {
         "label": "Baeldung — Guide to the Volatile Keyword in Java",
         "url": "https://www.baeldung.com/java-volatile"
+      }
+    },
+    {
+      "id": "java-q-15",
+      "topicId": "oop-object",
+      "question": "Phân biệt 4 mức Access Modifiers (`public`, `protected`, `default`, `private`) trong Java?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Encapsulation", "Access Modifiers"],
+      "quickAnswer": "`private` chỉ truy cập được trong cùng class; `default` (không ghi từ khóa) truy cập được trong cùng package; `protected` giống `default` nhưng mở thêm cho **subclass ở khác package**; còn `public` truy cập được từ mọi nơi.",
+      "deepDive": "Đây là câu nền tảng kiểm tra khả năng đóng gói (Encapsulation):\n- **Thực hành chuẩn**: luôn đặt instance field là `private` và chỉ mở getter/setter hoặc business method khi thực sự cần thiết.\n- Với class mức top-level (ngoài cùng một file `.java`), chỉ có thể dùng `public` hoặc `default` (package-private), không thể khai báo `private` hay `protected`.\n- `protected` đặc biệt hữu ích trong các framework/abstract class khi muốn lớp con ở package khác kế thừa và gọi lại helper method của lớp cha.",
+      "followUps": [
+        "Nếu một class con ở khác package kế thừa class cha có field `protected`, nó có truy cập được field đó qua instance của class cha không?",
+        "Một file `.java` có thể chứa nhiều class `public` không?"
+      ],
+      "source": {
+        "label": "Oracle Java Tutorials — Controlling Access to Members of a Class",
+        "url": "https://docs.oracle.com/javase/tutorial/java/javaOO/accesscontrol.html"
+      }
+    },
+    {
+      "id": "java-q-16",
+      "topicId": "oop-object",
+      "question": "Phân biệt `final`, `finally` và `finalize()`? Từ khóa `final` dùng trên biến, method và class có tác dụng gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Keywords", "Fundamentals", "Exception"],
+      "quickAnswer": "`final` là từ khóa khóa thay đổi (biến không gán lại được, method không override được, class không kế thừa được). `finally` là khối code luôn thực thi sau `try-catch` để dọn dẹp tài nguyên. `finalize()` là method cũ của `Object` từng được GC gọi trước khi hủy object (đã **deprecated** từ Java 9 và không nên dùng).",
+      "deepDive": "Điểm bẫy hay gặp khi phỏng vấn về `final`:\n- **Biến primitive `final`**: giá trị không bao giờ đổi (`final int MAX = 10`).\n- **Biến tham chiếu `final`**: chỉ khóa việc **gán lại tham chiếu** sang object khác, còn nội dung bên trong object mutable (như `final List<String> list`) vẫn `add`/`remove` được bình thường.\n- **Class `final`**: ví dụ `String`, `Integer` — ngăn subclass phá vỡ tính bất biến (immutability).\n- Với dọn dẹp tài nguyên, hiện đại luôn dùng **`try-with-resources`** thay vì `finalize()` vì không thể đoán trước khi nào GC sẽ chạy `finalize()`.",
+      "followUps": [
+        "Làm thế nào để tạo một Immutable Class hoàn chỉnh trong Java (ví dụ như `String`)?",
+        "Biến `final` chưa gán giá trị lúc khai báo (blank final) có thể gán ở đâu?"
+      ],
+      "source": {
+        "label": "Baeldung — The final Keyword in Java",
+        "url": "https://www.baeldung.com/java-final"
+      }
+    },
+    {
+      "id": "java-q-17",
+      "topicId": "oop-object",
+      "question": "Phân biệt Method Overloading và Method Overriding? Có thể Override method `static` hoặc `private` không?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Polymorphism"],
+      "quickAnswer": "**Overloading** (nạp chồng) là nhiều method cùng tên trong cùng class nhưng **khác danh sách tham số** (xác định lúc compile). **Overriding** (ghi đè) là lớp con cài đặt lại method của lớp cha với **cùng tên, cùng tham số** (xác định lúc runtime). Không thể override method `static`, `private` hoặc `final`.",
+      "deepDive": "Các quy tắc quan trọng của Overloading & Overriding:\n1. **Overloading**: chỉ đổi kiểu trả về (return type) mà giữ nguyên tham số sẽ gây lỗi biên dịch.\n2. **Overriding**:\n   - Access modifier ở lớp con không được hẹp hơn lớp cha (ví dụ cha `protected` → con được là `protected` hoặc `public`, không được là `private`).\n   - Không được ném Checked Exception rộng hơn lớp cha.\n   - Luôn gắn annotation **`@Override`** để compiler kiểm tra hộ, tránh gõ nhầm tên hàm thành hàm mới.\n3. **`static` method**: nếu lớp con viết lại method `static` cùng chữ ký, đó là **Method Hiding** chứ không phải Overriding (không có tính đa hình lúc runtime).",
+      "followUps": [
+        "Constructor có thể bị Overload hay Override không?",
+        "Covariant return type khi Override trong Java là gì?"
+      ],
+      "source": {
+        "label": "Baeldung — Method Overloading and Overriding in Java",
+        "url": "https://www.baeldung.com/java-method-overloading-overriding"
+      }
+    },
+    {
+      "id": "java-q-18",
+      "topicId": "oop-object",
+      "question": "Từ khóa `static` trong Java hoạt động thế nào? Tại sao không thể dùng `this` hoặc truy cập biến instance trong `static` method?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Static", "Memory"],
+      "quickAnswer": "Thành phần `static` (biến, method, block) thuộc về **Class** chứ không thuộc về từng object instance riêng lẻ — mọi object đều dùng chung một bản sao duy nhất. Vì `static` method có thể được gọi ngay cả khi **chưa có object nào được tạo**, không có ngữ cảnh instance nào tồn tại nên không thể dùng `this` hay truy cập trực tiếp biến instance.",
+      "deepDive": "Vòng đời và cách dùng `static` phổ biến:\n- **Static variable**: dùng cho hằng số (`public static final`) hoặc bộ đếm dùng chung toàn class. Cẩn thận: trong ứng dụng đa luồng (như Spring Boot), biến `static` mutable dễ gây race condition và memory leak.\n- **Static method**: dùng cho hàm tiện ích không phụ thuộc trạng thái đối tượng (như `Math.max()`, `Objects.equals()`, factory method `List.of()`).\n- **Static block (`static { ... }`)**: chạy **1 lần duy nhất** khi ClassLoader nạp class vào JVM, dùng để khởi tạo cấu hình tĩnh phức tạp.",
+      "followUps": [
+        "Thứ tự chạy của `static block`, `instance initializer block` và `constructor` khi khởi tạo object đầu tiên là gì?",
+        "Tại sao hàm `main` trong Java bắt buộc phải là `public static void main(String[] args)`?"
+      ],
+      "source": {
+        "label": "Baeldung — A Guide to the Static Keyword in Java",
+        "url": "https://www.baeldung.com/java-static"
+      }
+    },
+    {
+      "id": "java-q-19",
+      "topicId": "string-memory",
+      "question": "Phân biệt Primitive types và Wrapper classes (`int` vs `Integer`)? Autoboxing và Unboxing có bẫy gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Fundamentals", "Memory", "Wrapper"],
+      "quickAnswer": "**Primitive** (`int`, `long`, `boolean`...) lưu giá trị trực tiếp, không thể `null`, nhanh và nhẹ. **Wrapper** (`Integer`, `Long`, `Boolean`...) là Object bao bọc primitive để dùng với Generics/Collections (`List<Integer>`). **Autoboxing/Unboxing** là cơ chế compiler tự chuyển qua lại giữa hai loại — có 2 bẫy lớn là **`NullPointerException`** khi unboxing giá trị `null` và tốn hiệu năng tạo object thừa trong vòng lặp.",
+      "deepDive": "Những tình huống thực tế intern rất hay vấp phải:\n1. **So sánh Wrapper bằng `==`**: `Integer.valueOf(100) == Integer.valueOf(100)` là `true` (do `IntegerCache` lưu sẵn `-128..127`), nhưng `200 == 200` với 2 `Integer` lại là `false`! Luôn dùng `.equals()` hoặc `Objects.equals()`.\n2. **Unboxing `null`**: Nếu cột DB cho phép `NULL` ánh xạ vào `Integer age`, viết `if (age > 18)` sẽ ném `NullPointerException` ngay lập tức.\n3. **Hiệu năng**: Khai báo `Long sum = 0L;` trong vòng lặp cộng dồn sẽ liên tục unbox → cộng → box thành `Long` mới ở mỗi bước lặp.",
+      "followUps": [
+        "Trong entity JPA, khi nào nên chọn `long` (primitive) và khi nào nên chọn `Long` (Wrapper) cho trường `id`?",
+        "`Integer.parseInt()` và `Integer.valueOf()` khác nhau ở kiểu trả về như thế nào?"
+      ],
+      "source": {
+        "label": "Oracle Java Tutorials — Autoboxing and Unboxing",
+        "url": "https://docs.oracle.com/javase/tutorial/java/data/autoboxing.html"
+      }
+    },
+    {
+      "id": "java-q-20",
+      "topicId": "string-memory",
+      "question": "Câu lệnh `String s = new String(\"java\");` tạo ra bao nhiêu object trong bộ nhớ? Hàm `intern()` dùng để làm gì?",
+      "difficulty": "Hay hỏi",
+      "tags": ["String", "String Pool", "Memory"],
+      "quickAnswer": "Câu lệnh tạo ra **1 hoặc 2 object**: luôn tạo **1 object mới ngoài Heap** do từ khóa `new`, và nếu literal `\"java\"` chưa tồn tại trong **String Constant Pool** thì JVM tạo thêm **1 object trong Pool** (tổng 2); nếu đã có sẵn trong Pool thì chỉ tạo 1. Hàm `intern()` trả về tham chiếu tương ứng trong String Pool (thêm vào Pool nếu chưa có).",
+      "deepDive": "Cơ chế String Pool giúp tiết kiệm rất nhiều RAM vì ứng dụng web sử dụng cực kỳ nhiều chuỗi lặp lại (tên cột, HTTP header, JSON key).\n- Với `String a = \"java\"; String b = \"java\";`: cả hai cùng trỏ tới 1 instance duy nhất trong String Pool (`a == b` là `true`).\n- Với `String c = new String(\"java\");`: `c` trỏ tới object ngoài Pool (`a == c` là `false`), nhưng `c.intern() == a` là `true`.\n- Từ Java 7+, String Pool được chuyển từ PermGen sang **Heap**, nên các chuỗi không còn ai tham chiếu trong Pool vẫn được Garbage Collector thu hồi bình thường.",
+      "followUps": [
+        "Kết quả của `\"ja\" + \"va\" == \"java\"` so với `String s = \"ja\"; (s + \"va\") == \"java\"` khác nhau thế nào?",
+        "Tại sao không nên gọi `.intern()` cho mọi chuỗi đầu vào từ người dùng?"
+      ],
+      "source": {
+        "label": "Baeldung — Guide to Java String Pool",
+        "url": "https://www.baeldung.com/java-string-pool"
+      }
+    },
+    {
+      "id": "java-q-21",
+      "topicId": "string-memory",
+      "question": "So sánh Array (`int[]`) và `ArrayList<Integer>` trong Java? Khi nào nên dùng mảng thường?",
+      "difficulty": "Cơ bản",
+      "tags": ["Array", "Collections", "Fundamentals"],
+      "quickAnswer": "**Array** có kích thước cố định sau khi khởi tạo, lưu được cả **primitive** lẫn Object, lấy độ dài bằng `.length`. **`ArrayList`** tự động co giãn kích thước (bên trong bọc một mảng `Object[]`), chỉ chứa được **Object/Wrapper**, lấy số phần tử bằng `.size()` và có sẵn nhiều tiện ích (`add`, `remove`, `stream`).",
+      "deepDive": "Nên chọn cái nào trong thực tế?\n- **Mặc định chọn `ArrayList` (khai báo qua interface `List<T>`)** cho hầu hết code ứng dụng/Spring Boot vì linh hoạt, hỗ trợ Generics và Stream API mượt mà.\n- **Chọn Array (`int[]`, `byte[]`)** khi kích thước cố định rõ ràng, xử lý dữ liệu nhị phân (`byte[]` đọc file/ảnh), hoặc giải thuật toán/hiệu năng cao cần tránh chi phí Autoboxing của `Integer`.",
+      "followUps": [
+        "`Arrays.asList(...)` và `List.of(...)` khác nhau thế nào khi bạn gọi `.add()` hoặc `.set()`?",
+        "Chuyện gì xảy ra bên trong `ArrayList` khi mảng nội bộ bị đầy?"
+      ],
+      "source": {
+        "label": "GeeksforGeeks — Array vs ArrayList in Java",
+        "url": "https://www.geeksforgeeks.org/array-vs-arraylist-in-java/"
+      }
+    },
+    {
+      "id": "java-q-22",
+      "topicId": "collections-hashmap",
+      "question": "Phân biệt `Comparable` và `Comparator` trong Java? Cho ví dụ khi nào dùng cái nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Collections", "Sorting", "OOP"],
+      "quickAnswer": "`Comparable<T>` được cài đặt trực tiếp trong class (`compareTo`) để định nghĩa **1 thứ tự tự nhiên duy nhất** (ví dụ `Product` mặc định xếp theo `id`). `Comparator<T>` định nghĩa tách rời bên ngoài (`compare`), cho phép sắp xếp theo **nhiều tiêu chí linh hoạt** (theo giá tăng, theo tên, theo ngày tạo) mà không cần sửa class gốc.",
+      "deepDive": "Điểm ghi điểm khi trả lời:\n- `Comparator` đặc biệt cần thiết khi bạn muốn sắp xếp class từ thư viện ngoài (không sửa được mã nguồn) hoặc màn hình người dùng cho phép chọn nhiều kiểu sort khác nhau.\n- Từ Java 8+, `Comparator` là một Functional Interface với các helper rất sạch: `Comparator.comparing(Product::getPrice).thenComparing(Product::getName)`.\n- Tránh viết `(a, b) -> a.getPrice() - b.getPrice()` vì có thể bị tràn số nguyên (overflow) với số lớn hoặc số âm; hãy dùng `Integer.compare` / `Long.compare`.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Dùng Comparator với Lambda và method reference",
+        "code": "products.sort(Comparator.comparingLong(Product::getPrice).reversed());"
+      },
+      "followUps": [
+        "Nếu bỏ một Object vào `TreeSet` mà class đó không implement `Comparable` và không truyền `Comparator`, chuyện gì sẽ xảy ra?",
+        "Tại sao nên đảm bảo `compareTo()` nhất quán với `equals()`?"
+      ],
+      "source": {
+        "label": "Baeldung — Comparator and Comparable in Java",
+        "url": "https://www.baeldung.com/java-comparator-comparable"
+      }
+    },
+    {
+      "id": "java-q-23",
+      "topicId": "collections-hashmap",
+      "question": "Phân biệt `HashMap`, `LinkedHashMap`, `TreeMap` và `Hashtable` trong Java?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Collections", "Map", "Data Structures"],
+      "quickAnswer": "`HashMap` nhanh nhất `O(1)` nhưng không đảm bảo thứ tự và không thread-safe. `LinkedHashMap` giữ nguyên thứ tự chèn (hoặc thứ tự truy cập để làm LRU Cache). `TreeMap` tự sắp xếp key bằng Red-Black Tree với `O(log n)` và không nhận key `null`. `Hashtable` là class cũ đồng bộ toàn bộ method bằng `synchronized` (chậm, đã lỗi thời — nên thay bằng `ConcurrentHashMap`).",
+      "deepDive": "Cách chọn Map trong thực tế:\n- **Tra cứu nhanh thông thường**: `HashMap`.\n- **Cần giữ đúng thứ tự thêm vào (ví dụ trả JSON/hiển thị menu) hoặc xây dựng LRU Cache**: `LinkedHashMap` (có tham số `accessOrder = true` và `removeEldestEntry`).\n- **Cần key luôn sắp xếp hoặc truy vấn theo khoảng (`subMap`, `floorKey`)**: `TreeMap`.\n- **Đa luồng**: `ConcurrentHashMap` (dùng CAS + khóa ở mức từng bucket nên throughput cao hơn nhiều so với `Hashtable` khóa cả bảng).",
+      "followUps": [
+        "Tại sao `ConcurrentHashMap` không cho phép `null` key hoặc `null` value trong khi `HashMap` lại cho phép?",
+        "`LinkedHashMap` có thể dùng để cài đặt LRU Cache đơn giản như thế nào?"
+      ],
+      "source": {
+        "label": "GeeksforGeeks — Differences between HashMap, LinkedHashMap and TreeMap",
+        "url": "https://www.geeksforgeeks.org/differences-treemap-hashmap-linkedhashmap-java/"
+      }
+    },
+    {
+      "id": "java-q-24",
+      "topicId": "collections-hashmap",
+      "question": "Generics trong Java là gì? Type Erasure là gì và tại sao không dùng được `List<int>`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Generics", "Fundamentals", "Collections"],
+      "quickAnswer": "**Generics** cho phép tham số hóa kiểu dữ liệu (như `List<String>`, `ResponseEntity<UserDto>`) để phát hiện lỗi sai kiểu **ngay lúc biên dịch** và loại bỏ ép kiểu thủ công. **Type Erasure** là quá trình trình biên dịch xóa thông tin kiểu `<T>` khi sinh bytecode (thay bằng `Object` hoặc bound type) để tương thích ngược với Java cũ. Vì vậy Generics chỉ làm việc với **Object/Reference type**, không nhận primitive như `int`.",
+      "deepDive": "Lợi ích cốt lõi của Generics:\n1. **Compile-time Type Safety**: `List<String> list = new ArrayList<>(); list.add(123);` báo lỗi đỏ ngay trong IDE thay vì chờ tới lúc chạy mới nổ `ClassCastException`.\n2. **Tái sử dụng code**: Viết 1 class `ApiResponse<T>` dùng chung cho mọi endpoint REST API.\n3. **Wildcards cơ bản**: `? extends T` (chỉ đọc — Producer), `? super T` (chỉ ghi — Consumer, quy tắc **PECS**).",
+      "followUps": [
+        "Tại sao `List<Integer>` KHÔNG phải là lớp con của `List<Number>` trong Java (Invariance)?",
+        "Quy tắc PECS (Producer Extends, Consumer Super) dùng trong trường hợp nào?"
+      ],
+      "source": {
+        "label": "Baeldung — The Basics of Java Generics",
+        "url": "https://www.baeldung.com/java-generics"
+      }
+    },
+    {
+      "id": "java-q-25",
+      "topicId": "jvm-exception",
+      "question": "Phân biệt `throw` và `throws`? Khi tạo Custom Exception trong dự án, nên kế thừa `Exception` hay `RuntimeException`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Exception", "Best Practices"],
+      "quickAnswer": "`throw` dùng trong thân hàm để thực sự ném ra **1 instance** exception (`throw new NotFoundException(...)`), còn `throws` đặt ở chữ ký hàm để khai báo hàm có thể ném ra một hoặc nhiều loại exception cho nơi gọi xử lý. Trong dự án web/Spring Boot, Custom Exception thường kế thừa **`RuntimeException`** để code sạch, không phải khai báo `throws` lan truyền qua mọi tầng và được `@Transactional` tự động rollback.",
+      "deepDive": "Hướng dẫn thực tế khi thiết kế Custom Exception:\n- Kế thừa **`RuntimeException`** (Unchecked) cho các lỗi nghiệp vụ/hệ thống như `ResourceNotFoundException`, `BusinessRuleException` — sau đó bắt tập trung ở `@RestControllerAdvice`.\n- Chỉ kế thừa **`Exception`** (Checked) khi bạn thực sự muốn **ép buộc** caller phải xử lý tình huống phục hồi ngay tại chỗ gọi.\n- Luôn truyền nguyên nhân gốc (`super(message, cause)`) khi bọc lại exception để không làm mất stack trace gốc khi debug.",
+      "followUps": [
+        "Nếu một hàm ném `RuntimeException`, có bắt buộc phải ghi `throws` ở chữ ký hàm không?",
+        "Tại sao việc bọc exception mới mà quên truyền `cause` lại gây khó khăn khi điều tra bug trên production?"
+      ],
+      "source": {
+        "label": "Baeldung — Create a Custom Exception in Java",
+        "url": "https://www.baeldung.com/java-new-custom-exception"
+      }
+    },
+    {
+      "id": "java-q-26",
+      "topicId": "jvm-exception",
+      "question": "`try-with-resources` là gì và tại sao nên dùng thay vì đóng tài nguyên thủ công trong `finally`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Exception", "Resources", "Java 7+"],
+      "quickAnswer": "`try-with-resources` (Java 7+) tự động gọi `.close()` cho mọi tài nguyên khai báo trong ngoặc `try (...)` miễn là chúng implement **`AutoCloseable`** (File, Stream, JDBC Connection), bất kể khối `try` chạy xong bình thường hay ném lỗi. Nó ngắn gọn hơn, tránh quên `close()`, và giữ lại **exception gốc** (suppressed exception) nếu cả `try` lẫn `close()` cùng lỗi.",
+      "deepDive": "Nhược điểm của cách viết `finally` cũ:\n1. Dài dòng và dễ quên kiểm tra `if (conn != null) conn.close();`, gây rò rỉ file descriptor hoặc DB connection.\n2. Nếu khối `try` ném `IOException` A và khối `finally` khi gọi `close()` lại ném `IOException` B, exception B sẽ **che khuất hoàn toàn** exception A gốc!\n\nVới `try-with-resources`, Java tự đóng các tài nguyên theo **thứ tự ngược lại** lúc khai báo, giữ nguyên exception A làm lỗi chính và đính kèm lỗi B vào `getSuppressed()`.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Khai báo nhiều tài nguyên trong try-with-resources",
+        "code": "try (Connection conn = dataSource.getConnection();\n     PreparedStatement ps = conn.prepareStatement(\"SELECT 1\")) {\n    ps.executeQuery();\n}"
+      },
+      "followUps": [
+        "Nếu khai báo 2 tài nguyên `r1` và `r2` trong `try (r1; r2)`, tài nguyên nào được đóng trước?",
+        "Interface nào một class tự viết cần implement để dùng được trong `try-with-resources`?"
+      ],
+      "source": {
+        "label": "Baeldung — Java try-with-resources",
+        "url": "https://www.baeldung.com/java-try-with-resources"
+      }
+    },
+    {
+      "id": "java-q-27",
+      "topicId": "jvm-exception",
+      "question": "Java có Garbage Collector tự động, vậy ứng dụng Java có bị Memory Leak không? Nêu các nguyên nhân phổ biến?",
+      "difficulty": "Đào sâu",
+      "tags": ["JVM", "GC", "Memory Leak"],
+      "quickAnswer": "**Có!** Memory Leak trong Java xảy ra khi các object **không còn dùng tới nữa nhưng vẫn bị giữ tham chiếu** từ một GC Root (như biến `static`, `ThreadLocal`, listener chưa hủy đăng ký), khiến Garbage Collector không thể thu hồi và cuối cùng dẫn đến `OutOfMemoryError`.",
+      "deepDive": "4 nguyên nhân Memory Leak hay gặp nhất trong ứng dụng Java/Spring:\n1. **Static Collections phình to mãi mãi**: Ví dụ dùng `private static final Map<String, Object> CACHE = new HashMap<>();` mà không có giới hạn kích thước hay TTL.\n2. **Quên đóng tài nguyên**: Không dùng `try-with-resources` cho `InputStream`, JDBC `Connection`, `ResultSet`.\n3. **Quên gọi `ThreadLocal.remove()`**: Trong web server dùng Thread Pool (Tomcat), thread được tái sử dụng cho request khác; nếu lưu user context vào `ThreadLocal` mà không dọn sau request, dữ liệu vừa bị leak bộ nhớ vừa có nguy cơ lộ sang request khác.\n4. **Sai `equals()` / `hashCode()`** làm `HashSet`/`HashMap` liên tục thêm bản sao trùng lặp mà không phát hiện.",
+      "followUps": [
+        "Bạn có biết công cụ nào để kiểm tra Heap Dump và tìm Memory Leak trong Java không (ví dụ VisualVM, Eclipse MAT)?",
+        "`OutOfMemoryError: Java heap space` khác gì `StackOverflowError`?"
+      ],
+      "source": {
+        "label": "Baeldung — Understanding Memory Leaks in Java",
+        "url": "https://www.baeldung.com/java-memory-leaks"
+      }
+    },
+    {
+      "id": "java-q-28",
+      "topicId": "java8-concurrency",
+      "question": "Functional Interface và Lambda Expression là gì? Kể tên 4 Functional Interface hay dùng nhất trong Java 8+?",
+      "difficulty": "Cơ bản",
+      "tags": ["Java 8", "Lambda", "Functional Interface"],
+      "quickAnswer": "**Functional Interface** là interface chỉ có **đúng 1 abstract method** (thường đánh dấu `@FunctionalInterface`), cho phép biểu diễn ngắn gọn bằng **Lambda Expression** thay vì Anonymous Inner Class dài dòng. 4 interface hay dùng nhất là: **`Predicate<T>`** (trả `boolean`), **`Function<T,R>`** (biến đổi `T -> R`), **`Consumer<T>`** (nhận `T`, trả `void`), và **`Supplier<T>`** (không tham số, trả `T`).",
+      "deepDive": "Lambda Expression giúp code xử lý Collection/Stream, Callback, Comparator trở nên cực kỳ gọn và dễ đọc.\n- Một Functional Interface vẫn có thể chứa bao nhiêu `default` method hoặc `static` method tùy thích, miễn chỉ có đúng **1 abstract method**.\n- Khi thân Lambda chỉ gọi trực tiếp một method có sẵn, có thể rút gọn thành **Method Reference** (ví dụ `u -> u.getEmail()` viết thành `User::getEmail`, `x -> System.out.println(x)` viết thành `System.out::println`).",
+      "followUps": [
+        "Annotation `@FunctionalInterface` có bắt buộc phải ghi không, hay tác dụng chính của nó là gì?",
+        "Tại sao biến local dùng bên trong Lambda phải là `final` hoặc effectively final?"
+      ],
+      "source": {
+        "label": "Baeldung — Functional Interfaces in Java 8",
+        "url": "https://www.baeldung.com/java-8-functional-interfaces"
+      }
+    },
+    {
+      "id": "java-q-29",
+      "topicId": "java8-concurrency",
+      "question": "Phân biệt `map()` và `flatMap()` trong Java Stream API? Cho ví dụ dễ hiểu.",
+      "difficulty": "Hay hỏi",
+      "tags": ["Java 8", "Stream API"],
+      "quickAnswer": "`map()` biến đổi **1 phần tử thành đúng 1 phần tử** (ánh xạ `1-1`, ví dụ `User -> String email`). `flatMap()` biến đổi **1 phần tử thành một Stream gồm 0 hoặc nhiều phần tử rồi trải phẳng (flatten)** tất cả thành một Stream duy nhất (ánh xạ `1-N`, ví dụ từ danh sách `Order` lấy ra tất cả `OrderItem` gộp thành một `List<OrderItem>`).",
+      "deepDive": "Nếu bạn dùng `orders.stream().map(Order::getItems)` thì kết quả nhận được là `Stream<List<OrderItem>>` (lồng 2 tầng, khó xử lý tiếp). Khi dùng `orders.stream().flatMap(o -> o.getItems().stream())`, mọi danh sách con được mở phẳng thành một `Stream<OrderItem>` duy nhất để tiếp tục `filter`, `distinct` hoặc `collect` rất gọn.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Dùng flatMap để gom toàn bộ items từ nhiều orders thành 1 list phẳng",
+        "code": "List<String> allSkus = orders.stream()\n        .flatMap(order -> order.getItems().stream())\n        .map(OrderItem::getSku)\n        .distinct()\n        .toList();"
+      },
+      "followUps": [
+        "`Collectors.toList()` và `.toList()` (Java 16+) khác nhau ở điểm quan trọng nào? (`.toList()` trả về danh sách **unmodifiable/bất biến**).",
+        "`Optional.flatMap()` dùng trong trường hợp nào?"
+      ],
+      "source": {
+        "label": "Baeldung — Difference Between map() and flatMap() in Java",
+        "url": "https://www.baeldung.com/java-difference-map-and-flatmap"
+      }
+    },
+    {
+      "id": "java-q-30",
+      "topicId": "java8-concurrency",
+      "question": "Phân biệt `Runnable` và `Callable`? Chuyện gì xảy ra nếu gọi `thread.run()` trực tiếp thay vì `thread.start()`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Concurrency", "Multithreading"],
+      "quickAnswer": "`Runnable` có hàm `void run()` — không trả về kết quả và không ném được checked exception. `Callable<V>` có hàm `V call() throws Exception` — trả về kết quả thông qua `Future<V>` khi gửi vào `ExecutorService`. Gọi `thread.start()` mới thực sự tạo **luồng mới** chạy song song; gọi `thread.run()` chỉ chạy như một hàm thường trên **luồng hiện tại**.",
+      "deepDive": "Kiến thức đa luồng cơ bản hay hỏi cho Intern:\n- **Tại sao nên implement `Runnable` thay vì `extends Thread`?** Vì Java chỉ cho đơn kế thừa lớp (nếu đã `extends Thread` thì không kế thừa lớp khác được nữa), đồng thời tách biệt rõ \"tác vụ cần làm\" (`Runnable`) khỏi \"cơ chế chạy luồng\" (`Thread`/`ExecutorService`).\n- Với `ExecutorService.submit(callable)`, bạn nhận về một `Future<V>` và gọi `future.get()` để chờ lấy kết quả (hoặc dùng `CompletableFuture` để lập trình bất đồng bộ không chặn).",
+      "followUps": [
+        "Một đối tượng `Thread` sau khi đã chạy xong có gọi `start()` lần thứ hai được không? (Không, sẽ ném `IllegalThreadStateException`).",
+        "Vòng đời (States) cơ bản của một `Thread` trong Java gồm những trạng thái nào?"
+      ],
+      "source": {
+        "label": "Baeldung — Runnable vs. Callable in Java",
+        "url": "https://www.baeldung.com/java-runnable-callable"
       }
     }
   ]

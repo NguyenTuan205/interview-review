@@ -151,6 +151,137 @@
         "Lưu thông tin nhạy cảm (như mật khẩu) trong JWT payload — JWT chỉ được **Base64Url encode** (ai cũng decode đọc được), chữ ký chỉ chống **giả mạo** chứ không mã hóa nội dung!",
         "Quên cấu hình CORS trong Spring Security (`http.cors(...)`) khiến preflight `OPTIONS` từ frontend bị chặn 401/403."
       ]
+    },
+    {
+      "id": "spring-note-config-profiles",
+      "topicId": "ioc-di-beans",
+      "title": "Cấu hình application.yml, @ConfigurationProperties & Spring Profiles",
+      "summary": "Spring Boot tách biệt cấu hình khỏi mã nguồn thông qua `application.yml` / `application.properties`, biến môi trường và **Spring Profiles** (`dev`, `test`, `prod`), giúp cùng một file `.jar` chạy mượt trên mọi môi trường.",
+      "keyPoints": [
+        "**`@Value(\"${app.jwt.secret}\")`** tiện cho 1–2 biến lẻ, nhưng khó nhóm và không có validation mạnh.",
+        "**`@ConfigurationProperties(prefix = \"app.jwt\")`** ánh xạ cả cụm cấu hình vào một class/record có **type-safety**, hỗ trợ `@Validated` và dễ autocomplete trong IDE.",
+        "**Spring Profiles**: tạo `application-dev.yml`, `application-prod.yml` và kích hoạt qua `SPRING_PROFILES_ACTIVE=prod` (hoặc `--spring.profiles.active=prod`).",
+        "Thứ tự ưu tiên cấu hình: Command-line args > Environment Variables > `application-{profile}.yml` > `application.yml`."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "`@Value`", "`@ConfigurationProperties`"],
+        "rows": [
+          ["Phạm vi", "Tiêm từng property đơn lẻ", "Ánh xạ cả nhóm cấu hình có chung prefix"],
+          ["Type-safe & Validation", "Hạn chế (dễ gõ sai chuỗi key)", "Rất mạnh (kết hợp `@Validated`, `@NotBlank`)"],
+          ["Relaxed Binding", "Không", "Có (`jwt-secret`, `JWT_SECRET` tự khớp `jwtSecret`)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Đọc cấu hình nhóm gọn và an toàn bằng Java record + @ConfigurationProperties",
+        "code": "@ConfigurationProperties(prefix = \"app.jwt\")\n@Validated\npublic record JwtProperties(\n        @NotBlank String secret,\n        @Positive long expirationMs\n) {}"
+      },
+      "pitfalls": [
+        "Hardcode mật khẩu DB hoặc `jwt.secret` thật trong `application.yml` rồi commit lên Git — hãy dùng placeholder `${DB_PASSWORD}` đọc từ biến môi trường.",
+        "Quên `@ConfigurationPropertiesScan` hoặc `@EnableConfigurationProperties` khiến Spring không tạo Bean cho class properties."
+      ]
+    },
+    {
+      "id": "spring-note-validation-pagination",
+      "topicId": "spring-mvc-rest",
+      "title": "Bean Validation (@Valid), ResponseEntity & Phân trang (Pageable)",
+      "summary": "Một REST API chuẩn trong Spring Boot luôn kiểm tra dữ liệu đầu vào tự động bằng **Bean Validation**, trả mã HTTP rõ ràng qua **`ResponseEntity`**, và phân trang mọi danh sách lớn bằng **`Pageable`**.",
+      "keyPoints": [
+        "Gắn `@Valid` trước `@RequestBody` để kích hoạt các rule `@NotBlank`, `@Email`, `@Size`, `@Positive` trên Request DTO; nếu sai Spring tự ném `MethodArgumentNotValidException` (HTTP `400`).",
+        "**`ResponseEntity<T>`** cho phép kiểm soát đầy đủ HTTP Status (`201 Created`, `204 No Content`), Header (`Location`) và Body.",
+        "**`Pageable`** tự động bind query params `?page=0&size=20&sort=createdAt,desc` từ URL vào Controller và truyền thẳng xuống `JpaRepository`.",
+        "Nên đặt giới hạn `size` tối đa (ví dụ `max-page-size: 100`) để tránh client truyền `?size=999999` làm sập RAM server."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Endpoint phân trang kết hợp Pageable và DTO",
+        "code": "@GetMapping\npublic ResponseEntity<Page<ProductResponse>> listProducts(\n        @PageableDefault(size = 20, sort = \"createdAt\", direction = Sort.Direction.DESC) Pageable pageable) {\n    return ResponseEntity.ok(productService.findAll(pageable));\n}"
+      },
+      "pitfalls": [
+        "Quên `@NotBlank` mà chỉ dùng `@NotNull` cho chuỗi — chuỗi rỗng `\"\"` hoặc toàn khoảng trắng `\"   \"` vẫn lọt qua `@NotNull`!",
+        "Trả toàn bộ `List<Product>` không phân trang trên bảng có hàng chục nghìn dòng gây chậm API và tốn băng thông."
+      ]
+    },
+    {
+      "id": "spring-note-jpa-queries-relations",
+      "topicId": "jpa-hibernate",
+      "title": "Quan hệ JPA, Derived Queries & JPQL vs Native SQL",
+      "summary": "**Spring Data JPA** hỗ trợ 3 cấp độ viết truy vấn: **Derived Query Methods** (tự sinh SQL từ tên hàm), **JPQL (`@Query`)** thao tác trên tên Entity/Field Java, và **Native SQL** khi cần tận dụng cú pháp đặc thù của PostgreSQL/MySQL.",
+      "keyPoints": [
+        "**Derived Query**: chỉ cần khai báo `Optional<User> findByEmailAndActiveTrue(String email);` — Spring tự sinh SQL; chỉ nên dùng cho query đơn giản 1–2 điều kiện để tên hàm không dài lê thê.",
+        "**JPQL** độc lập với loại DB (truy vấn theo tên Class & tên Field Java, không phải tên bảng/cột SQL).",
+        "**Native Query (`nativeQuery = true`)** chạy thẳng SQL của DB (dùng khi cần Window Functions, CTE phức tạp, hoặc `JSONB` của PostgreSQL).",
+        "Quan hệ 2 chiều (`@OneToMany(mappedBy = \"order\")` + `@ManyToOne`): bên chứa **`@JoinColumn`** (bên Nhiều) luôn là **owning side** nắm giữ Foreign Key trong DB."
+      ],
+      "comparisonTable": {
+        "headers": ["Cách viết Query", "Ưu điểm", "Khi nào nên dùng"],
+        "rows": [
+          ["Derived Query", "Không cần viết SQL, cực nhanh", "Lọc 1–2 điều kiện đơn giản (`findByEmail`)"],
+          ["JPQL (`@Query`)", "Độc lập DB, kiểm tra cú pháp sớm, hỗ trợ `JOIN FETCH`", "Query nhiều điều kiện, JOIN, DTO Projection"],
+          ["Native SQL", "Dùng toàn bộ sức mạnh DB (CTE, Window, JSONB)", "Báo cáo phức tạp, tối ưu hiệu năng đặc thù"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "So sánh Derived Query, JPQL và Native SQL trong cùng Repository",
+        "code": "public interface UserRepository extends JpaRepository<User, Long> {\n    Optional<User> findByEmail(String email);\n\n    @Query(\"SELECT u FROM User u WHERE u.role = :role AND u.active = true\")\n    List<User> findActiveByRole(@Param(\"role\") String role);\n\n    @Query(value = \"SELECT * FROM users WHERE LOWER(email) = LOWER(:email)\", nativeQuery = true)\n    Optional<User> findByEmailIgnoreCaseNative(@Param(\"email\") String email);\n}"
+      },
+      "pitfalls": [
+        "Đặt `spring.jpa.hibernate.ddl-auto=update` trên Production có thể tự ý sửa bảng hoặc không xóa cột thừa gây lệch schema — Production phải dùng `validate` hoặc `none` kết hợp **Flyway/Liquibase**.",
+        "Dùng `CascadeType.ALL` mù quáng trên `@ManyToOne` dẫn đến xóa 1 đơn hàng lại vô tình xóa luôn tài khoản khách hàng!"
+      ]
+    },
+    {
+      "id": "spring-note-logging-testing",
+      "topicId": "transactions-errors",
+      "title": "Logging chuẩn (SLF4J) & Testing Slices trong Spring Boot",
+      "summary": "Thay vì `System.out.println`, ứng dụng Spring Boot dùng **SLF4J + Logback** với các mức log chuẩn. Khi viết kiểm thử, chọn đúng **Test Slice** (`@WebMvcTest`, `@DataJpaTest`) giúp test chạy trong vài giây thay vì khởi động toàn bộ `@SpringBootTest`.",
+      "keyPoints": [
+        "5 mức log phổ biến: `TRACE` → `DEBUG` → `INFO` → `WARN` → `ERROR`. Dùng placeholder `{}` (`log.info(\"Order {} created\", orderId)`) để tránh nối chuỗi thừa khi level bị tắt.",
+        "**Unit Test thuần (JUnit 5 + Mockito)**: test Service logic không cần khởi động Spring Context — chạy nhanh nhất (mili-giây).",
+        "**`@WebMvcTest(UserController.class)`**: chỉ load tầng Web (Controller, Validation, Filter) và mock Service bằng `@MockitoBean` / `@MockBean`.",
+        "**`@DataJpaTest`**: chỉ load tầng Repository/JPA (mặc định tự rollback sau mỗi test), lý tưởng để test câu `@Query`.",
+        "**`@SpringBootTest`**: load toàn bộ ApplicationContext — chỉ dùng cho các bài Integration Test end-to-end quan trọng."
+      ],
+      "comparisonTable": {
+        "headers": ["Annotation Test", "Tầng được nạp", "Tốc độ", "Mục đích chính"],
+        "rows": [
+          ["JUnit 5 + Mockito", "Không nạp Spring", "Cực nhanh (ms)", "Unit test business logic trong Service"],
+          ["`@WebMvcTest`", "Controller + MVC + Validation", "Nhanh", "Test HTTP routing, status code, `@Valid`, JSON"],
+          ["`@DataJpaTest`", "JPA + Repository + DB", "Trung bình", "Test custom `@Query`, mapping Entity"],
+          ["`@SpringBootTest`", "Toàn bộ ứng dụng", "Chậm nhất", "Integration test luồng hoàn chỉnh"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Ghi log chuẩn với SLF4J và placeholder",
+        "code": "private static final Logger log = LoggerFactory.getLogger(OrderService.class);\n\npublic void cancelOrder(Long orderId) {\n    log.info(\"Cancelling order id={}\", orderId);\n    // Không bao giờ log password, JWT token hay số thẻ!\n}"
+      },
+      "pitfalls": [
+        "Dùng `System.out.println()` trong dự án thực tế — không phân mức log, không tắt được trên production và đồng bộ I/O làm chậm thread.",
+        "Lạm dụng `@SpringBootTest` cho mọi bài unit test khiến bộ test chạy mất hàng phút."
+      ]
+    },
+    {
+      "id": "spring-note-security-cors-rbac",
+      "topicId": "security-jwt",
+      "title": "Phân quyền RBAC (@PreAuthorize), BCrypt & Cấu hình CORS",
+      "summary": "Bên cạnh xác thực danh tính bằng JWT, Spring Security cung cấp cơ chế phân quyền theo vai trò (**RBAC**), băm mật khẩu an toàn với **`BCryptPasswordEncoder`** và cấu hình **CORS** thống nhất cho frontend SPA.",
+      "keyPoints": [
+        "**`hasRole(\"ADMIN\")`** tự động cộng thêm tiền tố **`ROLE_`** (tìm authority `ROLE_ADMIN`), còn **`hasAuthority(\"ROLE_ADMIN\")`** (hoặc `\"ORDER_WRITE\"`) so khớp nguyên văn không thêm tiền tố.",
+        "Bật `@EnableMethodSecurity` để phân quyền trực tiếp trên method Service/Controller bằng **`@PreAuthorize(\"hasRole('ADMIN') or #userId == authentication.principal.id\")`**.",
+        "**`BCryptPasswordEncoder`** tự sinh salt ngẫu nhiên mỗi lần băm — cùng 1 mật khẩu nhưng 2 lần `encode()` cho 2 chuỗi khác nhau; kiểm tra đăng nhập luôn dùng `encoder.matches(raw, hashed)`.",
+        "Khi dùng Spring Security, phải bật `.cors(Customizer.withDefaults())` trong `SecurityFilterChain` kết hợp bean `CorsConfigurationSource` để cho phép preflight `OPTIONS` từ frontend."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Phân quyền theo method với @PreAuthorize và kiểm tra mật khẩu BCrypt",
+        "code": "@PreAuthorize(\"hasRole('ADMIN')\")\n@DeleteMapping(\"/api/v1/users/{id}\")\npublic ResponseEntity<Void> deleteUser(@PathVariable Long id) {\n    userService.delete(id);\n    return ResponseEntity.noContent().build();\n}"
+      },
+      "pitfalls": [
+        "Lưu `\"ADMIN\"` vào `GrantedAuthority` (quên tiền tố `ROLE_`) nhưng lại kiểm tra bằng `hasRole(\"ADMIN\")` → luôn bị `403 Forbidden`!",
+        "So sánh mật khẩu bằng `encodedInput.equals(dbHash)` thay vì `passwordEncoder.matches(rawPassword, dbHash)` → luôn trả về `false` vì mỗi lần `BCrypt.encode()` dùng salt khác nhau."
+      ]
     }
   ],
   "questions": [
@@ -383,6 +514,288 @@
       "source": {
         "label": "Spring Security Docs — Cross Site Request Forgery (CSRF)",
         "url": "https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html"
+      }
+    },
+    {
+      "id": "spring-q-15",
+      "topicId": "ioc-di-beans",
+      "question": "Annotation `@SpringBootApplication` thực chất kết hợp từ những annotation nào và mỗi cái làm gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring Boot", "Annotations", "Auto-Configuration"],
+      "quickAnswer": "`@SpringBootApplication` là meta-annotation gộp 3 annotation cốt lõi: **`@SpringBootConfiguration`** (đánh dấu class cấu hình Spring), **`@EnableAutoConfiguration`** (tự cấu hình Bean dựa trên thư viện có trên classpath), và **`@ComponentScan`** (tự quét các `@Component`, `@Service`, `@Repository`, `@Controller` trong package hiện tại và các sub-package).",
+      "deepDive": "Lưu ý quan trọng về vị trí đặt class chứa `@SpringBootApplication`:\n- Luôn đặt ở **root package** (ví dụ `com.example.app`) để `@ComponentScan` quét được toàn bộ các sub-package (`controller`, `service`, `repository`, `config`).\n- Nếu lỡ đặt class `Application` trong một sub-package riêng (như `com.example.app.main`), Spring sẽ **không thấy** các Bean nằm ở package ngang hàng và báo lỗi `NoSuchBeanDefinitionException`.",
+      "followUps": [
+        "Nếu có một package nằm ngoài root package cần quét thêm thì cấu hình thế nào? (`scanBasePackages`).",
+        "Spring Boot Starter (như `spring-boot-starter-web`) có tác dụng gì?"
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Using the @SpringBootApplication Annotation",
+        "url": "https://docs.spring.io/spring-boot/reference/using/using-the-springbootapplication-annotation.html"
+      }
+    },
+    {
+      "id": "spring-q-16",
+      "topicId": "ioc-di-beans",
+      "question": "Khi có 2 Bean cùng implement một Interface, Spring báo lỗi gì và cách giải quyết bằng `@Primary` hoặc `@Qualifier`?",
+      "difficulty": "Cơ bản",
+      "tags": ["DI", "Annotations", "Spring Core"],
+      "quickAnswer": "Spring sẽ báo lỗi **`NoUniqueBeanDefinitionException`** lúc khởi động vì không biết inject Bean nào. Cách xử lý: gắn **`@Primary`** lên Bean mặc định, hoặc gắn **`@Qualifier(\"beanName\")`** ngay tại vị trí inject (constructor parameter) để chỉ định đích danh Bean muốn dùng.",
+      "deepDive": "So sánh nhanh hai cách:\n- **`@Primary`**: Tiện khi 90% nơi trong hệ thống dùng chung 1 implementation mặc định (ví dụ `VnpayPaymentService`), chỉ 1–2 chỗ đặc biệt cần đổi.\n- **`@Qualifier`**: Rõ ràng, tường minh tại từng điểm sử dụng — luôn **được ưu tiên hơn `@Primary`** nếu cả hai cùng xuất hiện.\n- Mẹo nâng cao nhẹ: Bạn cũng có thể inject `Map<String, PaymentGateway>` hoặc `List<PaymentGateway>` để Spring tự gom toàn bộ các implementation lại phục vụ Strategy Pattern!",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Chọn đích danh Bean bằng @Qualifier trong Constructor Injection",
+        "code": "@Service\npublic class CheckoutService {\n    private final PaymentGateway gateway;\n\n    public CheckoutService(@Qualifier(\"vnpayGateway\") PaymentGateway gateway) {\n        this.gateway = gateway;\n    }\n}"
+      },
+      "followUps": [
+        "Nếu vừa có `@Primary` trên Bean A vừa có `@Qualifier(\"beanB\")` ở constructor thì Spring chọn Bean nào?",
+        "Nếu không có Bean nào khớp kiểu cần inject thì Spring ném lỗi gì? (`NoSuchBeanDefinitionException`)."
+      ],
+      "source": {
+        "label": "Baeldung — Spring @Qualifier Annotation",
+        "url": "https://www.baeldung.com/spring-qualifier-annotation"
+      }
+    },
+    {
+      "id": "spring-q-17",
+      "topicId": "ioc-di-beans",
+      "question": "Phân biệt `@Value` và `@ConfigurationProperties` khi đọc cấu hình từ `application.yml`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Configuration", "Spring Boot"],
+      "quickAnswer": "`@Value(\"${key}\")` dùng để tiêm nhanh **từng giá trị đơn lẻ**, nhưng dễ gõ sai tên key và không nhóm được thành object. `@ConfigurationProperties(prefix = \"...\")` ánh xạ **cả một nhóm cấu hình** vào class/record có **type-safety**, hỗ trợ **relaxed binding** (tự khớp `camelCase`, `kebab-case`, `UPPER_SNAKE`) và kết hợp `@Validated` kiểm tra cấu hình ngay lúc startup.",
+      "deepDive": "Thực hành tốt trong dự án thực tế:\n- Dùng `@Value` cho 1 giá trị đơn lẻ ít thay đổi (như `${spring.application.name}`).\n- Dùng `@ConfigurationProperties` (kết hợp Java `record` và `@Validated`) cho mọi cụm cấu hình như JWT, Mail, S3, Payment Gateway — nếu thiếu biến môi trường bắt buộc trên production, ứng dụng sẽ **fail-fast** ngay lúc khởi động với thông báo rõ ràng thay vì chạy rồi nổ `NullPointerException` giữa chừng.",
+      "followUps": [
+        "Thứ tự ưu tiên giữa biến môi trường (Environment Variables) và file `application.yml` trong Spring Boot là gì?",
+        "Cách đặt giá trị mặc định trong `@Value` nếu property không tồn tại là gì? (`@Value(\"${app.timeout:5000}\")`)."
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Type-safe Configuration Properties",
+        "url": "https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties"
+      }
+    },
+    {
+      "id": "spring-q-18",
+      "topicId": "ioc-di-beans",
+      "question": "Spring Profiles là gì và dùng để làm gì trong thực tế phát triển dự án?",
+      "difficulty": "Cơ bản",
+      "tags": ["Configuration", "Profiles", "Spring Boot"],
+      "quickAnswer": "**Spring Profiles** cho phép tách riêng cấu hình và Bean theo từng môi trường (`dev`, `test`, `staging`, `prod`). Bạn có thể tạo `application-dev.yml`, `application-prod.yml` hoặc gắn `@Profile(\"dev\")` lên Bean, rồi kích hoạt bằng `spring.profiles.active=prod` mà không cần sửa code.",
+      "deepDive": "Ví dụ thực tế:\n- Ở `dev` (`application-dev.yml`): bật `show-sql: true`, dùng H2/Docker PostgreSQL local, dùng `MockEmailService` (`@Profile(\"dev\")`) in nội dung email ra console thay vì gửi thật.\n- Ở `prod` (`application-prod.yml`): tắt `show-sql`, đặt `ddl-auto: validate`, kết nối DB production qua biến môi trường và dùng `SmtpEmailService` (`@Profile(\"prod\")`).",
+      "followUps": [
+        "Có thể kích hoạt đồng thời nhiều Spring Profiles cùng lúc không?",
+        "Nếu một property tồn tại ở cả `application.yml` và `application-prod.yml` khi profile `prod` bật thì giá trị nào thắng?"
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Profiles",
+        "url": "https://docs.spring.io/spring-boot/reference/features/profiles.html"
+      }
+    },
+    {
+      "id": "spring-q-19",
+      "topicId": "spring-mvc-rest",
+      "question": "Tại sao nên dùng `ResponseEntity<T>` thay vì trả thẳng object `T` trong `@RestController`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring MVC", "REST API", "HTTP"],
+      "quickAnswer": "Trả thẳng object `T` mặc định luôn trả về HTTP `200 OK` và không tùy biến được header. **`ResponseEntity<T>`** đại diện cho toàn bộ HTTP Response, giúp bạn kiểm soát linh hoạt **Status Code** (`201 Created`, `204 No Content`, `404 Not Found`), **HTTP Headers** (như `Location`, `Cache-Control`) và **Body**.",
+      "deepDive": "Ví dụ với REST API chuẩn:\n- `POST /api/v1/orders` tạo đơn mới thành công → trả `ResponseEntity.status(HttpStatus.CREATED).body(createdOrder)` (`201`).\n- `DELETE /api/v1/orders/{id}` xóa thành công → trả `ResponseEntity.noContent().build()` (`204`).\n- `GET /api/v1/orders/{id}` → trả `ResponseEntity.ok(order)` (`200`).\n\nNếu endpoint chỉ luôn trả `200 OK` hoặc dùng `@ResponseStatus(HttpStatus.CREATED)` cố định thì trả thẳng DTO cũng gọn, nhưng `ResponseEntity` linh hoạt hơn nhiều khi trạng thái thay đổi theo điều kiện.",
+      "followUps": [
+        "`@ResponseStatus` trên Controller method khác gì với `ResponseEntity`?",
+        "Khi xóa một tài nguyên thành công, nên trả `200 OK` hay `204 No Content`?"
+      ],
+      "source": {
+        "label": "Baeldung — Using Spring ResponseEntity to Manipulate the HTTP Response",
+        "url": "https://www.baeldung.com/spring-response-entity"
+      }
+    },
+    {
+      "id": "spring-q-20",
+      "topicId": "spring-mvc-rest",
+      "question": "Cách kiểm tra tính hợp lệ dữ liệu đầu vào (Validation) trong Spring Boot? Phân biệt `@NotNull`, `@NotEmpty` và `@NotBlank`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Validation", "REST API", "DTO"],
+      "quickAnswer": "Thêm `spring-boot-starter-validation`, gắn constraint annotation lên Request DTO và đặt **`@Valid`** trước `@RequestBody` trong Controller. Về 3 annotation hay nhầm: **`@NotNull`** chỉ cấm `null` (chấp nhận `\"\"`); **`@NotEmpty`** cấm `null` và độ dài `0` (nhưng vẫn qua `\"   \"`); **`@NotBlank`** (chỉ cho `String`) cấm `null`, rỗng và toàn khoảng trắng.",
+      "deepDive": "Luồng xử lý khi dữ liệu không hợp lệ:\n1. Spring tự kiểm tra các rule trên DTO trước khi đi vào thân hàm Controller.\n2. Nếu vi phạm, Spring ném `MethodArgumentNotValidException`.\n3. `@RestControllerAdvice` bắt exception này, gom danh sách lỗi từng field (`field -> defaultMessage`) và trả về HTTP `400 Bad Request` (hoặc `422`) kèm JSON rõ ràng cho frontend hiển thị dưới từng ô input.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Request DTO với Bean Validation",
+        "code": "public record RegisterRequest(\n        @NotBlank(message = \"Email không được để trống\")\n        @Email(message = \"Email không đúng định dạng\")\n        String email,\n\n        @NotBlank\n        @Size(min = 8, max = 64, message = \"Mật khẩu từ 8-64 ký tự\")\n        String password\n) {}"
+      },
+      "followUps": [
+        "Muốn validate `@RequestParam` hoặc `@PathVariable` (ví dụ `@Min(1) Long id`) thì cần thêm annotation gì lên Controller? (`@Validated`).",
+        "Nếu DTO có object lồng nhau (nested object), làm sao để validate cả các field bên trong nó? (Gắn `@Valid` lên field nested object)."
+      ],
+      "source": {
+        "label": "Baeldung — Validation in Spring Boot",
+        "url": "https://www.baeldung.com/spring-boot-bean-validation"
+      }
+    },
+    {
+      "id": "spring-q-21",
+      "topicId": "spring-mvc-rest",
+      "question": "Phân biệt Servlet `Filter` và Spring `HandlerInterceptor`? Khi nào nên dùng cái nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Spring MVC", "Filter", "Interceptor"],
+      "quickAnswer": "**Servlet `Filter`** thuộc chuẩn Servlet (chạy **bên ngoài `DispatcherServlet`**), chặn mọi request kể cả tài nguyên tĩnh và có thể sửa đổi raw Request/Response — phù hợp cho **Security/JWT, CORS, Compression, Request ID logging**. **`HandlerInterceptor`** thuộc Spring MVC (chạy **bên trong `DispatcherServlet`** ngay trước/sau Controller), biết rõ Controller method nào sắp chạy — phù hợp cho logic gắn với Controller/Annotation.",
+      "deepDive": "Thứ tự thực thi của một HTTP Request:\n`Client → Servlet Filter (doFilter) → DispatcherServlet → HandlerInterceptor.preHandle() → Controller → HandlerInterceptor.postHandle() → HandlerInterceptor.afterCompletion() → Servlet Filter (sau chain.doFilter) → Client`.\n\nĐiểm hay hỏi thêm: Vì Filter chạy trước `DispatcherServlet`, exception ném ra trong Filter (như lỗi JWT trong Spring Security) sẽ **không** đi qua `@RestControllerAdvice` của Spring MVC.",
+      "followUps": [
+        "Tại sao Spring Security được xây dựng trên Servlet `Filter` chứ không phải `HandlerInterceptor`?",
+        "`OncePerRequestFilter` giải quyết vấn đề gì so với `Filter` thông thường?"
+      ],
+      "source": {
+        "label": "Baeldung — HandlerInterceptor vs Filter in Spring",
+        "url": "https://www.baeldung.com/spring-mvc-handlerinterceptor-vs-filter"
+      }
+    },
+    {
+      "id": "spring-q-22",
+      "topicId": "jpa-hibernate",
+      "question": "Phân biệt `CrudRepository` và `JpaRepository`? Derived Query Methods trong Spring Data JPA hoạt động thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring Data JPA", "Repository"],
+      "quickAnswer": "`CrudRepository` chỉ cung cấp các hàm CRUD cơ bản (`save`, `findById`, `delete`). **`JpaRepository`** kế thừa từ `CrudRepository` và `PagingAndSortingRepository`, bổ sung thêm **phân trang/sắp xếp (`Pageable`, `Sort`)**, `flush()`, `saveAllAndFlush()`, `deleteAllInBatch()` và trả về `List<T>` thay vì `Iterable<T>`. **Derived Query** cho phép Spring tự phân tích tên method (như `findByEmailAndActiveTrue`) để sinh câu truy vấn tự động lúc khởi động.",
+      "deepDive": "Khi nào nên dừng dùng Derived Query?\n- Với 1–2 điều kiện đơn giản (`existsByEmail`, `findByStatusOrderByCreatedAtDesc`), Derived Query cực gọn và được Spring kiểm tra tên field ngay lúc startup.\n- Khi điều kiện dài 4–5 trường (tên hàm dài 100 ký tự), hãy chuyển sang **`@Query` (JPQL)** hoặc **JPA Specification** để code dễ đọc và dễ bảo trì hơn.",
+      "followUps": [
+        "Chuyện gì xảy ra khi khởi động ứng dụng nếu bạn gõ sai tên field trong Derived Query (ví dụ `findByEmaill`)?",
+        "`save()` của `JpaRepository` làm sao biết nên chạy `INSERT` hay `UPDATE`?"
+      ],
+      "source": {
+        "label": "Spring Data JPA Docs — Defining Query Methods",
+        "url": "https://docs.spring.io/spring-data/jpa/reference/jpa/query-methods.html"
+      }
+    },
+    {
+      "id": "spring-q-23",
+      "topicId": "jpa-hibernate",
+      "question": "Phân biệt JPQL (`@Query`) và Native SQL (`nativeQuery = true`) trong Spring Data JPA?",
+      "difficulty": "Cơ bản",
+      "tags": ["JPA", "JPQL", "SQL"],
+      "quickAnswer": "**JPQL** viết dựa trên **tên Entity Class và tên Field Java** (ví dụ `SELECT u FROM User u WHERE u.email = :email`), độc lập với hệ quản trị CSDL (PostgreSQL/MySQL/H2 đều chạy được). **Native SQL** viết trực tiếp câu SQL thật trên **tên bảng và tên cột DB**, cho phép tận dụng tính năng riêng của DB (CTE, Window Functions, `JSONB`) nhưng phụ thuộc vào loại DB đó.",
+      "deepDive": "Lưu ý quan trọng khi dùng `@Query`:\n- Luôn dùng **Named Parameter** (`:email`) hoặc Positional Parameter (`?1`), **tuyệt đối không nối chuỗi** để tránh SQL Injection.\n- Khi viết câu `UPDATE` hoặc `DELETE` tùy biến trong `@Query`, bắt buộc phải gắn thêm **`@Modifying`** (và chạy trong `@Transactional`), nếu không Spring Data JPA sẽ báo lỗi vì mặc định coi `@Query` là câu `SELECT`.",
+      "followUps": [
+        "Tại sao câu `UPDATE`/`DELETE` bằng `@Query` cần thêm `@Modifying(clearAutomatically = true)`?",
+        "DTO Projection trong JPQL (`SELECT new com.app.dto.UserSummary(u.id, u.email) ...`) giúp tối ưu điều gì?"
+      ],
+      "source": {
+        "label": "Baeldung — Spring Data JPA @Query",
+        "url": "https://www.baeldung.com/spring-data-jpa-query"
+      }
+    },
+    {
+      "id": "spring-q-24",
+      "topicId": "jpa-hibernate",
+      "question": "Cách triển khai phân trang và sắp xếp (`Pageable`, `Page<T>`, `Slice<T>`) trong Spring Data JPA?",
+      "difficulty": "Cơ bản",
+      "tags": ["JPA", "Pagination", "REST API"],
+      "quickAnswer": "Nhận tham số `Pageable` trong Controller (Spring tự map `?page=0&size=20&sort=price,asc`) và truyền vào Repository method trả về `Page<T>` hoặc `Slice<T>`. **`Page<T>`** bắn thêm 1 câu `SELECT COUNT(*)` để biết tổng số trang và tổng số phần tử; còn **`Slice<T>`** chỉ lấy `size + 1` dòng để biết còn trang sau (`hasNext()`) hay không nên nhanh hơn cho kiểu 'Load more / Infinite scroll'.",
+      "deepDive": "Các lưu ý thực chiến với phân trang JPA:\n- Chỉ số trang mặc định trong Spring bắt đầu từ **`0`** (`page=0` là trang đầu tiên).\n- Nên map `Page<Entity>` sang `Page<Dto>` bằng `page.map(UserDto::from)` trước khi trả về Controller.\n- Nếu bảng có hàng triệu dòng mà UI chỉ cần nút \"Xem thêm\", chuyển từ `Page<T>` sang **`Slice<T>`** sẽ tiết kiệm được câu `COUNT(*)` rất tốn kém.",
+      "followUps": [
+        "Nhược điểm về hiệu năng của `OFFSET` pagination khi user nhảy tới trang 10.000 là gì?",
+        "Nên trả trực tiếp `Page<T>` hay bọc thành một DTO phân trang riêng (ví dụ `PageResponse<T>`) cho API?"
+      ],
+      "source": {
+        "label": "Baeldung — Pagination and Sorting using Spring Data JPA",
+        "url": "https://www.baeldung.com/spring-data-jpa-pagination-sorting"
+      }
+    },
+    {
+      "id": "spring-q-25",
+      "topicId": "jpa-hibernate",
+      "question": "Thuộc tính `spring.jpa.hibernate.ddl-auto` có các chế độ nào và tại sao KHÔNG dùng `update` trên Production?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Hibernate", "Migrations", "Database"],
+      "quickAnswer": "5 giá trị phổ biến: `none` (không làm gì), `validate` (kiểm tra Entity khớp DB, lệch thì báo lỗi startup), `update` (tự thêm bảng/cột mới), `create` (xóa và tạo lại bảng mỗi lần chạy), `create-drop` (tạo lúc chạy, xóa lúc tắt). Trên Production **không dùng `update`** vì nó không xử lý tốt đổi tên/xóa cột, không rollback được, dễ khóa bảng gây downtime — hãy dùng `validate` kết hợp **Flyway** hoặc **Liquibase**.",
+      "deepDive": "Cách cấu hình chuẩn theo từng môi trường:\n- **Local / Test**: có thể dùng `create-drop` (với H2/Testcontainers) hoặc chạy đúng migration Flyway như Production để phát hiện lỗi sớm.\n- **Production**: luôn đặt `ddl-auto: validate` (hoặc `none`) và mọi thay đổi bảng đều đi qua các file SQL migration có đánh version (`V1__init.sql`, `V2__add_orders_index.sql`) được review trong Pull Request.",
+      "followUps": [
+        "Flyway hoặc Liquibase lưu lịch sử những file migration nào đã chạy ở đâu trong Database?",
+        "Tại sao nên tắt `spring.jpa.open-in-view=false` trong các dự án Spring Boot?"
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Database Initialization & Migrations",
+        "url": "https://docs.spring.io/spring-boot/how-to/data-initialization.html"
+      }
+    },
+    {
+      "id": "spring-q-26",
+      "topicId": "transactions-errors",
+      "question": "Tại sao trong Spring Boot nên dùng SLF4J Logger thay vì `System.out.println`? Phân biệt các mức Log phổ biến?",
+      "difficulty": "Cơ bản",
+      "tags": ["Logging", "SLF4J", "Best Practices"],
+      "quickAnswer": "`System.out.println` không có timestamp/thread/class name, không phân mức bật/tắt theo môi trường, không ghi xoay vòng ra file và có lock đồng bộ gây chậm. **SLF4J + Logback** khắc phục toàn bộ điểm trên với 5 mức tăng dần: `TRACE` → `DEBUG` (chi tiết debug local) → `INFO` (sự kiện nghiệp vụ chính) → `WARN` (bất thường có thể tiếp tục) → `ERROR` (lỗi nghiêm trọng cần xử lý).",
+      "deepDive": "3 quy tắc ghi log gọn sạch cho Intern:\n1. Luôn dùng placeholder `log.debug(\"Processing order {}\", orderId)` thay vì cộng chuỗi `\"Processing \" + orderId` để tránh tốn CPU nối chuỗi khi mức `DEBUG` đang tắt.\n2. Khi log exception, truyền thẳng `ex` làm tham số cuối (`log.error(\"Failed to charge order {}\", orderId, ex)`) để giữ nguyên stack trace.\n3. Tuyệt đối **không log dữ liệu nhạy cảm** (mật khẩu, JWT token, API key, số thẻ tín dụng).",
+      "followUps": [
+        "MDC (Mapped Diagnostic Context) trong SLF4J dùng để làm gì (ví dụ gắn `requestId` vào mọi dòng log của 1 request)?",
+        "Trên Production thường đặt mức log mặc định là gì (`INFO` hay `DEBUG`)?"
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Logging",
+        "url": "https://docs.spring.io/spring-boot/reference/features/logging.html"
+      }
+    },
+    {
+      "id": "spring-q-27",
+      "topicId": "transactions-errors",
+      "question": "Phân biệt `@SpringBootTest`, `@WebMvcTest` và `@DataJpaTest` khi viết kiểm thử trong Spring Boot?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Testing", "JUnit", "Spring Boot"],
+      "quickAnswer": "**`@SpringBootTest`** khởi động toàn bộ ứng dụng (chậm nhất, dùng cho Integration Test tổng thể). **`@WebMvcTest`** chỉ nạp tầng Web/Controller + `MockMvc` (mock Service, chạy rất nhanh để test API contract & `@Valid`). **`@DataJpaTest`** chỉ nạp tầng JPA/Repository (tự rollback sau mỗi test, chuyên test câu `@Query`).",
+      "deepDive": "Chiến lược phân tầng Test (Testing Pyramid) thực tế:\n- **Nhiều nhất**: Unit Test thuần bằng JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`) cho Service/Domain logic — không cần Spring, chạy hàng trăm test trong 1–2 giây.\n- **Trung bình**: Slice Test (`@WebMvcTest` kiểm tra HTTP status, serialization, `@RestControllerAdvice`; `@DataJpaTest` kiểm tra SQL/JPQL).\n- **Ít nhưng chất**: `@SpringBootTest` kiểm tra các luồng nghiệp vụ quan trọng nhất xuyên suốt từ HTTP đến Database.",
+      "followUps": [
+        "Tại sao test Service logic thông thường không nên gắn `@SpringBootTest`?",
+        "`MockMvc` trong `@WebMvcTest` dùng để kiểm tra những gì?"
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Testing Spring Boot Applications",
+        "url": "https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html"
+      }
+    },
+    {
+      "id": "spring-q-28",
+      "topicId": "transactions-errors",
+      "question": "Phân biệt `Propagation.REQUIRED` và `Propagation.REQUIRES_NEW` trong `@Transactional`? Cho ví dụ thực tế.",
+      "difficulty": "Đào sâu",
+      "tags": ["Transaction", "Spring Core"],
+      "quickAnswer": "**`REQUIRED`** (mặc định): nếu đã có transaction đang mở thì **tham gia dùng chung**, chưa có thì tạo mới — một bên rollback sẽ kéo cả hai cùng rollback. **`REQUIRES_NEW`**: luôn tạm dừng transaction hiện tại và **mở một transaction hoàn toàn độc lập** — nó có thể commit ngay cả khi transaction bên ngoài rollback sau đó.",
+      "deepDive": "Ví dụ kinh điển cho `REQUIRES_NEW`: Ghi **Audit Log / Lịch sử thanh toán thất bại**. Khi `OrderService.placeOrder()` (`REQUIRED`) trừ tồn kho thất bại và rollback toàn bộ đơn hàng, bạn vẫn muốn bản ghi `auditLogService.recordFailure(...)` (`REQUIRES_NEW`) được **COMMIT** xuống DB để lưu vết điều tra.\n\n**Lưu ý quan trọng**: `REQUIRES_NEW` mở thêm một DB connection thứ 2 song song trong khi transaction cha vẫn giữ connection thứ 1 — nếu lạm dụng dưới tải cao có thể gây cạn Connection Pool (HikariCP deadlock).",
+      "followUps": [
+        "Nếu `auditLogService.recordFailure()` nằm trong cùng class `OrderService`, gọi `this.recordFailure()` có mở được transaction `REQUIRES_NEW` không?",
+        "Điều gì xảy ra nếu `REQUIRES_NEW` chạy trong khi HikariCP chỉ còn 0 connection rảnh?"
+      ],
+      "source": {
+        "label": "Baeldung — Transaction Propagation and Isolation in Spring",
+        "url": "https://www.baeldung.com/spring-transactional-propagation-isolation"
+      }
+    },
+    {
+      "id": "spring-q-29",
+      "topicId": "security-jwt",
+      "question": "Tại sao phải dùng `BCryptPasswordEncoder` trong Spring Security và tại sao không so sánh chuỗi hash bằng `.equals()`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring Security", "BCrypt", "Security"],
+      "quickAnswer": "**`BCryptPasswordEncoder`** là thuật toán băm 1 chiều chạy chậm có chủ đích (chống brute-force bằng GPU) và tự sinh **salt ngẫu nhiên** cho mỗi lần gọi `encode()`. Vì mỗi lần băm cùng 1 mật khẩu lại sinh ra 1 chuỗi khác nhau (salt nằm ngay trong chuỗi kết quả), khi đăng nhập **bắt buộc dùng `passwordEncoder.matches(rawPassword, storedHash)`** thay vì băm lại rồi `.equals()`.",
+      "deepDive": "Nếu lưu mật khẩu plain-text hoặc băm bằng MD5/SHA-256 không salt, khi lộ DB kẻ tấn công có thể dò ra hàng triệu mật khẩu trong vài giây bằng Rainbow Table. `BCrypt` tích hợp sẵn tham số độ mạnh (strength mặc định `10`, có thể tăng lên `12` khi phần cứng mạnh hơn) giúp bảo vệ mật khẩu bền vững theo thời gian.",
+      "followUps": [
+        "Ngoài `BCryptPasswordEncoder`, Spring Security còn hỗ trợ thuật toán băm mật khẩu hiện đại nào được OWASP khuyến nghị? (`Argon2PasswordEncoder`).",
+        "Salt của BCrypt có cần lưu vào một cột riêng trong bảng `users` không? (Không, nó đã được nhúng ngay trong chuỗi hash trả về)."
+      ],
+      "source": {
+        "label": "Spring Security Docs — Password Storage",
+        "url": "https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html"
+      }
+    },
+    {
+      "id": "spring-q-30",
+      "topicId": "security-jwt",
+      "question": "Phân biệt `hasRole(\"ADMIN\")` và `hasAuthority(\"ROLE_ADMIN\")` trong Spring Security? Cách phân quyền bằng `@PreAuthorize`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Spring Security", "Authorization", "RBAC"],
+      "quickAnswer": "`hasRole(\"ADMIN\")` tự động ghép thêm tiền tố **`ROLE_`** và kiểm tra user có authority `ROLE_ADMIN` hay không. `hasAuthority(\"ROLE_ADMIN\")` kiểm tra **chính xác nguyên chuỗi** không thêm tiền tố (phù hợp cho cả quyền chi tiết dạng `ORDER_DELETE`). Để phân quyền ngay trên từng method, bật `@EnableMethodSecurity` rồi gắn `@PreAuthorize(\"hasRole('ADMIN')\")`.",
+      "deepDive": "2 tầng phân quyền kết hợp rất hiệu quả trong Spring Boot:\n1. **URL-level (trong `SecurityFilterChain`)**: Chặn nhanh theo nhóm đường dẫn (ví dụ `/api/admin/**` yêu cầu `hasRole(\"ADMIN\")`, `/api/auth/**` cho `permitAll()`).\n2. **Method-level (`@PreAuthorize`)**: Kiểm tra tinh vi hơn dựa trên tham số đầu vào (ví dụ cho phép user tự sửa hồ sơ của chính mình hoặc Admin sửa: `@PreAuthorize(\"hasRole('ADMIN') or #id == authentication.principal.id\")`).",
+      "followUps": [
+        "Khi user chưa đăng nhập gọi endpoint cần quyền `ADMIN`, Spring Security trả về `401` hay `403`? Còn khi user thường (đã đăng nhập) gọi thì trả về mã nào?",
+        "Phân biệt `@PreAuthorize` và `@PostAuthorize`?"
+      ],
+      "source": {
+        "label": "Spring Security Docs — Method Security",
+        "url": "https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html"
       }
     }
   ]

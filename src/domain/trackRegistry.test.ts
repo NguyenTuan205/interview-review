@@ -3,19 +3,17 @@ import { getTrackById, getTracks, validateTracks } from './trackRegistry';
 import type { Track } from './types';
 
 const EXPECTED_CURATED_TRACKS = [
-  { id: 'java-core', title: 'Java Core' },
-  { id: 'spring-boot', title: 'Spring Boot' },
-  { id: 'python-core', title: 'Python Core' },
-  { id: 'django', title: 'Django' },
-  { id: 'frontend-web', title: 'HTML, CSS & JS' },
-  { id: 'react', title: 'React' },
-  { id: 'backend-fundamentals', title: 'Backend Fundamentals' },
-  { id: 'database-sql', title: 'Database & SQL' },
+  { id: 'java-core', title: 'Java Core', minNotes: 10, minQuestions: 30 },
+  { id: 'spring-boot', title: 'Spring Boot', minNotes: 10, minQuestions: 30 },
+  { id: 'python-core', title: 'Python Core', minNotes: 4, minQuestions: 13 },
+  { id: 'django', title: 'Django', minNotes: 4, minQuestions: 13 },
+  { id: 'frontend-web', title: 'HTML, CSS & JS', minNotes: 4, minQuestions: 13 },
+  { id: 'react', title: 'React', minNotes: 4, minQuestions: 13 },
+  { id: 'backend-fundamentals', title: 'Backend Fundamentals', minNotes: 4, minQuestions: 13 },
+  { id: 'database-sql', title: 'Database & SQL', minNotes: 4, minQuestions: 13 },
 ];
 
 const MIN_TOPICS_PER_TRACK = 4;
-const MIN_NOTES_PER_TRACK = 4;
-const MIN_QUESTIONS_PER_TRACK = 13;
 
 describe('Track Registry & Content Dataset Integrity', () => {
   it('loads registered Track JSON datasets ordered by metadata order', () => {
@@ -31,8 +29,8 @@ describe('Track Registry & Content Dataset Integrity', () => {
       expect(track).toBeDefined();
       expect(track?.title).toBe(expected.title);
       expect(track?.topics.length).toBeGreaterThanOrEqual(MIN_TOPICS_PER_TRACK);
-      expect(track?.studyNotes.length).toBeGreaterThanOrEqual(MIN_NOTES_PER_TRACK);
-      expect(track?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_TRACK);
+      expect(track?.studyNotes.length).toBeGreaterThanOrEqual(expected.minNotes);
+      expect(track?.questions.length).toBeGreaterThanOrEqual(expected.minQuestions);
     }
   });
 
