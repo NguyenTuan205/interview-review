@@ -1,0 +1,393 @@
+{
+  "id": "frontend-web",
+  "order": 5,
+  "title": "HTML, CSS & JS",
+  "shortTitle": "Web",
+  "subtitle": "Semantic HTML, CSS Box Model/Flexbox/Grid, Closure/Hoisting, Event Loop, Promise & DOM",
+  "accent": "amber",
+  "topics": [
+    {
+      "id": "html-semantic-a11y",
+      "title": "Semantic HTML & Script Loading",
+      "description": "Thẻ ngữ nghĩa, Accessibility (a11y) và sự khác biệt giữa script thường, async, defer"
+    },
+    {
+      "id": "css-box-flexbox-grid",
+      "title": "CSS Box Model, Flexbox & Grid",
+      "description": "content-box vs border-box, Flexbox vs Grid, Specificity và các kiểu position"
+    },
+    {
+      "id": "js-scope-closure-hoisting",
+      "title": "JS Scope, Hoisting & Closure",
+      "description": "var/let/const, Temporal Dead Zone (TDZ), Closure và cơ chế binding của this"
+    },
+    {
+      "id": "js-event-loop-async",
+      "title": "Event Loop, Promise & Async",
+      "description": "Call Stack, Microtask vs Macrotask Queue, Promise combinators và async/await"
+    },
+    {
+      "id": "js-dom-browser",
+      "title": "DOM, Events & Browser Storage",
+      "description": "Event Bubbling/Delegation, localStorage vs sessionStorage vs Cookie, Debounce vs Throttle"
+    }
+  ],
+  "studyNotes": [
+    {
+      "id": "web-note-html-scripts",
+      "topicId": "html-semantic-a11y",
+      "title": "Semantic HTML, Accessibility & Cách trình duyệt tải `<script>`",
+      "summary": "**Semantic HTML** sử dụng các thẻ mang đúng ý nghĩa cấu trúc (`<header>`, `<nav>`, `<main>`, `<article>`, `<section>`, `<button>`) thay vì bọc mọi thứ bằng `<div>`. Điều này giúp cải thiện đồng thời **SEO**, **Accessibility (screen reader)** và khả năng bảo trì code.",
+      "keyPoints": [
+        "Thẻ `<script>` mặc định **chặn parse HTML** cho đến khi tải và chạy xong.",
+        "`<script async>`: tải song song với HTML, nhưng **dừng parse HTML ngay khi tải xong** để chạy (không đảm bảo thứ tự giữa nhiều file).",
+        "`<script defer>`: tải song song với HTML và chỉ chạy **sau khi HTML parse xong**, giữ đúng thứ tự khai báo (khuyên dùng cho script ứng dụng)."
+      ],
+      "comparisonTable": {
+        "headers": ["Thuộc tính", "Chặn tải HTML?", "Thời điểm chạy", "Giữ đúng thứ tự?"],
+        "rows": [
+          ["`<script>`", "Có", "Chạy ngay tại vị trí gặp thẻ", "Có"],
+          ["`<script async>`", "Không (chỉ chặn lúc chạy)", "Chạy ngay khi tải xong", "Không"],
+          ["`<script defer>`", "Không", "Sau khi HTML parse xong, trước `DOMContentLoaded`", "Có"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "html",
+        "title": "Cấu trúc Semantic HTML & defer script chuẩn",
+        "code": "<main>\n  <article>\n    <h1>Tiêu đề bài viết</h1>\n    <button type=\"button\" aria-label=\"Lưu bài viết\">Lưu</button>\n  </article>\n</main>\n<script src=\"app.js\" defer></script>"
+      },
+      "pitfalls": [
+        "Dùng `<div onClick={...}>` thay cho `<button>` làm mất khả năng focus bằng phím `Tab`, mất kích hoạt bằng `Enter`/`Space` và gây khó khăn cho người dùng screen reader."
+      ]
+    },
+    {
+      "id": "web-note-css-layout",
+      "topicId": "css-box-flexbox-grid",
+      "title": "CSS Box Model, Flexbox vs Grid & Specificity",
+      "summary": "Mọi phần tử HTML là một hình hộp gồm **Content → Padding → Border → Margin**. Thiết lập `box-sizing: border-box` giúp `width`/`height` bao gồm cả padding và border, tránh vỡ layout. Khi bố cục, dùng **Flexbox** cho 1 chiều (hàng hoặc cột) và **CSS Grid** cho lưới 2 chiều (cả hàng lẫn cột).",
+      "keyPoints": [
+        "**`box-sizing: content-box`** (mặc định): tổng chiều rộng = `width + padding + border`. **`border-box`**: tổng chiều rộng = đúng `width`.",
+        "**Flexbox**: 1D (`justify-content` theo Main Axis, `align-items` theo Cross Axis). **Grid**: 2D (`grid-template-columns`, `gap`).",
+        "**Specificity** tăng dần: Element (`div`) < Class/Pseudo-class (`.btn`, `:hover`) < ID (`#nav`) < Inline style < `!important`."
+      ],
+      "codeSnippet": {
+        "language": "css",
+        "title": "Reset border-box & căn giữa bằng Flexbox",
+        "code": "*, *::before, *::after {\n  box-sizing: border-box;\n}\n\n.toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n}"
+      },
+      "pitfalls": [
+        "Lạm dụng `!important` để ghi đè CSS khiến chuỗi ưu tiên mất kiểm soát và cực khó bảo trì.",
+        "Quên rằng `position: sticky` không hoạt động nếu phần tử cha có `overflow: hidden`."
+      ]
+    },
+    {
+      "id": "web-note-js-closure-hoisting",
+      "topicId": "js-scope-closure-hoisting",
+      "title": "Hoisting, Temporal Dead Zone (TDZ), Closure & `this`",
+      "summary": "JavaScript nâng khai báo biến/hàm lên đầu scope trước khi chạy (**Hoisting**). Trong đó `let`/`const` vẫn được hoist nhưng nằm trong **Temporal Dead Zone (TDZ)** cho đến dòng khai báo. **Closure** là khả năng một hàm bên trong ghi nhớ và truy cập biến thuộc lexical scope bên ngoài kể cả sau khi hàm ngoài đã kết thúc.",
+      "keyPoints": [
+        "`var`: function-scoped, hoist và gán sẵn `undefined` (dễ gây bug vòng lặp). `let`/`const`: block-scoped (`{}`), ném `ReferenceError` nếu truy cập trong TDZ.",
+        "**Closure** ứng dụng rất mạnh cho: đóng gói dữ liệu private, factory function, debounce/throttle và React Hooks (`useState`).",
+        "Arrow Function **không có `this` riêng** — nó kế thừa `this` từ lexical scope bao quanh (nên không dùng làm constructor và không đổi `this` được bằng `.bind()`)."
+      ],
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Closure tạo bộ đếm đóng gói biến private",
+        "code": "function createCounter(initial = 0) {\n  let count = initial;\n  return {\n    inc: () => ++count,\n    value: () => count,\n  };\n}\n\nconst counter = createCounter(10);\nconsole.log(counter.inc());   // 11\nconsole.log(counter.value()); // 11"
+      },
+      "pitfalls": [
+        "Dùng `var i` trong vòng lặp `for` kèm `setTimeout` → mọi callback đều in ra giá trị cuối cùng của `i` vì dùng chung 1 biến function-scope! Dùng `let i` để mỗi vòng lặp có binding riêng."
+      ]
+    },
+    {
+      "id": "web-note-event-loop",
+      "topicId": "js-event-loop-async",
+      "title": "JavaScript Event Loop, Microtask vs Macrotask & Promises",
+      "summary": "JavaScript là ngôn ngữ **single-threaded**, nhưng xử lý bất đồng bộ mượt mà nhờ **Event Loop** phối hợp giữa **Call Stack**, **Web APIs**, **Microtask Queue** và **Macrotask (Task) Queue**. Quy tắc vàng: mỗi khi Call Stack rỗng, Event Loop xả **toàn bộ Microtask Queue** (`Promise.then`, `queueMicrotask`) TRƯỚC KHI lấy **1 Macrotask** (`setTimeout`, `setInterval`, DOM events).",
+      "keyPoints": [
+        "Thứ tự thực thi luôn là: **Synchronous code (Call Stack)** → **Tất cả Microtasks** → **1 Macrotask** → lặp lại.",
+        "`async/await` là cú pháp gọn bọc trên `Promise`; phần code sau `await` thực chất chạy như một callback trong **Microtask Queue**.",
+        "Phân biệt các combinator: `Promise.all` (fail-fast nếu 1 cái lỗi), `Promise.allSettled` (đợi hết dù thành công hay lỗi), `Promise.race` (lấy cái xong đầu tiên)."
+      ],
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Câu hỏi kinh điển về thứ tự log của Event Loop",
+        "code": "console.log(\"1: sync\");\nsetTimeout(() => console.log(\"2: macrotask\"), 0);\nPromise.resolve().then(() => console.log(\"3: microtask\"));\nconsole.log(\"4: sync\");\n// Kết quả: 1: sync -> 4: sync -> 3: microtask -> 2: macrotask"
+      },
+      "pitfalls": [
+        "Dùng `await` tuần tự trong vòng `for` cho các request độc lập khiến tổng thời gian cộng dồn → dùng `Promise.all(ids.map(fetchUser))` để chạy song song."
+      ]
+    },
+    {
+      "id": "web-note-dom-storage",
+      "topicId": "js-dom-browser",
+      "title": "Event Delegation, Browser Storage & Debounce vs Throttle",
+      "summary": "Hiểu cơ chế **Event Bubbling** giúp bạn áp dụng **Event Delegation** (gắn 1 listener duy nhất lên phần tử cha thay vì hàng trăm nút con). Bên cạnh đó, nắm chắc sự khác biệt giữa **Cookie / localStorage / sessionStorage** và **Debounce / Throttle** là câu hỏi thực chiến cực hay gặp.",
+      "keyPoints": [
+        "**Event Bubbling**: sự kiện đi từ phần tử target nổi dần lên `parent → body → document` (chặn bằng `e.stopPropagation()`).",
+        "**Debounce**: chỉ chạy hàm **sau khi người dùng ngừng thao tác** một khoảng `delay` (dùng cho ô tìm kiếm searchbox).",
+        "**Throttle**: giới hạn hàm chạy **tối đa 1 lần mỗi khoảng `interval`** (dùng cho sự kiện `scroll`, `resize`)."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "localStorage", "sessionStorage", "Cookie"],
+        "rows": [
+          ["Thời hạn sống", "Vĩnh viễn cho tới khi tự xóa", "Hết khi đóng tab", "Theo `Expires` / `Max-Age`"],
+          ["Dung lượng", "~5–10 MB", "~5 MB", "~4 KB"],
+          ["Tự gửi theo HTTP Request?", "Không", "Không", "Có (mỗi request cùng domain)"],
+          ["Chống XSS (`HttpOnly`)", "Không", "Không", "Có (nếu set `HttpOnly`)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Cài đặt Debounce gọn bằng Closure",
+        "code": "function debounce(fn, delay = 300) {\n  let timerId;\n  return (...args) => {\n    clearTimeout(timerId);\n    timerId = setTimeout(() => fn(...args), delay);\n  };\n}"
+      },
+      "pitfalls": [
+        "Quên `e.preventDefault()` khi xử lý `submit` form khiến trình duyệt tự reload trang.",
+        "Lưu JWT nhạy cảm vào `localStorage` mà không kiểm soát XSS (bất kỳ JS nào chạy trên trang đều đọc được `localStorage`)."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "web-q-01",
+      "topicId": "html-semantic-a11y",
+      "question": "Semantic HTML là gì và tại sao không nên dùng toàn bộ thẻ `<div>` để dựng trang?",
+      "difficulty": "Cơ bản",
+      "tags": ["HTML", "Semantic", "Accessibility"],
+      "quickAnswer": "**Semantic HTML** là việc dùng các thẻ mô tả đúng vai trò nội dung (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`, `<button>`) thay vì thẻ vô nghĩa `<div>`/`<span>`. Lợi ích: giúp công cụ tìm kiếm (**SEO**) hiểu cấu trúc trang, hỗ trợ người khuyết tật qua **Screen Reader (a11y)**, và giúp lập trình viên đọc code dễ hơn.",
+      "deepDive": "Ngoài ý nghĩa cấu trúc, các thẻ tương tác chuẩn như `<button>`, `<a href>`, `<input>` đi kèm sẵn hành vi bàn phím (`Tab`, `Enter`, `Space`) và ngữ nghĩa ARIA mặc định mà bạn sẽ phải tốn rất nhiều công sức để giả lập lại nếu dùng `<div>`.",
+      "followUps": [
+        "Thuộc tính `alt` trên thẻ `<img>` và `<label htmlFor>` trên form input có vai trò gì cho Accessibility?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Semantics in HTML",
+        "url": "https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html"
+      }
+    },
+    {
+      "id": "web-q-02",
+      "topicId": "html-semantic-a11y",
+      "question": "Phân biệt `<script>`, `<script async>` và `<script defer>` trong HTML?",
+      "difficulty": "Hay hỏi",
+      "tags": ["HTML", "Performance", "Browser"],
+      "quickAnswer": "`<script>` thường dừng parse HTML để tải và chạy ngay. `async` tải song song với HTML nhưng dừng parse ngay khi tải xong để chạy (không đảm bảo thứ tự). `defer` tải song song và chỉ chạy **sau khi HTML parse xong**, giữ đúng thứ tự khai báo — là lựa chọn chuẩn cho script ứng dụng.",
+      "deepDive": "`async` phù hợp cho script độc lập không chạm DOM và không phụ thuộc file khác (như Google Analytics). `defer` đảm bảo toàn bộ cây DOM đã sẵn sàng trước khi code thực thi và các module phụ thuộc chạy đúng thứ tự.",
+      "followUps": [
+        "Sự kiện `DOMContentLoaded` và `window.onload` khác nhau như thế nào?"
+      ],
+      "source": {
+        "label": "JavaScript.info — Scripts: async, defer",
+        "url": "https://javascript.info/script-async-defer"
+      }
+    },
+    {
+      "id": "web-q-03",
+      "topicId": "html-semantic-a11y",
+      "question": "Điều gì xảy ra trong trình duyệt từ lúc nhận HTML/CSS/JS đến khi hiển thị pixel lên màn hình (Critical Rendering Path)?",
+      "difficulty": "Đào sâu",
+      "tags": ["Browser", "Rendering", "Performance"],
+      "quickAnswer": "Trình duyệt parse HTML thành **DOM**, parse CSS thành **CSSOM**, gộp 2 cây thành **Render Tree** (chỉ gồm phần tử hiển thị), tính toán vị trí/kích thước (**Layout / Reflow**), vẽ pixel (**Paint**), và ghép các lớp lên GPU (**Composite**).",
+      "deepDive": "Hiểu quy trình này giúp tối ưu hiệu năng animation: thay đổi `width`/`top`/`left` gây **Reflow (Layout)** tốn kém trên toàn trang, trong khi chỉ dùng `transform` và `opacity` chỉ chạy ở bước **Composite** trên GPU nên mượt 60fps.",
+      "followUps": [
+        "`display: none` và `visibility: hidden` ảnh hưởng khác nhau thế nào đến Render Tree và Layout?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Critical rendering path",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Critical_rendering_path"
+      }
+    },
+    {
+      "id": "web-q-04",
+      "topicId": "css-box-flexbox-grid",
+      "question": "CSS Box Model là gì? Phân biệt `box-sizing: content-box` và `box-sizing: border-box`?",
+      "difficulty": "Cơ bản",
+      "tags": ["CSS", "Box Model", "Layout"],
+      "quickAnswer": "Box Model gồm 4 lớp từ trong ra ngoài: **Content → Padding → Border → Margin**. Với `content-box` (mặc định), `width`/`height` chỉ tính phần content (thêm padding/border sẽ làm hộp phình to ra). Với `border-box`, `width`/`height` bao gồm cả content, padding và border nên tính toán layout dễ và chính xác hơn.",
+      "deepDive": "Hầu hết các CSS framework hiện đại (như Tailwind CSS) đều áp dụng `*, *::before, *::after { box-sizing: border-box; }` ngay từ đầu. Lưu ý thêm: hai `margin` dọc liền kề có thể bị gộp lại (**Margin Collapsing**), còn margin ngang thì không.",
+      "followUps": [
+        "Margin Collapsing là gì và cách tránh khi cần?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — The CSS Box Model",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn/CSS/Building_blocks/The_box_model"
+      }
+    },
+    {
+      "id": "web-q-05",
+      "topicId": "css-box-flexbox-grid",
+      "question": "Khi nào nên dùng CSS Flexbox và khi nào nên dùng CSS Grid?",
+      "difficulty": "Cơ bản",
+      "tags": ["CSS", "Flexbox", "Grid"],
+      "quickAnswer": "**Flexbox** là layout **1 chiều** (sắp xếp theo 1 hàng HOẶC 1 cột, nội dung quyết định kích thước) — rất hợp cho navbar, thanh công cụ, căn giữa nút. **CSS Grid** là layout **2 chiều** (kiểm soát đồng thời cả hàng và cột) — lý tưởng cho bố cục trang tổng thể, lưới card sản phẩm, dashboard.",
+      "deepDive": "Trong thực tế ta kết hợp cả hai: dùng **Grid** chia khung lớn của trang (ví dụ sidebar + main content hoặc lưới 3 cột card) và dùng **Flexbox** căn chỉnh các phần tử nhỏ bên trong từng card/header.",
+      "followUps": [
+        "Trong Flexbox, `justify-content` và `align-items` điều khiển trục nào khi `flex-direction: column`?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Relationship of grid layout to other layout methods",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout/Relationship_of_grid_layout_with_other_layout_methods"
+      }
+    },
+    {
+      "id": "web-q-06",
+      "topicId": "css-box-flexbox-grid",
+      "question": "Phân biệt các giá trị của CSS `position`: `static`, `relative`, `absolute`, `fixed` và `sticky`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["CSS", "Positioning"],
+      "quickAnswer": "`static` (mặc định, theo luồng bình thường); `relative` (dịch chuyển so với chính vị trí ban đầu, vẫn giữ chỗ cũ); `absolute` (tách khỏi luồng, định vị theo phần tử cha gần nhất có `position !== static`); `fixed` (cố định theo khung nhìn viewport); `sticky` (lai giữa `relative` và `fixed` — cuộn bình thường rồi dính lại khi chạm ngưỡng `top`).",
+      "deepDive": "Một câu hỏi hay gặp là cách căn giữa phần tử `absolute` hoặc tạo dropdown menu: đặt `position: relative` lên thẻ bọc ngoài để làm mốc tọa độ cho phần tử con `position: absolute` (như popover `ProgressMenu`!).",
+      "followUps": [
+        "Tại sao `z-index` đôi khi không có tác dụng dù đã đặt `z-index: 9999`? (Phần tử vẫn đang là `position: static`, hoặc bị kẹt trong một Stacking Context thấp hơn của phần tử cha)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — position",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/position"
+      }
+    },
+    {
+      "id": "web-q-07",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Phân biệt `var`, `let` và `const` trong JavaScript? Hoisting và Temporal Dead Zone (TDZ) là gì?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Hoisting", "Scope"],
+      "quickAnswer": "`var` có **function scope**, được hoist và khởi tạo sẵn `undefined`. `let` và `const` có **block scope** (`{}`), vẫn được hoist nhưng **không khởi tạo** — truy cập trước dòng khai báo sẽ ném `ReferenceError` (vùng này gọi là **TDZ**). `const` không cho gán lại biến, nhưng nếu giữ Object/Array thì vẫn sửa thuộc tính bên trong được.",
+      "deepDive": "Luôn mặc định dùng `const`, chỉ dùng `let` khi biến thực sự cần gán lại, và tránh hoàn toàn `var` trong JS hiện đại. Lưu ý thêm: **Function Declaration** (`function foo() {}`) được hoist cả tên lẫn thân hàm nên gọi trước khi khai báo vẫn chạy; còn **Function Expression** (`const foo = () => {}`) tuân theo quy tắc TDZ của `const`.",
+      "followUps": [
+        "`const user = { name: 'A' }; user.name = 'B';` có báo lỗi không? Tại sao?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Hoisting",
+        "url": "https://developer.mozilla.org/en-US/docs/Glossary/Hoisting"
+      }
+    },
+    {
+      "id": "web-q-08",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Closure trong JavaScript là gì? Cho một ứng dụng thực tế của Closure?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Closure", "Scope"],
+      "quickAnswer": "**Closure** là việc một hàm bên trong \"đóng gói\" và ghi nhớ các biến trong **lexical scope** bao ngoài nó, cho phép tiếp tục truy cập các biến đó ngay cả khi hàm bên ngoài đã thực thi xong. Ứng dụng thực tế: tạo biến private (encapsulation), hàm `debounce`/`throttle`, currying, và cơ chế lưu state của React Hooks.",
+      "deepDive": "Trong JS, hàm lưu giữ tham chiếu tới Lexical Environment nơi nó được **định nghĩa** (không phải nơi nó được gọi). Vì vậy cần chú ý: nếu closure giữ tham chiếu tới một object rất lớn không còn dùng nữa và bản thân closure sống lâu (như event listener không gỡ), nó có thể gây rò rỉ bộ nhớ (memory leak).",
+      "followUps": [
+        "Vòng lặp `for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 0)` in ra gì? Sửa thế nào?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Closures",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Closures"
+      }
+    },
+    {
+      "id": "web-q-09",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Từ khóa `this` trong JavaScript hoạt động thế nào? Arrow Function khác Regular Function ở điểm nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "this", "Functions"],
+      "quickAnswer": "Với Regular Function, giá trị `this` được quyết định **lúc gọi hàm** (gọi qua `obj.fn()` thì `this` là `obj`; gọi rời `fn()` thì là `undefined` trong strict mode / `window` ngoài strict mode; có thể ép bằng `call`/`apply`/`bind`). **Arrow Function** không có `this` riêng mà kế thừa `this` từ scope bao ngoài lúc định nghĩa.",
+      "deepDive": "Cũng vì không có `this` riêng nên Arrow Function không thể dùng với từ khóa `new` (không phải constructor) và không có biến `arguments` (dùng rest parameter `...args` thay thế). Trong `call(ctx, a, b)` ta truyền tham số lẻ; `apply(ctx, [a, b])` truyền mảng tham số; `bind(ctx)` trả về hàm mới đã khóa `this` mà chưa gọi ngay.",
+      "followUps": [
+        "Phân biệt `==` và `===` trong JavaScript?"
+      ],
+      "source": {
+        "label": "JavaScript.info — Object methods, 'this'",
+        "url": "https://javascript.info/object-methods"
+      }
+    },
+    {
+      "id": "web-q-10",
+      "topicId": "js-event-loop-async",
+      "question": "Event Loop trong JavaScript hoạt động thế nào? Microtask Queue và Macrotask Queue khác nhau ra sao?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Event Loop", "Async"],
+      "quickAnswer": "Event Loop liên tục kiểm tra **Call Stack**: khi Stack rỗng, nó chạy **toàn bộ Microtask Queue** (`Promise.then/catch/finally`, `queueMicrotask`) cho tới khi sạch bóng, sau đó mới lấy **1 tác vụ từ Macrotask Queue** (`setTimeout`, `setInterval`, DOM event) đưa lên Stack thực thi rồi lặp lại.",
+      "deepDive": "Do Microtask luôn được ưu tiên xả hết trước Macrotask tiếp theo (và trước bước render khung hình của trình duyệt), `Promise.resolve().then(...)` luôn chạy trước `setTimeout(..., 0)`. Cẩn thận: nếu một microtask liên tục sinh ra microtask mới vô hạn, trình duyệt sẽ bị treo không bao giờ chạy tới Macrotask hay cập nhật UI!",
+      "followUps": [
+        "`setTimeout(fn, 100)` có đảm bảo `fn` sẽ chạy đúng chính xác sau 100ms không? (Không — 100ms chỉ là thời gian tối thiểu trước khi đẩy vào Macrotask Queue)."
+      ],
+      "source": {
+        "label": "JavaScript.info — Event loop: microtasks and macrotasks",
+        "url": "https://javascript.info/event-loop"
+      }
+    },
+    {
+      "id": "web-q-11",
+      "topicId": "js-event-loop-async",
+      "question": "Promise có những trạng thái nào? Phân biệt `Promise.all`, `Promise.allSettled` và `Promise.race`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Promise", "Async"],
+      "quickAnswer": "Promise có 3 trạng thái: **pending**, **fulfilled**, và **rejected** (khi đã settled thì bất biến). **`Promise.all`** đợi tất cả thành công nhưng sẽ reject ngay nếu **chỉ 1 cái lỗi**; **`Promise.allSettled`** đợi tất cả chạy xong và trả mảng kết quả `{status, value/reason}`; **`Promise.race`** trả kết quả của Promise đầu tiên hoàn thành (dù thành công hay lỗi).",
+      "deepDive": "Ngoài ra còn có **`Promise.any`** (trả về Promise đầu tiên **fulfilled**, chỉ reject nếu TẤT CẢ đều lỗi). Khi gọi nhiều API độc lập trên 1 trang dashboard (ví dụ tải profile + notifications + stats), dùng `Promise.allSettled` giúp nếu 1 widget lỗi thì các widget còn lại vẫn hiển thị bình thường.",
+      "followUps": [
+        "`async/await` khác gì so với viết `.then()`? Làm sao bắt lỗi khi dùng `async/await`?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Promise",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise"
+      }
+    },
+    {
+      "id": "web-q-12",
+      "topicId": "js-event-loop-async",
+      "question": "Sự khác biệt giữa Shallow Copy (`{...obj}`, `Object.assign`) và `structuredClone()` trong JavaScript?",
+      "difficulty": "Cơ bản",
+      "tags": ["JavaScript", "Objects", "Immutability"],
+      "quickAnswer": "Spread `{ ...obj }` và `Object.assign()` chỉ tạo **Shallow Copy** — các object lồng bên trong vẫn dùng chung tham chiếu. **`structuredClone(obj)`** (chuẩn trình duyệt & Node hiện đại) tạo **Deep Copy** thực sự, hỗ trợ cả `Date`, `Map`, `Set` và circular reference (tốt hơn nhiều so với hack `JSON.parse(JSON.stringify(obj))`).",
+      "deepDive": "Mẹo cũ `JSON.parse(JSON.stringify(obj))` làm mất các hàm, `undefined`, chuyển `Date` thành chuỗi ISO và văng lỗi với circular reference. Trong React, ta thường kết hợp spread có kiểm soát ở từng tầng thay đổi để giữ nguyên tham chiếu của các nhánh không đổi (structural sharing).",
+      "followUps": [
+        "Tại sao trong React ta không nên mutate trực tiếp mảng bằng `.push()` hay `.sort()` mà nên dùng `[...arr, item]` hoặc `.toSorted()`?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — structuredClone()",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone"
+      }
+    },
+    {
+      "id": "web-q-13",
+      "topicId": "js-dom-browser",
+      "question": "Event Bubbling, Event Capturing và Event Delegation trong DOM là gì?",
+      "difficulty": "Hay hỏi",
+      "tags": ["DOM", "Events", "Performance"],
+      "quickAnswer": "Khi click một phần tử, sự kiện đi từ `window` xuống target (**Capturing**), rồi nổi ngược từ target lên `window` (**Bubbling** — mặc định). **Event Delegation** tận dụng Bubbling để gắn **1 listener duy nhất lên phần tử cha** thay vì gắn cho từng phần tử con, giúp tiết kiệm RAM và tự động hoạt động cho các phần tử con thêm mới sau này.",
+      "deepDive": "Trong handler của phần tử cha, ta kiểm tra `event.target.closest('button[data-id]')` để biết chính xác nút con nào vừa được click. Lưu ý phân biệt `event.target` (phần tử thực sự bị click) và `event.currentTarget` (phần tử đang gắn listener).",
+      "followUps": [
+        "`event.preventDefault()` và `event.stopPropagation()` khác nhau như thế nào?"
+      ],
+      "source": {
+        "label": "JavaScript.info — Event delegation",
+        "url": "https://javascript.info/event-delegation"
+      }
+    },
+    {
+      "id": "web-q-14",
+      "topicId": "js-dom-browser",
+      "question": "So sánh `localStorage`, `sessionStorage` và `Cookie` trong trình duyệt?",
+      "difficulty": "Cơ bản",
+      "tags": ["Browser", "Storage", "Security"],
+      "quickAnswer": "`localStorage` lưu vĩnh viễn theo origin (~5MB, không tự gửi lên server); `sessionStorage` giống `localStorage` nhưng bị xóa ngay khi đóng tab; `Cookie` nhỏ (~4KB), có hạn sử dụng, **tự động gửi kèm mọi HTTP request** tới cùng domain và hỗ trợ cờ bảo mật `HttpOnly`, `Secure`, `SameSite`.",
+      "deepDive": "Vì `localStorage` và `sessionStorage` có thể bị đọc bởi bất kỳ đoạn JS nào (rủi ro XSS), chúng phù hợp cho theme, draft form, hoặc tiến độ ôn tập cá nhân (như chính web này!). Còn token xác thực nhạy cảm trên hệ thống production thường được khuyến nghị lưu trong `HttpOnly` Cookie kèm cấu hình `SameSite` và bảo vệ CSRF.",
+      "followUps": [
+        "Hai tab mở cùng một website có chia sẻ chung `sessionStorage` không? (Không — mỗi tab có `sessionStorage` riêng biệt)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Web Storage API",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API"
+      }
+    },
+    {
+      "id": "web-q-15",
+      "topicId": "js-dom-browser",
+      "question": "Phân biệt Debounce và Throttle? Nêu tình huống thực tế dùng mỗi kỹ thuật?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Performance", "Patterns"],
+      "quickAnswer": "**Debounce** trì hoãn chạy hàm cho đến khi sự kiện **ngừng phát sinh** trong một khoảng thời gian (ví dụ ngừng gõ 300ms mới gọi API tìm kiếm). **Throttle** đảm bảo hàm chỉ chạy **tối đa 1 lần trong mỗi khoảng thời gian cố định** dù sự kiện bắn liên tục (ví dụ xử lý `scroll` infinite loading hoặc `resize`).",
+      "deepDive": "Cả hai đều giảm tải CPU và số lượng request thừa lên backend. Nếu dùng Throttle cho ô search, API vẫn bị gọi liên tục giữa lúc user đang gõ dở; ngược lại nếu dùng Debounce cho thanh cuộn vô hạn, trang sẽ không tải thêm nội dung cho đến khi user dừng cuộn hẳn.",
+      "followUps": [
+        "Trong React, khi dùng `debounce` với `useEffect` để gọi API tìm kiếm, bạn cần làm gì trong cleanup function? (`clearTimeout` và hủy request cũ bằng `AbortController`)."
+      ],
+      "source": {
+        "label": "GreatFrontEnd — Debounce vs Throttle",
+        "url": "https://www.greatfrontend.com/questions/javascript/debounce"
+      }
+    }
+  ]
+}

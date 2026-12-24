@@ -6,7 +6,16 @@ export type MasteryMap = Record<string, MasteryStatus>;
 
 export type TrackAccent = 'amber' | 'emerald' | 'sky' | 'violet' | 'rose' | 'indigo';
 
-export type CodeLanguage = 'java' | 'python' | 'sql' | 'bash' | 'json';
+export type CodeLanguage =
+  | 'java'
+  | 'python'
+  | 'sql'
+  | 'javascript'
+  | 'typescript'
+  | 'html'
+  | 'css'
+  | 'bash'
+  | 'json';
 
 export interface CodeSnippet {
   language: CodeLanguage;

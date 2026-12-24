@@ -7,6 +7,8 @@ const EXPECTED_CURATED_TRACKS = [
   { id: 'spring-boot', title: 'Spring Boot' },
   { id: 'python-core', title: 'Python Core' },
   { id: 'django', title: 'Django' },
+  { id: 'frontend-web', title: 'HTML, CSS & JS' },
+  { id: 'react', title: 'React' },
 ];
 
 const MIN_TOPICS_PER_TRACK = 4;
