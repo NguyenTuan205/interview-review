@@ -644,7 +644,7 @@
       "id": "react-q-25",
       "topicId": "core-hooks",
       "question": "Phân biệt `useEffect` và `useLayoutEffect`? Khi nào mới cần dùng `useLayoutEffect`?",
-      "difficulty": "Hay hỏi",
+      "difficulty": "Đào sâu",
       "tags": ["Hooks", "useEffect", "useLayoutEffect"],
       "quickAnswer": "`useEffect` chạy **bất đồng bộ sau khi trình duyệt đã vẽ (Paint)** giao diện lên màn hình nên không chặn hiển thị (dùng cho 99% tác vụ). `useLayoutEffect` chạy **đồng bộ ngay sau khi DOM cập nhật nhưng TRƯỚC khi trình duyệt Paint** — chỉ dùng khi cần đo tọa độ/kích thước DOM (`getBoundingClientRect`) rồi cập nhật vị trí tooltip/popover ngay lập tức để tránh người dùng thấy màn hình bị giật nháy (flicker).",
       "deepDive": "Vì `useLayoutEffect` chặn bước Paint của trình duyệt cho đến khi chạy xong, tuyệt đối không dùng nó để gọi API hay xử lý tính toán nặng. Ngoài ra trong SSR (Next.js), `useLayoutEffect` sẽ hiện cảnh báo trên server vì server không có DOM để đo layout.",

@@ -174,7 +174,7 @@
       "title": "Đơn vị CSS (px/rem/em/vw), Display & Responsive Mobile-First",
       "summary": "Chọn đúng đơn vị kích thước (**`rem`** cho font/spacing theo root, **`%`/`vw`/`vh`** cho bố cục co giãn) kết hợp **Media Queries theo hướng Mobile-First (`min-width`)** giúp giao diện hiển thị đẹp trên mọi màn hình.",
       "keyPoints": [
-        "**`px`**: cố định theo pixel CSS (không co giãn khi user tăng cỡ chữ trình duyệt). **`rem`**: tỷ lệ theo `font-size` của `<html>` (mặc định `1rem = 16px`, tốt nhất cho Accessibility). **`em`**: tỷ lệ theo phần tử cha trực tiếp (dễ bị cộng dồn khi lồng nhiều tầng).",
+        "**`px`**: cố định theo pixel CSS (không co giãn khi user tăng cỡ chữ trình duyệt). **`rem`**: tỷ lệ theo `font-size` của `<html>` (mặc định `1rem = 16px`, tốt nhất cho Accessibility). **`em`**: tỷ lệ theo `font-size` phần tử cha (với thuộc tính `font-size`) hoặc `font-size` của chính phần tử đó (với `padding`/`margin`/`width`).",
         "**`display: none`** xóa phần tử khỏi luồng layout (không chiếm chỗ); **`visibility: hidden`** ẩn hình nhưng vẫn giữ nguyên khoảng trống; **`opacity: 0`** ẩn hình, giữ chỗ và **vẫn nhận click** (trừ khi thêm `pointer-events: none`).",
         "**Mobile-First** viết CSS mặc định cho màn hình nhỏ trước rồi mở rộng dần bằng `@media (min-width: 768px)` — giống cách Tailwind CSS (`sm:`, `md:`, `lg:`) hoạt động."
       ],
@@ -201,7 +201,7 @@
       "title": "Kiểu dữ liệu JS, == vs ===, Truthy/Falsy & Cú pháp ES6+",
       "summary": "JavaScript có 7 kiểu nguyên thủy (**Primitive**: `string`, `number`, `boolean`, `undefined`, `null`, `symbol`, `bigint`) và `object`. Nắm chắc so sánh nghiêm ngặt `===`, danh sách **Falsy**, **Destructuring**, **Spread/Rest**, **`?.`** và **`??`** là kỹ năng bắt buộc mỗi ngày.",
       "keyPoints": [
-        "Chỉ có đúng **7 giá trị Falsy** (ngoài `document.all`): `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN`. Chú ý: mảng rỗng `[]` và object rỗng `{}` đều là **Truthy**!",
+        "Chỉ có đúng **8 giá trị Falsy** (ngoài `document.all`): `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN`. Chú ý: mảng rỗng `[]` và object rỗng `{}` đều là **Truthy**!",
         "Luôn dùng **`===`** (so sánh cả giá trị và kiểu, không ép kiểu ngầm) thay vì `==` (ví dụ `0 == \"\"` hay `\"0\" == false` đều ra `true` gây bug).",
         "**`??` (Nullish Coalescing)** chỉ lấy giá trị mặc định khi vế trái là **`null` hoặc `undefined`** (giữ nguyên `0` và `\"\"`), an toàn hơn `||`.",
         "**ES Modules (`import`/`export`)** là chuẩn tĩnh hiện đại cho phép bundler (Vite/Webpack) thực hiện **Tree Shaking** loại bỏ code thừa."
@@ -553,7 +553,7 @@
       "question": "Phân biệt các đơn vị CSS `px`, `em`, `rem`, `%` và `vw`/`vh`? Tại sao nên ưu tiên `rem` cho cỡ chữ?",
       "difficulty": "Cơ bản",
       "tags": ["CSS", "Units", "Accessibility"],
-      "quickAnswer": "`px` là đơn vị cố định; `%` tỷ lệ theo kích thước phần tử cha; `vw`/`vh` tỷ lệ theo chiều rộng/cao khung nhìn viewport; `em` tỷ lệ theo `font-size` của phần tử cha trực tiếp; **`rem`** (root em) tỷ lệ theo `font-size` của thẻ `<html>` gốc (mặc định `16px`). Nên dùng **`rem`** cho chữ và khoảng cách vì nó tôn trọng cài đặt phóng to chữ của người dùng và không bị nhân dồn khi lồng nhiều thẻ như `em`.",
+      "quickAnswer": "`px` là đơn vị cố định; `%` tỷ lệ theo kích thước phần tử cha; `vw`/`vh` tỷ lệ theo chiều rộng/cao khung nhìn viewport; `em` tỷ lệ theo `font-size` phần tử cha (cho `font-size`) hoặc `font-size` của chính phần tử đó (cho `padding`/`margin`); **`rem`** (root em) tỷ lệ theo `font-size` của thẻ `<html>` gốc (mặc định `16px`). Nên dùng **`rem`** cho chữ và khoảng cách vì nó tôn trọng cài đặt phóng to chữ của người dùng và không bị nhân dồn khi lồng nhiều thẻ như `em`.",
       "deepDive": "Ví dụ bẫy của `em`: nếu thẻ cha có `font-size: 1.2em` và 3 thẻ con lồng nhau đều đặt `1.2em`, kích thước chữ sẽ phình thành `1.2 * 1.2 * 1.2 = 1.728x`. Dùng `rem` luôn tham chiếu 1 mốc cố định là `<html>` nên cực kỳ dễ tính toán và nhất quán.",
       "followUps": [
         "Trên điện thoại di động, đơn vị `100dvh` giải quyết vấn đề gì của `100vh`?"
@@ -719,7 +719,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["DOM", "Events"],
       "quickAnswer": "`preventDefault()` hủy **hành vi mặc định** của trình duyệt (ngăn form reload, ngăn link chuyển trang), còn `stopPropagation()` chặn sự kiện **lan truyền (bubbling)** lên các thẻ cha. `event.target` là phần tử sâu nhất **nơi sự kiện thực sự xảy ra**, còn `event.currentTarget` là phần tử **đang gắn event listener**.",
-      "deepDive": "Ví dụ kinh điển ngay trong modal (như `UserGuideModal` của web này): gắn `onClick={onClose}` lên lớp nền tối bên ngoài (`backdrop`), và gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong để khi user click vào nội dung modal, sự kiện không nổi lên backdrop làm đóng nhầm modal!",
+      "deepDive": "Ví dụ kinh điển trong một hộp thoại modal: gắn `onClick={onClose}` lên lớp nền tối bên ngoài (`backdrop`), và gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong để khi user click vào nội dung modal, sự kiện không nổi lên backdrop làm đóng nhầm modal!",
       "followUps": [
         "Gọi `event.preventDefault()` có tự động dừng Event Bubbling không? (Không — hai cơ chế hoàn toàn độc lập)."
       ],
