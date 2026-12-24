@@ -3,43 +3,53 @@
   "order": 1,
   "title": "Java Core",
   "shortTitle": "Java",
-  "subtitle": "OOP, String & Memory, Collections, JVM & Concurrency cơ bản",
+  "subtitle": "OOP, String & Memory, Collections, JVM/Exception, Java 8+ Stream & Concurrency",
   "accent": "amber",
   "topics": [
     {
       "id": "oop-object",
       "title": "OOP & Object Contract",
-      "description": "4 tính chất OOP, == vs .equals(), hashCode() và thiết kế lớp chuẩn"
+      "description": "4 tính chất OOP, Abstract Class vs Interface, == vs .equals()/hashCode() và Pass-by-Value"
     },
     {
       "id": "string-memory",
       "title": "String & Memory Pool",
-      "description": "Immutability, String Pool, StringBuilder vs StringBuffer và Heap/Stack"
+      "description": "Immutability, String Constant Pool, StringBuilder vs StringBuffer"
     },
     {
       "id": "collections-hashmap",
       "title": "Collections & HashMap",
-      "description": "ArrayList vs LinkedList, cơ chế bucket & Red-Black Tree trong HashMap"
+      "description": "List/Set/Map, ArrayList vs LinkedList, cơ chế bucket & Red-Black Tree trong HashMap"
+    },
+    {
+      "id": "jvm-exception",
+      "title": "JVM, GC & Exception",
+      "description": "JDK/JRE/JVM, Stack vs Heap, Garbage Collection cơ bản và Checked vs Unchecked Exception"
+    },
+    {
+      "id": "java8-concurrency",
+      "title": "Java 8+ & Concurrency",
+      "description": "Lambda, Functional Interface, Stream API (Lazy/Terminal), Optional và Thread cơ bản"
     }
   ],
   "studyNotes": [
     {
-      "id": "java-note-equals-hashcode",
+      "id": "java-note-oop-equals",
       "topicId": "oop-object",
-      "title": "So sánh == vs .equals() và Contract giữa equals() & hashCode()",
-      "summary": "Trong Java, `==` so sánh giá trị với kiểu nguyên thủy (primitive) và so sánh địa chỉ tham chiếu (reference) với Object. Để so sánh nội dung logic của hai Object, ta override `.equals()` và bắt buộc phải override kèm `hashCode()` để đảm bảo các cấu trúc băm như `HashMap`, `HashSet` hoạt động chính xác.",
+      "title": "OOP, Abstract Class vs Interface & Contract giữa equals() và hashCode()",
+      "summary": "Java xoay quanh 4 tính chất OOP (**Encapsulation**, **Inheritance**, **Polymorphism**, **Abstraction**). Trong phỏng vấn, interviewer đặc biệt hay kiểm tra cách bạn chọn giữa `abstract class` và `interface`, hiểu rõ Java là **pass-by-value**, và nắm vững contract giữa `.equals()` với `hashCode()`.",
       "keyPoints": [
-        "Primitive (`int`, `long`, `boolean`...): `==` so sánh trực tiếp giá trị.",
-        "Object (`String`, `Integer`, `User`...): `==` kiểm tra 2 biến có trỏ về cùng 1 vùng nhớ trên Heap hay không.",
-        "**HashCode Contract**: Nếu `a.equals(b) == true` thì `a.hashCode()` BẮT BUỘC phải bằng `b.hashCode()`. Ngược lại, `hashCode` bằng nhau KHÔNG bắt buộc `equals()` phải `true` (hash collision)."
+        "**Overloading (Compile-time)** cùng tên method nhưng khác tham số; **Overriding (Runtime)** lớp con định nghĩa lại method lớp cha (Dynamic Dispatch).",
+        "`==` so sánh giá trị với primitive và địa chỉ tham chiếu (Heap) với Object; `.equals()` so sánh nội dung logic.",
+        "**HashCode Contract**: `a.equals(b) == true` bắt buộc `a.hashCode() == b.hashCode()`. Ngược lại không bắt buộc (hash collision).",
+        "Từ Java 8, `interface` có thể chứa `default` và `static` method, nhưng vẫn không có instance field (chỉ có hằng số `public static final`)."
       ],
       "comparisonTable": {
-        "headers": ["Tiêu chí", "Toán tử ==", "Phương thức .equals()"],
+        "headers": ["Tiêu chí", "Abstract Class", "Interface"],
         "rows": [
-          ["Bản chất", "Toán tử so sánh ở mức ngôn ngữ", "Phương thức kế thừa từ java.lang.Object"],
-          ["Với Primitive", "So sánh giá trị thực", "Không dùng trực tiếp được (phải auto-boxing)"],
-          ["Với Object", "So sánh địa chỉ tham chiếu (Heap)", "Mặc định giống ==, có thể override để so sánh nội dung"],
-          ["Null-safety", "An toàn với null (a == null)", "Ném NullPointerException nếu đối tượng gọi là null (nên dùng Objects.equals)"]
+          ["Đa kế thừa", "Chỉ `extends` tối đa 1 lớp", "Có thể `implements` nhiều interface"],
+          ["Trạng thái (Fields)", "Có thể có instance fields & constructor", "Chỉ có hằng số (`public static final`), không có constructor"],
+          ["Mục đích thiết kế", "Chia sẻ code & trạng thái chung (`is-a`)", "Định nghĩa hợp đồng hành vi (`can-do`)"]
         ]
       },
       "codeSnippet": {
@@ -49,8 +59,8 @@
       },
       "pitfalls": [
         "Quên override `hashCode()` khi override `equals()` → bỏ Object vào `HashSet`/`HashMap` bị trùng lặp hoặc không tìm lại được key.",
-        "Dùng `==` để so sánh `Integer`: từ -128 đến 127 được JVM cache (`IntegerCache`) nên `==` trả về `true`, nhưng từ 128 trở lên `==` trả về `false`!",
-        "Dùng mutable field làm key trong `HashMap`: nếu sửa field đó sau khi `put`, `hashCode` thay đổi khiến `map.get(key)` trả về `null`."
+        "Dùng `==` để so sánh `Integer`: từ -128 đến 127 được cache (`IntegerCache`) nên `==` trả về `true`, nhưng từ 128 trở lên trả về `false`.",
+        "Hiểu nhầm Java là pass-by-reference với Object: Java truyền **bản sao của reference** (gán lại biến tham số không đổi biến gốc bên ngoài)."
       ]
     },
     {
@@ -67,7 +77,7 @@
         "headers": ["Tiêu chí", "String", "StringBuilder", "StringBuffer"],
         "rows": [
           ["Tính biến đổi", "Immutable", "Mutable", "Mutable"],
-          ["Thread-safe", "Có (do bất biến)", "Không", "Có (synchronized)"],
+          ["Thread-safe", "Có (do bất biến)", "Không", "Có (`synchronized`)"],
           ["Hiệu năng nối chuỗi", "Chậm nhất (tạo nhiều object)", "Nhanh nhất", "Trung bình (tốn chi phí lock)"]
         ]
       },
@@ -85,30 +95,82 @@
       "id": "java-note-collections-hashmap",
       "topicId": "collections-hashmap",
       "title": "Collections Framework & Cơ chế hoạt động bên trong của HashMap",
-      "summary": "`HashMap` lưu cặp key-value trong một mảng các bucket (`Node<K,V>[]`). Vị trí bucket được tính từ `hash(key) & (n - 1)`. Từ Java 8, khi số phần tử trong 1 bucket vượt ngưỡng `TREEIFY_THRESHOLD` (8) và dung lượng mảng >= 64, danh sách liên kết sẽ chuyển thành **Red-Black Tree** để giảm thời gian tra cứu trường hợp xấu nhất từ O(n) xuống O(log n).",
+      "summary": "`HashMap` lưu cặp key-value trong một mảng các bucket (`Node<K,V>[]`). Vị trí bucket được tính từ `hash(key) & (n - 1)`. Từ Java 8, khi số phần tử trong 1 bucket vượt ngưỡng `TREEIFY_THRESHOLD` (8) và dung lượng mảng >= 64, danh sách liên kết sẽ chuyển thành **Red-Black Tree** để giảm worst-case từ O(n) xuống O(log n).",
       "keyPoints": [
-        "Độ phức tạp trung bình cho `get`/`put` là O(1), worst-case trước Java 8 là O(n), từ Java 8 là O(log n).",
-        "Load Factor mặc định là `0.75` và Initial Capacity là `16` → khi vượt `16 * 0.75 = 12`, `HashMap` nhân đôi kích thước mảng lên 32 và rehash.",
-        "`HashMap` cho phép 1 `null` key (luôn đặt ở bucket 0) và nhiều `null` value; không thread-safe.",
+        "Độ phức tạp trung bình cho `get`/`put` là O(1), worst-case từ Java 8 là O(log n).",
+        "Load Factor mặc định là `0.75` và Initial Capacity là `16` → vượt `16 * 0.75 = 12` sẽ resize (gấp đôi mảng) và rehash.",
+        "`HashMap` cho phép 1 `null` key (bucket 0) và nhiều `null` value; không thread-safe.",
         "`ArrayList` truy xuất theo index O(1), chèn/xóa giữa O(n); `LinkedList` chèn/xóa đầu cuối O(1) nhưng truy xuất theo index O(n)."
       ],
       "comparisonTable": {
         "headers": ["Cấu trúc", "Thứ tự", "Null key", "Thread-safe", "Độ phức tạp get/put"],
         "rows": [
-          ["HashMap", "Không đảm bảo thứ tự", "Có (1 key)", "Không", "O(1) trung bình"],
+          ["HashMap", "Không đảm bảo", "Có (1 key)", "Không", "O(1) trung bình"],
           ["LinkedHashMap", "Giữ thứ tự chèn / truy cập", "Có (1 key)", "Không", "O(1) trung bình"],
           ["TreeMap", "Sắp xếp theo key (Red-Black Tree)", "Không", "Không", "O(log n)"],
-          ["ConcurrentHashMap", "Không đảm bảo thứ tự", "Không", "Có (CAS + synchronized từng bucket)", "O(1) trung bình"]
+          ["ConcurrentHashMap", "Không đảm bảo", "Không", "Có (CAS + lock từng bucket)", "O(1) trung bình"]
         ]
       },
       "codeSnippet": {
         "language": "java",
-        "title": "Sử dụng computeIfAbsent gọn gàng",
+        "title": "Dùng computeIfAbsent để gom nhóm gọn gàng",
         "code": "Map<String, List<String>> grouped = new HashMap<>();\nfor (String word : List.of(\"java\", \"jvm\", \"python\")) {\n    String key = word.substring(0, 1);\n    grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(word);\n}"
       },
       "pitfalls": [
-        "Dùng `HashMap` trong môi trường đa luồng có thể gây mất dữ liệu → dùng `ConcurrentHashMap`.",
-        "Khởi tạo `HashMap` không truyền capacity khi biết trước có hàng chục nghìn phần tử → tốn chi phí resize và rehash nhiều lần."
+        "Xóa phần tử khỏi `ArrayList` trong vòng `for-each` gây `ConcurrentModificationException` → dùng `Iterator.remove()` hoặc `removeIf()`.",
+        "Dùng `HashMap` trong đa luồng gây mất dữ liệu → dùng `ConcurrentHashMap`."
+      ]
+    },
+    {
+      "id": "java-note-jvm-exception",
+      "topicId": "jvm-exception",
+      "title": "JVM Memory (Stack vs Heap), Garbage Collection & Hệ thống Exception",
+      "summary": "Mã nguồn `.java` được `javac` biên dịch thành **bytecode** `.class` để **JVM** thực thi trên mọi hệ điều hành. Hiểu rõ dữ liệu nằm ở **Stack** hay **Heap**, cách **GC** dọn dẹp, và phân biệt **Checked / Unchecked Exception / Error** là kiến thức xương sống khi phỏng vấn intern.",
+      "keyPoints": [
+        "**JDK** = JRE + bộ công cụ phát triển (`javac`, debugger); **JRE** = JVM + thư viện chuẩn; **JVM** = máy ảo chạy bytecode.",
+        "**Stack** (mỗi thread có 1 Stack riêng): lưu local primitive và biến tham chiếu (reference), tốc độ rất nhanh, đầy sẽ ném `StackOverflowError`.",
+        "**Heap** (dùng chung mọi thread): lưu toàn bộ Object và mảng, được **Garbage Collector** thu hồi khi không còn tham chiếu từ GC Roots; đầy sẽ ném `OutOfMemoryError`.",
+        "**Checked Exception** (`IOException`, `SQLException`) bắt buộc xử lý lúc biên dịch; **Unchecked Exception** (`RuntimeException` như `NullPointerException`) xảy ra lúc chạy do lỗi logic."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "Stack Memory", "Heap Memory"],
+        "rows": [
+          ["Phạm vi", "Riêng biệt cho từng Thread (thread-safe)", "Dùng chung giữa tất cả Thread"],
+          ["Dữ liệu lưu", "Stack frame, biến local primitive, reference", "Toàn bộ Object instance và Array"],
+          ["Quản lý giải phóng", "Tự động theo LIFO khi kết thúc method", "Do Garbage Collector thu hồi định kỳ"],
+          ["Lỗi khi tràn", "`StackOverflowError`", "`OutOfMemoryError`"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Try-with-resources tự động đóng tài nguyên an toàn",
+        "code": "try (BufferedReader reader = new BufferedReader(new FileReader(\"data.txt\"))) {\n    String line = reader.readLine();\n    System.out.println(line);\n} catch (IOException e) {\n    // Checked exception bắt buộc xử lý\n    throw new IllegalStateException(\"Không đọc được file\", e);\n}"
+      },
+      "pitfalls": [
+        "Bắt `catch (Exception e) {}` rồi bỏ trống (swallowing exception) khiến bug bị giấu kín khi debug.",
+        "Tin rằng gọi `System.gc()` sẽ lập tức giải phóng bộ nhớ — thực tế nó chỉ là **gợi ý** cho JVM."
+      ]
+    },
+    {
+      "id": "java-note-java8-concurrency",
+      "topicId": "java8-concurrency",
+      "title": "Java 8+ (Lambda, Stream API, Optional) & Multithreading Cơ Bản",
+      "summary": "Java 8 thay đổi cách viết code hiện đại nhờ **Lambda Expression**, **Functional Interface**, **Stream API** (xử lý dữ liệu theo pipeline bất biến & lazy) và `Optional` (giảm `NullPointerException`). Bên cạnh đó, nắm vững `Thread`/`Runnable`, `synchronized` và `volatile` giúp bạn trả lời tự tin các câu hỏi đa luồng cơ bản.",
+      "keyPoints": [
+        "**Functional Interface** chỉ có đúng 1 abstract method (`Predicate`, `Function`, `Consumer`, `Supplier`).",
+        "**Stream API** có 2 loại phép toán: **Intermediate** (`filter`, `map`, `sorted` — chạy **lazy**) và **Terminal** (`collect`, `forEach`, `count`, `findFirst` — kích hoạt pipeline và đóng Stream).",
+        "`Optional<T>` diễn tả rõ ràng giá trị có thể vắng mặt; nên dùng cho **return type**, không nên dùng cho field của Entity hay parameter.",
+        "Nên tạo luồng bằng `Runnable`/`Callable` kết hợp `ExecutorService` (Thread Pool) thay vì `extends Thread` trực tiếp."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Stream API kết hợp Optional gọn sạch",
+        "code": "List<String> names = List.of(\"An\", \"Binh\", \"Bao\", \"Chi\");\n\nOptional<String> firstB = names.stream()\n        .filter(n -> n.startsWith(\"B\"))\n        .map(String::toUpperCase)\n        .findFirst();\n\nString result = firstB.orElse(\"DEFAULT\"); // \"BINH\""
+      },
+      "pitfalls": [
+        "Gọi `optional.get()` trực tiếp mà không kiểm tra sẽ ném `NoSuchElementException` → dùng `orElse()`, `orElseGet()`, hoặc `orElseThrow()`.",
+        "Tái sử dụng một `Stream` đã gọi terminal operation sẽ ném `IllegalStateException` (Stream chỉ tiêu thụ được 1 lần).",
+        "Nhầm `orElse(compute())` với `orElseGet(() -> compute())`: `orElse` LUÔN chạy `compute()` ngay cả khi Optional có giá trị!"
       ]
     }
   ],
@@ -119,16 +181,16 @@
       "question": "Phân biệt == và .equals() trong Java? Tại sao khi override equals() bắt buộc phải override hashCode()?",
       "difficulty": "Hay hỏi",
       "tags": ["OOP", "Object", "HashMap"],
-      "quickAnswer": "`==` so sánh giá trị đối với primitive và so sánh địa chỉ tham chiếu (reference) đối với Object; còn `.equals()` dùng để so sánh nội dung logic giữa hai Object. Phải override `hashCode()` đi kèm `equals()` để giữ đúng contract: hai object bằng nhau theo `equals()` bắt buộc phải có cùng `hashCode()`, nếu không `HashMap`/`HashSet` sẽ tìm sai bucket.",
-      "deepDive": "Trong lớp `java.lang.Object`, phương thức `equals()` mặc định chỉ thực hiện `this == obj`. Khi ta định nghĩa hai đối tượng User có cùng `id` là bằng nhau, ta override `equals()`. Tuy nhiên các cấu trúc dữ liệu dựa trên bảng băm (`HashMap`, `HashSet`) luôn gọi `hashCode()` TRƯỚC để xác định bucket, sau đó mới gọi `equals()` để so sánh các phần tử trong cùng bucket đó. Nếu bạn chỉ override `equals()` mà giữ nguyên `hashCode()` mặc định (tính theo địa chỉ bộ nhớ), hai object có nội dung giống hệt nhau sẽ rơi vào hai bucket khác nhau — dẫn đến `set.contains(u2)` trả về `false` dù `u1.equals(u2)` là `true`.",
+      "quickAnswer": "`==` so sánh giá trị với primitive và so sánh địa chỉ tham chiếu (reference) với Object; còn `.equals()` so sánh nội dung logic. Phải override `hashCode()` đi kèm `equals()` để giữ đúng contract: hai object bằng nhau theo `equals()` bắt buộc phải có cùng `hashCode()`, nếu không `HashMap`/`HashSet` sẽ tìm sai bucket.",
+      "deepDive": "Trong `java.lang.Object`, `equals()` mặc định chỉ là `this == obj`. Các cấu trúc bảng băm (`HashMap`, `HashSet`) luôn gọi `hashCode()` TRƯỚC để tìm bucket, rồi mới gọi `equals()` để so sánh trong bucket đó. Nếu chỉ override `equals()` mà giữ nguyên `hashCode()` mặc định (theo địa chỉ bộ nhớ), hai object giống hệt nội dung sẽ rơi vào 2 bucket khác nhau khiến `set.contains(u2)` trả về `false` dù `u1.equals(u2)` là `true`.",
       "codeSnippet": {
         "language": "java",
         "title": "Minh họa String Pool và IntegerCache",
-        "code": "String s1 = \"spring\";\nString s2 = \"spring\";\nString s3 = new String(\"spring\");\n\nSystem.out.println(s1 == s2);      // true (cùng trỏ String Pool)\nSystem.out.println(s1 == s3);      // false (s3 là object mới trên Heap)\nSystem.out.println(s1.equals(s3)); // true (cùng nội dung)\n\nInteger a = 127, b = 127;\nInteger x = 128, y = 128;\nSystem.out.println(a == b);        // true (IntegerCache -128..127)\nSystem.out.println(x == y);        // false!"
+        "code": "String s1 = \"spring\";\nString s2 = \"spring\";\nString s3 = new String(\"spring\");\nSystem.out.println(s1 == s2);      // true (String Pool)\nSystem.out.println(s1 == s3);      // false (Heap object mới)\nSystem.out.println(s1.equals(s3)); // true\n\nInteger a = 127, b = 127;\nInteger x = 128, y = 128;\nSystem.out.println(a == b);        // true (IntegerCache)\nSystem.out.println(x == y);        // false!"
       },
       "followUps": [
-        "Nếu hai object có cùng `hashCode()` thì `equals()` có bắt buộc trả về `true` không? (Không — đó là hash collision).",
-        "Điều gì xảy ra nếu thay đổi giá trị field dùng để tính `hashCode()` sau khi đã put object làm key trong `HashMap`?"
+        "Nếu hai object có cùng `hashCode()` thì `equals()` có bắt buộc trả về `true` không?",
+        "Điều gì xảy ra nếu sửa field dùng để tính `hashCode()` sau khi đã `put` object làm key trong `HashMap`?"
       ],
       "source": {
         "label": "Baeldung — Java equals() and hashCode() Contracts",
@@ -137,33 +199,54 @@
     },
     {
       "id": "java-q-02",
-      "topicId": "collections-hashmap",
-      "question": "HashMap hoạt động bên trong như thế nào? Java 8 đã cải tiến HashMap ra sao?",
-      "difficulty": "Hay hỏi",
-      "tags": ["Collections", "HashMap", "Data Structures"],
-      "quickAnswer": "`HashMap` lưu dữ liệu trong mảng các bucket `Node<K,V>[]`. Khi `put(k, v)`, nó tính hash của key, ánh xạ vào chỉ số bucket qua phép toán bit `hash & (n - 1)`. Nếu trùng bucket (collision), các phần tử nối thành LinkedList. Từ Java 8, khi 1 bucket có hơn 8 phần tử (và mảng >= 64), LinkedList được chuyển thành **Red-Black Tree** để giảm worst-case từ O(n) xuống O(log n).",
-      "deepDive": "Khi gọi `put(key, value)`: (1) `HashMap` tính `hash(key)` (kết hợp `h ^ (h >>> 16)` để giảm xung đột ở các bit thấp). (2) Xác định index bucket bằng `(n - 1) & hash` (vì kích thước mảng `n` luôn là lũy thừa của 2, phép AND bit nhanh hơn phép chia lấy dư `%`). (3) Nếu bucket trống, tạo Node mới. Nếu có sẵn Node, duyệt so sánh `hash` và `equals()`: trùng key thì ghi đè value, không trùng thì chèn vào cuối chuỗi. (4) Khi số lượng phần tử vượt `capacity * loadFactor` (mặc định `16 * 0.75 = 12`), `HashMap` nhân đôi mảng và phân bổ lại các node. Từ Java 8 còn tối ưu cách chèn node vào cuối danh sách và hỗ trợ chuyển sang cây Đỏ-Đen (`TREEIFY_THRESHOLD = 8`, `UNTREEIFY_THRESHOLD = 6`).",
+      "topicId": "oop-object",
+      "question": "Phân biệt Abstract Class và Interface trong Java? Khi nào nên chọn cái nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Abstraction", "Design"],
+      "quickAnswer": "`Abstract Class` dùng khi các lớp có mối quan hệ **is-a** và cần chia sẻ chung trạng thái (instance fields), constructor hoặc logic nền; một lớp chỉ `extends` tối đa 1 lớp cha. `Interface` định nghĩa hợp đồng hành vi (**can-do**), hỗ trợ đa kế thừa (`implements` nhiều interface) và không lưu instance state.",
+      "deepDive": "Từ Java 8+, `interface` đã có thể chứa `default` và `static` methods (và `private` methods từ Java 9), nên ranh giới không còn chỉ là \"có thân hàm hay không\". Sự khác biệt cốt lõi vẫn nằm ở **state & kế thừa**: `abstract class` có thể khai báo non-final fields, constructor, và access modifier đa dạng (`protected`, package-private); còn `interface` chỉ chứa hằng số `public static final` và phù hợp để tách rời phụ thuộc (Dependency Inversion trong Spring).",
       "followUps": [
-        "Tại sao kích thước mảng của `HashMap` luôn là lũy thừa của 2?",
-        "Khi nào bạn nên dùng `ConcurrentHashMap` thay cho `HashMap` hoặc `Collections.synchronizedMap()`?"
+        "Tại sao Java thêm `default method` vào Interface từ Java 8?",
+        "Điều gì xảy ra nếu một class `implements` 2 interface cùng có `default method` trùng chữ ký?"
       ],
       "source": {
-        "label": "Baeldung — A Guide to Java HashMap",
-        "url": "https://www.baeldung.com/java-hashmap"
+        "label": "Baeldung — Abstract Class vs Interface in Java",
+        "url": "https://www.baeldung.com/java-interface-vs-abstract-class"
       }
     },
     {
       "id": "java-q-03",
+      "topicId": "oop-object",
+      "question": "Java truyền tham số theo Pass-by-Value hay Pass-by-Reference?",
+      "difficulty": "Hay hỏi",
+      "tags": ["OOP", "Memory", "Fundamentals"],
+      "quickAnswer": "Java **luôn luôn là Pass-by-Value**. Với primitive, nó truyền bản sao giá trị. Với Object, nó truyền **bản sao của giá trị tham chiếu** (địa chỉ trỏ tới object trên Heap) — nên bạn sửa được field bên trong object, nhưng gán lại biến tham số sang object mới sẽ không ảnh hưởng biến gốc bên ngoài.",
+      "deepDive": "Rất nhiều bạn nhầm Java là pass-by-reference vì thấy sửa `user.setName(\"B\")` trong hàm thì bên ngoài cũng đổi. Thực chất hàm nhận một biến tham chiếu bản sao trỏ tới **cùng** object trên Heap. Nếu bên trong hàm bạn viết `user = new User(\"C\")`, biến bản sao chỉ trỏ sang vùng nhớ mới còn biến gốc bên ngoài vẫn trỏ về object cũ — chứng tỏ tham chiếu được truyền theo giá trị.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Chứng minh Java là Pass-by-Value",
+        "code": "void reassign(StringBuilder sb) {\n    sb.append(\" World\");        // Đổi nội dung object gốc\n    sb = new StringBuilder(\"X\"); // Chỉ đổi biến bản sao\n}\n\nStringBuilder text = new StringBuilder(\"Hello\");\nreassign(text);\nSystem.out.println(text); // \"Hello World\" (không phải \"X\")"
+      },
+      "followUps": [
+        "Tại sao gọi `swap(Integer a, Integer b)` trong Java không hoán đổi được giá trị 2 biến bên ngoài?"
+      ],
+      "source": {
+        "label": "Baeldung — Pass-by-Value as a Parameter Passing Mechanism in Java",
+        "url": "https://www.baeldung.com/java-pass-by-value-or-pass-by-reference"
+      }
+    },
+    {
+      "id": "java-q-04",
       "topicId": "string-memory",
       "question": "Phân biệt String, StringBuilder và StringBuffer? Tại sao String lại là immutable trong Java?",
       "difficulty": "Cơ bản",
       "tags": ["String", "Memory", "Concurrency"],
-      "quickAnswer": "`String` là immutable (bất biến) nên mỗi lần nối chuỗi đều tạo object mới. `StringBuilder` và `StringBuffer` là mutable (sửa trực tiếp bộ đệm ký tự); khác nhau ở chỗ `StringBuffer` có `synchronized` nên thread-safe nhưng chậm hơn, còn `StringBuilder` không thread-safe nhưng nhanh nhất cho xử lý đơn luồng.",
-      "deepDive": "`String` được thiết kế immutable vì 4 lý do chính: (1) **String Pool** — JVM có thể tái sử dụng cùng một instance `String` cho nhiều biến để tiết kiệm Heap; nếu `String` thay đổi được, sửa 1 biến sẽ làm hỏng tất cả biến khác trỏ cùng pool. (2) **Caching hashCode** — `String` tính `hashCode()` một lần và cache lại, khiến nó trở thành key cực nhanh cho `HashMap`. (3) **Thread-safety** — đối tượng bất biến tự nhiên an toàn khi chia sẻ giữa nhiều thread. (4) **Bảo mật** — `String` thường chứa URL, đường dẫn file, mật khẩu DB, class name; tính bất biến ngăn việc giá trị bị sửa lén sau khi đã validate.",
+      "quickAnswer": "`String` là immutable (bất biến) nên mỗi lần nối chuỗi đều tạo object mới. `StringBuilder` và `StringBuffer` là mutable; khác nhau ở chỗ `StringBuffer` có `synchronized` nên thread-safe nhưng chậm hơn, còn `StringBuilder` không thread-safe nhưng nhanh nhất cho đơn luồng.",
+      "deepDive": "`String` được thiết kế immutable vì 4 lý do: (1) **String Pool** — JVM tái sử dụng cùng một instance `String` để tiết kiệm Heap; (2) **Cache hashCode** — tính một lần rồi lưu lại giúp tra cứu `HashMap` cực nhanh; (3) **Thread-safety** — an toàn khi chia sẻ đa luồng; (4) **Bảo mật** — ngăn việc URL, tên class, đường dẫn file hay tham số kết nối bị thay đổi sau khi validate.",
       "codeSnippet": {
         "language": "java",
         "title": "Tránh nối String bằng + trong vòng lặp",
-        "code": "// Kém hiệu quả: tạo O(n) object String trung gian\nString bad = \"\";\nfor (int i = 0; i < 1000; i++) {\n    bad += i;\n}\n\n// Tối ưu: dùng StringBuilder\nStringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 1000; i++) {\n    sb.append(i);\n}\nString good = sb.toString();"
+        "code": "StringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 1000; i++) {\n    sb.append(i);\n}\nString result = sb.toString();"
       },
       "followUps": [
         "Trình biên dịch Java có tự tối ưu phép nối `String` bằng dấu `+` trên cùng một dòng không?",
@@ -172,6 +255,180 @@
       "source": {
         "label": "GeeksforGeeks — String vs StringBuilder vs StringBuffer",
         "url": "https://www.geeksforgeeks.org/string-vs-stringbuilder-vs-stringbuffer-in-java/"
+      }
+    },
+    {
+      "id": "java-q-05",
+      "topicId": "collections-hashmap",
+      "question": "HashMap hoạt động bên trong như thế nào? Java 8 đã cải tiến HashMap ra sao?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Collections", "HashMap", "Data Structures"],
+      "quickAnswer": "`HashMap` lưu dữ liệu trong mảng các bucket `Node<K,V>[]`. Khi `put(k, v)`, nó tính hash của key và ánh xạ vào bucket bằng `hash & (n - 1)`. Nếu trùng bucket (collision), các node nối thành LinkedList; từ Java 8, khi 1 bucket vượt 8 phần tử (và mảng >= 64) sẽ chuyển thành **Red-Black Tree** để giảm worst-case từ O(n) xuống O(log n).",
+      "deepDive": "Quy trình `put(key, value)`: (1) Tính `hash(key)` với `h ^ (h >>> 16)` để phân bố đều bit. (2) Tính chỉ số bucket `(n - 1) & hash` (nhanh hơn `%` vì `n` luôn là lũy thừa của 2). (3) Nếu bucket trống thì tạo Node; nếu đã có node thì duyệt so sánh `hash` và `equals()` để ghi đè hoặc chèn cuối. (4) Khi số phần tử vượt `capacity * loadFactor` (mặc định `16 * 0.75 = 12`), mảng nhân đôi kích thước và rehash lại các node.",
+      "followUps": [
+        "Tại sao kích thước mảng của `HashMap` luôn là lũy thừa của 2?",
+        "Khi nào nên dùng `ConcurrentHashMap` thay cho `HashMap` hoặc `Hashtable`?"
+      ],
+      "source": {
+        "label": "Baeldung — A Guide to Java HashMap",
+        "url": "https://www.baeldung.com/java-hashmap"
+      }
+    },
+    {
+      "id": "java-q-06",
+      "topicId": "collections-hashmap",
+      "question": "Phân biệt ArrayList và LinkedList? Trong thực tế tại sao ArrayList được dùng phổ biến hơn nhiều?",
+      "difficulty": "Cơ bản",
+      "tags": ["Collections", "List", "Performance"],
+      "quickAnswer": "`ArrayList` dựa trên mảng động liên tiếp nên truy xuất ngẫu nhiên theo index là O(1), chèn/xóa ở giữa là O(n). `LinkedList` là danh sách liên kết đôi nên chèn/xóa ở đầu/cuối là O(1), nhưng truy xuất theo index là O(n). Thực tế `ArrayList` được ưu tiên hơn vì thân thiện với **CPU Cache (cache locality)** và tốn ít bộ nhớ hơn.",
+      "deepDive": "Mỗi node trong `LinkedList` phải lưu thêm 2 con trỏ `prev` và `next` cộng với header của object, làm tăng đáng kể bộ nhớ và áp lực GC. Hơn nữa, ngay cả khi chèn giữa danh sách, `LinkedList` vẫn tốn O(n) để duyệt tới vị trí cần chèn. Ngược lại `ArrayList` lưu các tham chiếu liên tiếp nhau trên bộ nhớ nên duyệt tuần tự cực nhanh nhờ CPU prefetching.",
+      "followUps": [
+        "Khi `ArrayList` đầy dung lượng (capacity), nó mở rộng kích thước thêm bao nhiêu phần trăm? (50%, tức `oldCapacity + (oldCapacity >> 1)`)."
+      ],
+      "source": {
+        "label": "Baeldung — ArrayList vs LinkedList in Java",
+        "url": "https://www.baeldung.com/java-arraylist-linkedlist"
+      }
+    },
+    {
+      "id": "java-q-07",
+      "topicId": "collections-hashmap",
+      "question": "ConcurrentModificationException là gì? Làm sao để xóa phần tử an toàn khi đang duyệt Collection?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Collections", "Iterator", "Exceptions"],
+      "quickAnswer": "`ConcurrentModificationException` xảy ra khi bạn thay đổi cấu trúc (thêm/xóa) một collection bằng phương thức của chính collection đó trong lúc đang duyệt bằng **fail-fast iterator** (ví dụ vòng `for-each`). Cách xóa an toàn là dùng `Iterator.remove()`, `Collection.removeIf()` (Java 8+), hoặc thu thập sang danh sách mới.",
+      "deepDive": "Các collection chuẩn như `ArrayList`, `HashMap` duy trì biến đếm `modCount`. Khi tạo `Iterator`, nó lưu lại `expectedModCount = modCount`. Nếu bạn gọi `list.remove(x)` trực tiếp trong vòng `for-each`, `modCount` tăng lên và không khớp `expectedModCount`, khiến iterator ném ngay `ConcurrentModificationException` (fail-fast) để tránh hành vi sai lệch — ngay cả trong ứng dụng đơn luồng.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Xóa phần tử an toàn với removeIf",
+        "code": "List<Integer> nums = new ArrayList<>(List.of(1, 2, 3, 4, 5));\n// An toàn và ngắn gọn (Java 8+)\nnums.removeIf(n -> n % 2 == 0);"
+      },
+      "followUps": [
+        "Phân biệt Fail-Fast Iterator và Fail-Safe Iterator (`CopyOnWriteArrayList`, `ConcurrentHashMap`)?"
+      ],
+      "source": {
+        "label": "Baeldung — How to Avoid ConcurrentModificationException",
+        "url": "https://www.baeldung.com/java-concurrentmodificationexception"
+      }
+    },
+    {
+      "id": "java-q-08",
+      "topicId": "collections-hashmap",
+      "question": "Phân biệt List, Set và Map trong Java Collections Framework? HashSet hoạt động dựa trên cấu trúc nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Collections", "Set", "Map"],
+      "quickAnswer": "`List` có thứ tự và cho phép trùng lặp; `Set` không cho phép phần tử trùng lặp; `Map` lưu cặp `key-value` với key duy nhất (Map không kế thừa `Collection`). Bên trong, `HashSet` thực chất được cài đặt bằng một **`HashMap`**, lưu phần tử làm key và một hằng object giả `PRESENT` làm value.",
+      "deepDive": "Vì `HashSet` dùng `HashMap` bên dưới, độ phức tạp `add`/`contains`/`remove` cũng là O(1) trung bình và yêu cầu phần tử phải cài đặt đúng `equals()` và `hashCode()`. Nếu cần giữ thứ tự chèn thì dùng `LinkedHashSet`, còn cần sắp xếp tự động theo thứ tự tự nhiên hoặc `Comparator` thì dùng `TreeSet` (dựa trên `TreeMap`).",
+      "followUps": [
+        "Phân biệt `Comparable` và `Comparator` khi sắp xếp phần tử trong `List` hoặc `TreeSet`?"
+      ],
+      "source": {
+        "label": "Baeldung — Guide to the Java Collections Framework",
+        "url": "https://www.baeldung.com/java-collections"
+      }
+    },
+    {
+      "id": "java-q-09",
+      "topicId": "jvm-exception",
+      "question": "Phân biệt JDK, JRE và JVM? Tại sao Java được gọi là \"Write Once, Run Anywhere\"?",
+      "difficulty": "Cơ bản",
+      "tags": ["JVM", "Fundamentals"],
+      "quickAnswer": "**JVM** chạy bytecode `.class`; **JRE** gồm JVM + thư viện chuẩn để chạy chương trình; **JDK** gồm JRE + công cụ phát triển (`javac`, debugger) để biên dịch và viết code. Java đạt \"Write Once, Run Anywhere\" vì `javac` biên dịch code thành **bytecode độc lập nền tảng**, còn mỗi hệ điều hành cài một bản JVM riêng để dịch bytecode đó sang mã máy tương ứng.",
+      "deepDive": "Trong quá trình chạy, **JIT (Just-In-Time) Compiler** bên trong JVM phát hiện các đoạn bytecode được gọi thường xuyên (hot spots) và biên dịch thẳng chúng sang mã máy bản địa (native machine code), giúp hiệu năng Java gần tiệm cận ngôn ngữ biên dịch trực tiếp.",
+      "followUps": [
+        "ClassLoader trong JVM làm nhiệm vụ gì?"
+      ],
+      "source": {
+        "label": "GeeksforGeeks — Differences between JDK, JRE and JVM",
+        "url": "https://www.geeksforgeeks.org/differences-jdk-jre-jvm/"
+      }
+    },
+    {
+      "id": "java-q-10",
+      "topicId": "jvm-exception",
+      "question": "Phân biệt Checked Exception, Unchecked Exception và Error trong Java?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Exception", "Error Handling"],
+      "quickAnswer": "Cả `Exception` và `Error` đều kế thừa `Throwable`. **Error** (`OutOfMemoryError`, `StackOverflowError`) là lỗi hệ thống nghiêm trọng mà ứng dụng không nên catch. **Checked Exception** (`IOException`, `SQLException`) bị compiler bắt buộc xử lý bằng `try-catch` hoặc `throws`. **Unchecked Exception** (kế thừa `RuntimeException` như `NullPointerException`) không bắt buộc khai báo lúc biên dịch.",
+      "deepDive": "Checked Exception đại diện cho các điều kiện lỗi ngoài tầm kiểm soát của logic code mà ứng dụng có thể dự phòng/phục hồi (mất mạng, không tìm thấy file). Unchecked Exception thường xuất phát từ lỗi lập trình (truy cập mảng vượt chỉ số, chia cho 0, quên kiểm tra null). Lưu ý quan trọng trong Spring: `@Transactional` mặc định chỉ rollback với **Unchecked Exception** và `Error`, không rollback với Checked Exception trừ khi cấu hình `rollbackFor`.",
+      "followUps": [
+        "Khối `finally` có trường hợp nào KHÔNG chạy không? (Có: khi gọi `System.exit()`, JVM crash, hoặc luồng bị dừng cưỡng bức).",
+        "`throw` và `throws` khác nhau như thế nào?"
+      ],
+      "source": {
+        "label": "Baeldung — Checked vs Unchecked Exceptions in Java",
+        "url": "https://www.baeldung.com/java-checked-unchecked-exceptions"
+      }
+    },
+    {
+      "id": "java-q-11",
+      "topicId": "jvm-exception",
+      "question": "Stack và Heap trong JVM khác nhau thế nào? Garbage Collector xác định object nào có thể xóa bằng cách nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JVM", "Memory", "GC"],
+      "quickAnswer": "**Stack** riêng cho từng thread, lưu local primitive và reference theo LIFO. **Heap** dùng chung cho toàn ứng dụng, lưu mọi Object. **Garbage Collector (GC)** bắt đầu từ các **GC Roots** (biến trên Stack, biến `static`, active threads...) để đánh dấu các object còn truy cập được; những object không còn đường đi từ GC Roots (unreachable) sẽ bị thu hồi.",
+      "deepDive": "Heap thường được chia theo thế hệ (**Generational GC**): **Young Generation** (Eden + Survivor S0/S1 — nơi object mới sinh và hầu hết chết sớm, thu hồi nhanh bằng Minor GC) và **Old/Tenured Generation** (object sống lâu được đưa lên đây, thu hồi bằng Major/Full GC). Thiết kế này dựa trên giả thuyết hầu hết object chỉ sống rất ngắn.",
+      "followUps": [
+        "Memory Leak trong Java có thể xảy ra không dù đã có Garbage Collector? Cho ví dụ (ví dụ: quên xóa entry trong `static Map`, không đóng `ThreadLocal` hoặc kết nối DB)."
+      ],
+      "source": {
+        "label": "Baeldung — Java Memory Management & Garbage Collection",
+        "url": "https://www.baeldung.com/jvm-garbage-collectors"
+      }
+    },
+    {
+      "id": "java-q-12",
+      "topicId": "java8-concurrency",
+      "question": "Stream API trong Java 8 hoạt động thế nào? Phân biệt Intermediate và Terminal Operation?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Java 8", "Stream API", "Lambda"],
+      "quickAnswer": "Stream API xử lý chuỗi dữ liệu theo phong cách hàm mà không sửa đổi collection gốc. **Intermediate Operations** (`filter`, `map`, `sorted`) trả về một Stream mới và thực thi **lazy** (chưa chạy ngay). **Terminal Operations** (`collect`, `forEach`, `count`, `findFirst`) kích hoạt toàn bộ pipeline chạy một lượt và đóng Stream.",
+      "deepDive": "Nhờ tính **lazy** và **short-circuiting** (`findFirst`, `anyMatch`, `limit`), Stream không duyệt thừa phần tử: ví dụ với `list.stream().filter(...).map(...).findFirst()`, ngay khi tìm thấy phần tử đầu tiên thỏa điều kiện, pipeline dừng lập tức thay vì `filter` và `map` toàn bộ danh sách.",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Intermediate (lazy) vs Terminal operation",
+        "code": "List<Integer> evenSquares = List.of(1, 2, 3, 4, 5, 6).stream()\n        .filter(n -> n % 2 == 0)   // Intermediate (lazy)\n        .map(n -> n * n)           // Intermediate (lazy)\n        .toList();                 // Terminal (thực thi)"
+      },
+      "followUps": [
+        "`map()` và `flatMap()` trong Stream API khác nhau như thế nào?",
+        "Khi nào KHÔNG nên lạm dụng `parallelStream()`?"
+      ],
+      "source": {
+        "label": "Baeldung — The Java 8 Stream API Tutorial",
+        "url": "https://www.baeldung.com/java-8-streams"
+      }
+    },
+    {
+      "id": "java-q-13",
+      "topicId": "java8-concurrency",
+      "question": "Optional trong Java dùng để làm gì? Phân biệt orElse() và orElseGet()?",
+      "difficulty": "Cơ bản",
+      "tags": ["Java 8", "Optional", "Null Safety"],
+      "quickAnswer": "`Optional<T>` là lớp bao bọc giá trị có thể tồn tại hoặc rỗng, giúp diễn tả rõ khả năng vắng mặt dữ liệu trong kiểu trả về và giảm `NullPointerException`. Khác biệt quan trọng: `orElse(defaultVal)` **luôn đánh giá** biểu thức `defaultVal` dù Optional có giá trị hay không, còn `orElseGet(Supplier)` chỉ chạy hàm cung cấp khi Optional rỗng.",
+      "deepDive": "Nếu bạn viết `repo.findById(id).orElse(createDefaultUser())`, hàm `createDefaultUser()` (có thể gọi DB hoặc tạo object nặng) sẽ bị thực thi **mọi lúc**, kể cả khi tìm thấy user! Thay vào đó hãy dùng `orElseGet(() -> createDefaultUser())` để thực thi lười (lazy). Ngoài ra không nên dùng `Optional` làm field của JPA Entity vì `Optional` không `Serializable`.",
+      "followUps": [
+        "Tại sao không nên gọi `optional.get()` trực tiếp mà không kiểm tra?"
+      ],
+      "source": {
+        "label": "Baeldung — Guide to Java Optional",
+        "url": "https://www.baeldung.com/java-optional"
+      }
+    },
+    {
+      "id": "java-q-14",
+      "topicId": "java8-concurrency",
+      "question": "Phân biệt synchronized và volatile trong Java? Tại sao nên dùng ExecutorService thay vì new Thread()?",
+      "difficulty": "Đào sâu",
+      "tags": ["Concurrency", "Multithreading"],
+      "quickAnswer": "`volatile` chỉ đảm bảo **visibility** (mọi thread đều đọc giá trị mới nhất từ Main Memory thay vì CPU cache), nhưng không đảm bảo tính nguyên tử (atomicity) cho thao tác kiểu `count++`. `synchronized` đảm bảo cả **visibility** lẫn **mutual exclusion** (chỉ 1 thread vào vùng critical section tại 1 thời điểm). `ExecutorService` quản lý **Thread Pool** để tái sử dụng luồng, tránh tốn tài nguyên OS khi tạo/hủy liên tục bằng `new Thread()`.",
+      "deepDive": "Thao tác `count++` thực chất gồm 3 bước: đọc `count`, cộng 1, ghi lại — nên hai thread cùng chạy `volatile int count` vẫn có thể gây **race condition** (mất cập nhật). Với bộ đếm đơn giản dùng `AtomicInteger` (dựa trên CAS — Compare-And-Swap, không cần lock nặng); với nhiều thao tác liên kết cần nhất quán thì dùng `synchronized` hoặc `ReentrantLock`.",
+      "followUps": [
+        "Deadlock là gì và làm sao để phòng tránh trong Java?",
+        "Phân biệt `Runnable` và `Callable`?"
+      ],
+      "source": {
+        "label": "Baeldung — Guide to the Volatile Keyword in Java",
+        "url": "https://www.baeldung.com/java-volatile"
       }
     }
   ]

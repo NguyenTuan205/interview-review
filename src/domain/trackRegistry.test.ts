@@ -14,6 +14,16 @@ describe('Track Registry & Content Dataset Integrity', () => {
     const javaTrack = getTrackById('java-core');
     expect(javaTrack).toBeDefined();
     expect(javaTrack?.title).toBe('Java Core');
+    expect(javaTrack?.topics.length).toBeGreaterThanOrEqual(4);
+    expect(javaTrack?.studyNotes.length).toBeGreaterThanOrEqual(4);
+    expect(javaTrack?.questions.length).toBeGreaterThanOrEqual(13);
+
+    const springTrack = getTrackById('spring-boot');
+    expect(springTrack).toBeDefined();
+    expect(springTrack?.title).toBe('Spring Boot');
+    expect(springTrack?.topics.length).toBeGreaterThanOrEqual(4);
+    expect(springTrack?.studyNotes.length).toBeGreaterThanOrEqual(4);
+    expect(springTrack?.questions.length).toBeGreaterThanOrEqual(13);
   });
 
   it('validates all loaded Track datasets with zero schema or invariant errors', () => {

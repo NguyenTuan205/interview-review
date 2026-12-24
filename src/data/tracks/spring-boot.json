@@ -1,0 +1,389 @@
+{
+  "id": "spring-boot",
+  "order": 2,
+  "title": "Spring Boot",
+  "shortTitle": "Spring",
+  "subtitle": "IoC/DI, Bean Lifecycle, Spring MVC, JPA/Hibernate N+1, @Transactional & Spring Security JWT",
+  "accent": "emerald",
+  "topics": [
+    {
+      "id": "ioc-di-beans",
+      "title": "IoC, DI & Bean Lifecycle",
+      "description": "Inversion of Control, Dependency Injection, Bean Scopes, Annotations & Auto-Configuration"
+    },
+    {
+      "id": "spring-mvc-rest",
+      "title": "Spring MVC & REST API",
+      "description": "Luồng DispatcherServlet, @RestController, DTO, Validation (@Valid) và thiết kế API"
+    },
+    {
+      "id": "jpa-hibernate",
+      "title": "Spring Data JPA & Hibernate",
+      "description": "Entity Lifecycle, Lazy vs Eager, bài toán N+1 Query và tối ưu bằng JOIN FETCH / @EntityGraph"
+    },
+    {
+      "id": "transactions-errors",
+      "title": "@Transactional & Exception",
+      "description": "Cơ chế Proxy của @Transactional, bẫy Self-Invocation & xử lý lỗi tập trung @RestControllerAdvice"
+    },
+    {
+      "id": "security-jwt",
+      "title": "Spring Security & JWT",
+      "description": "SecurityFilterChain, AuthenticationManager, SecurityContextHolder và luồng Stateless JWT"
+    }
+  ],
+  "studyNotes": [
+    {
+      "id": "spring-note-ioc-di",
+      "topicId": "ioc-di-beans",
+      "title": "IoC Container, Dependency Injection & Bean Lifecycle",
+      "summary": "**Inversion of Control (IoC)** đảo ngược quyền kiểm soát việc tạo và quản lý vòng đời đối tượng từ code của bạn sang **Spring IoC Container** (`ApplicationContext`). **Dependency Injection (DI)** là kỹ thuật container \"tiêm\" các bean phụ thuộc vào lớp sử dụng — trong đó **Constructor Injection** luôn là lựa chọn được khuyến nghị nhất.",
+      "keyPoints": [
+        "**Constructor Injection**: bắt buộc rõ ràng mọi phụ thuộc, cho phép dùng `private final`, dễ viết Unit Test mà không cần khởi động Spring Context, và phát hiện sớm Circular Dependency.",
+        "**Bean Scope mặc định là `singleton`**: chỉ có 1 instance duy nhất trong mỗi `ApplicationContext` (lưu ý không lưu trạng thái mutable của user trong Singleton Bean!).",
+        "Vòng đời Bean cơ bản: **Instantiation** → **Populate Properties (DI)** → **`@PostConstruct`** → **BeanPostProcessor (tạo Proxy AOP/@Transactional)** → **Ready** → **`@PreDestroy`**.",
+        "`@SpringBootApplication` gộp 3 annotation: `@SpringBootConfiguration`, `@EnableAutoConfiguration`, và `@ComponentScan`."
+      ],
+      "comparisonTable": {
+        "headers": ["Annotation", "Tầng sử dụng", "Điểm khác biệt chính"],
+        "rows": [
+          ["`@Component`", "Chung", "Stereotype gốc để Spring tự quét và đăng ký Bean"],
+          ["`@Service`", "Business Logic", "Chuyên biệt của `@Component`, thể hiện rõ tầng nghiệp vụ"],
+          ["`@Repository`", "Data Access", "Chuyên biệt của `@Component` + tự dịch lỗi SQL sang `DataAccessException`"],
+          ["`@Bean`", "Method trong `@Configuration`", "Đăng ký tường minh (cần thiết khi cấu hình thư viện bên thứ 3)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "Constructor Injection chuẩn trong Spring Boot",
+        "code": "@Service\npublic class OrderService {\n    private final OrderRepository orderRepository;\n    private final PaymentClient paymentClient;\n\n    // Từ Spring 4.3+, không cần @Autowired khi chỉ có 1 constructor\n    public OrderService(OrderRepository orderRepository, PaymentClient paymentClient) {\n        this.orderRepository = orderRepository;\n        this.paymentClient = paymentClient;\n    }\n}"
+      },
+      "pitfalls": [
+        "Dùng Field Injection (`@Autowired private UserRepo repo;`) khiến field không thể `final`, khó viết unit test thuần bằng Mockito và dễ che giấu thiết kế class quá nhiều phụ thuộc.",
+        "Lưu dữ liệu request (như `currentUserId`) vào field của một `@Service` (Singleton) → hai request song song ghi đè dữ liệu của nhau!"
+      ]
+    },
+    {
+      "id": "spring-note-mvc-rest",
+      "topicId": "spring-mvc-rest",
+      "title": "Luồng xử lý Request trong Spring MVC & Thiết kế REST API chuẩn",
+      "summary": "Mọi HTTP Request đi vào ứng dụng Spring Web đều qua cổng trung tâm **`DispatcherServlet`** (Front Controller pattern). Nó nhờ `HandlerMapping` tìm đúng Controller method, dùng `HttpMessageConverter` (Jackson) chuyển JSON ↔ Java DTO, kiểm tra `@Valid`, gọi Service rồi tuần tự hóa kết quả trả về client.",
+      "keyPoints": [
+        "`@RestController` = `@Controller` + `@ResponseBody` (trả trực tiếp JSON/XML vào HTTP body thay vì render View template).",
+        "Luôn tách **DTO (Request/Response)** khỏi **JPA Entity** để tránh lộ trường nhạy cảm (`passwordHash`), tránh lỗi vòng lặp vô hạn khi serialize JSON và kiểm soát validation sạch sẽ.",
+        "Kết hợp `@Valid` cùng các annotation Bean Validation (`@NotBlank`, `@Email`, `@Min`) trên Request DTO."
+      ],
+      "comparisonTable": {
+        "headers": ["Annotation", "Lấy dữ liệu từ đâu", "Ví dụ"],
+        "rows": [
+          ["`@PathVariable`", "Biến nằm trong URL path", "`GET /api/users/{id}`"],
+          ["`@RequestParam`", "Query string sau dấu `?`", "`GET /api/users?page=0&size=20`"],
+          ["`@RequestBody`", "JSON/XML trong HTTP body", "`POST /api/users` với JSON body"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "REST Controller dùng DTO & @Valid",
+        "code": "@RestController\n@RequestMapping(\"/api/v1/users\")\npublic class UserController {\n    private final UserService userService;\n\n    public UserController(UserService userService) {\n        this.userService = userService;\n    }\n\n    @PostMapping\n    public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest req) {\n        UserResponse created = userService.create(req);\n        return ResponseEntity.status(HttpStatus.CREATED).body(created);\n    }\n}"
+      },
+      "pitfalls": [
+        "Trả thẳng JPA Entity từ Controller dẫn đến **LazyInitializationException** hoặc vô tình lộ thông tin nhạy cảm / trigger hàng loạt câu SQL ẩn khi Jackson serialize.",
+        "Quên `@Valid` trước `@RequestBody` khiến toàn bộ annotation `@NotNull`, `@Email` trong DTO không hề chạy."
+      ]
+    },
+    {
+      "id": "spring-note-jpa-nplus1",
+      "topicId": "jpa-hibernate",
+      "title": "Spring Data JPA, Hibernate & Bài toán N+1 Query",
+      "summary": "**JPA** là bộ đặc tả chuẩn (interface), **Hibernate** là ORM thực thi JPA, còn **Spring Data JPA** cung cấp lớp trừu tượng `JpaRepository` giúp giảm code CRUD lặp lại. Hiểu rõ **Lazy vs Eager Fetching** và cách phát hiện, xử lý bài toán **N+1 Select** là điểm cộng rất lớn khi phỏng vấn Spring Boot.",
+      "keyPoints": [
+        "Mặc định JPA: `@OneToMany` và `@ManyToMany` là **LAZY**; `@ManyToOne` và `@OneToOne` là **EAGER** (thực tế nên chuyển `@ManyToOne` sang `FetchType.LAZY` để kiểm soát SQL).",
+        "**N+1 Problem**: 1 câu `SELECT` lấy N bản ghi cha, sau đó mỗi lần duyệt `parent.getChildren()` Hibernate lại bắn thêm 1 câu `SELECT` riêng → tổng `N + 1` truy vấn.",
+        "Cách xử lý chuẩn: dùng JPQL **`JOIN FETCH`**, **`@EntityGraph`**, hoặc **`@BatchSize`** (kết hợp DTO Projection khi chỉ cần vài cột)."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Khắc phục N+1 bằng JOIN FETCH và @EntityGraph",
+        "code": "public interface OrderRepository extends JpaRepository<Order, Long> {\n\n    // Cách 1: JPQL JOIN FETCH (1 câu SQL duy nhất)\n    @Query(\"SELECT DISTINCT o FROM Order o JOIN FETCH o.items WHERE o.status = :status\")\n    List<Order> findWithItemsByStatus(@Param(\"status\") OrderStatus status);\n\n    // Cách 2: @EntityGraph gọn gàng\n    @EntityGraph(attributePaths = {\"items\", \"customer\"})\n    List<Order> findByCustomerId(Long customerId);\n}"
+      },
+      "pitfalls": [
+        "Dùng `JOIN FETCH` trên collection (`@OneToMany`) kết hợp `Pageable` → Hibernate cảnh báo và tải toàn bộ bảng vào RAM để phân trang trong bộ nhớ!",
+        "Bật `spring.jpa.open-in-view=true` (mặc định của Spring Boot) che giấu lỗi Lazy load và giữ kết nối DB suốt thời gian render HTTP response."
+      ]
+    },
+    {
+      "id": "spring-note-transactional-errors",
+      "topicId": "transactions-errors",
+      "title": "Cơ chế Proxy của @Transactional & Xử lý lỗi tập trung @RestControllerAdvice",
+      "summary": "`@Transactional` quản lý giao dịch cơ sở dữ liệu theo cơ chế **AOP Proxy**: Spring bọc bean của bạn bằng một proxy để mở transaction trước khi chạy method, commit khi thành công và rollback khi gặp lỗi. Cùng với đó, `@RestControllerAdvice` giúp gom toàn bộ logic xử lý exception về một nơi để trả JSON lỗi nhất quán.",
+      "keyPoints": [
+        "**Self-Invocation Pitfall**: Gọi một method `@Transactional` từ một method khác **trong cùng class** (`this.innerMethod()`) sẽ đi thẳng vào object thật, **bỏ qua Proxy** nên transaction KHÔNG được kích hoạt!",
+        "Chỉ áp dụng cho method `public` (không áp dụng `private` hay `final`).",
+        "Mặc định chỉ rollback với **Unchecked Exception** (`RuntimeException`, `Error`); muốn rollback cả Checked Exception phải thêm `rollbackFor = Exception.class`.",
+        "Dùng `@Transactional(readOnly = true)` cho các hàm chỉ đọc giúp Hibernate bỏ qua Dirty Checking, cải thiện hiệu năng."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Global Exception Handler với @RestControllerAdvice",
+        "code": "@RestControllerAdvice\npublic class GlobalExceptionHandler {\n\n    @ExceptionHandler(ResourceNotFoundException.class)\n    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex) {\n        return ResponseEntity.status(HttpStatus.NOT_FOUND)\n                .body(new ApiError(\"NOT_FOUND\", ex.getMessage()));\n    }\n\n    @ExceptionHandler(MethodArgumentNotValidException.class)\n    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {\n        String msg = ex.getBindingResult().getFieldErrors().stream()\n                .map(e -> e.getField() + \": \" + e.getDefaultMessage())\n                .collect(Collectors.joining(\", \"));\n        return ResponseEntity.badRequest().body(new ApiError(\"VALIDATION_ERROR\", msg));\n    }\n}"
+      },
+      "pitfalls": [
+        "Bắt `try-catch` nuốt exception bên trong hàm `@Transactional` mà không ném lại → Proxy thấy hàm kết thúc bình thường nên vẫn **COMMIT** thay vì rollback!",
+        "Đặt lệnh gọi HTTP API bên ngoài (gửi email, thanh toán chậm) bên trong `@Transactional` làm giữ khóa DB connection quá lâu, dễ cạn Connection Pool."
+      ]
+    },
+    {
+      "id": "spring-note-security-jwt",
+      "topicId": "security-jwt",
+      "title": "Spring Security FilterChain & Luồng xác thực Stateless JWT",
+      "summary": "**Spring Security** hoạt động như một chuỗi **Servlet Filters** (`SecurityFilterChain`) chặn và kiểm tra mọi HTTP Request trước khi tới `DispatcherServlet`. Với REST API hiện đại, ta tắt HTTP Session (`SessionCreationPolicy.STATELESS`) và chèn một custom filter kế thừa `OncePerRequestFilter` để xác thực **JWT** từ header `Authorization: Bearer <token>`.",
+      "keyPoints": [
+        "**Authentication** (xác thực bạn là ai — qua `AuthenticationManager` & `UserDetailsService`) vs **Authorization** (phân quyền bạn được làm gì — `@PreAuthorize`, `hasRole`).",
+        "`SecurityContextHolder` lưu thông tin `Authentication` của user hiện tại gắn với thread đang xử lý request.",
+        "Luôn băm mật khẩu bằng **`BCryptPasswordEncoder`** (có salt ngẫu nhiên), tuyệt đối không lưu plaintext hay MD5/SHA1."
+      ],
+      "codeSnippet": {
+        "language": "java",
+        "title": "Cấu hình SecurityFilterChain Stateless (Spring Security 6)",
+        "code": "@Bean\npublic SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtFilter) throws Exception {\n    return http\n            .csrf(AbstractHttpConfigurer::disable)\n            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n            .authorizeHttpRequests(auth -> auth\n                    .requestMatchers(\"/api/auth/**\").permitAll()\n                    .anyRequest().authenticated()\n            )\n            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)\n            .build();\n}"
+      },
+      "pitfalls": [
+        "Lưu thông tin nhạy cảm (như mật khẩu) trong JWT payload — JWT chỉ được **Base64Url encode** (ai cũng decode đọc được), chữ ký chỉ chống **giả mạo** chứ không mã hóa nội dung!",
+        "Quên cấu hình CORS trong Spring Security (`http.cors(...)`) khiến preflight `OPTIONS` từ frontend bị chặn 401/403."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "spring-q-01",
+      "topicId": "ioc-di-beans",
+      "question": "IoC (Inversion of Control) và DI (Dependency Injection) trong Spring là gì? Tại sao Constructor Injection được khuyến nghị hơn Field Injection?",
+      "difficulty": "Hay hỏi",
+      "tags": ["IoC", "DI", "Spring Core"],
+      "quickAnswer": "**IoC** là nguyên lý giao quyền khởi tạo và quản lý vòng đời object cho Spring Container (`ApplicationContext`) thay vì tự `new`. **DI** là cách container tiêm các phụ thuộc vào bean. **Constructor Injection** tốt nhất vì đảm bảo phụ thuộc bắt buộc (`final`, immutable), dễ viết unit test không cần Spring, và phát hiện sớm Circular Dependency.",
+      "deepDive": "Với Field Injection (`@Autowired` trực tiếp lên field), Spring dùng Reflection để gán giá trị sau khi tạo object, khiến bạn không thể khai báo `final`, khó khởi tạo class trong unit test thuần (phải dùng reflection/Mockito `@InjectMocks`), và dễ vô tình nhồi quá nhiều dependency vào một class mà không nhận ra. Setter Injection chỉ nên dùng cho phụ thuộc tùy chọn (optional).",
+      "followUps": [
+        "Circular Dependency (A phụ thuộc B, B phụ thuộc A) xảy ra thế nào khi dùng Constructor Injection và cách thiết kế lại để xử lý?",
+        "Phân biệt `BeanFactory` và `ApplicationContext`?"
+      ],
+      "source": {
+        "label": "Baeldung — Constructor Dependency Injection in Spring",
+        "url": "https://www.baeldung.com/constructor-injection-in-spring"
+      }
+    },
+    {
+      "id": "spring-q-02",
+      "topicId": "ioc-di-beans",
+      "question": "Trình bày vòng đời (Lifecycle) của một Spring Bean và các Bean Scope phổ biến?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Bean", "Lifecycle", "Scope"],
+      "quickAnswer": "Bean trải qua: **Khởi tạo (Instantiation)** → **Tiêm phụ thuộc (DI)** → **Aware callbacks** → **`BeanPostProcessor` (before)** → **`@PostConstruct` / init** → **`BeanPostProcessor` (after — tạo Proxy)** → **Sẵn sàng dùng** → **`@PreDestroy` khi đóng container**. Scope mặc định là **`singleton`** (1 instance/container), ngoài ra có `prototype`, `request`, `session`.",
+      "deepDive": "Điều cực hay bị hỏi xoáy là **`BeanPostProcessor`** chính là nơi Spring bọc bean thật thành Dynamic Proxy để kích hoạt `@Transactional`, `@Async`, `@Cacheable`. Về scope, `prototype` tạo instance mới mỗi lần được yêu cầu từ container, nhưng Spring **không** quản lý giai đoạn hủy (`@PreDestroy`) của prototype bean.",
+      "followUps": [
+        "Điều gì xảy ra nếu bạn inject một `prototype` bean vào một `singleton` bean? (Prototype bean chỉ được tạo 1 lần duy nhất lúc singleton khởi tạo, trừ khi dùng `ObjectProvider` hoặc `@Lookup`)."
+      ],
+      "source": {
+        "label": "Baeldung — Bean Life Cycle in Java Spring",
+        "url": "https://www.baeldung.com/spring-bean-lifecycle"
+      }
+    },
+    {
+      "id": "spring-q-03",
+      "topicId": "ioc-di-beans",
+      "question": "Phân biệt @Component, @Service, @Repository và @Bean trong Spring?",
+      "difficulty": "Cơ bản",
+      "tags": ["Annotations", "Spring Core"],
+      "quickAnswer": "`@Component` là annotation gốc để component scan tự phát hiện Bean; `@Service` và `@Repository` là các biến thể ngữ nghĩa của `@Component` (riêng `@Repository` còn tự động dịch exception tầng DB sang `DataAccessException` của Spring). `@Bean` đặt trên method trong lớp `@Configuration` để tự khởi tạo và đăng ký Bean tường minh (rất cần cho class thư viện bên ngoài).",
+      "deepDive": "Vì bạn không thể sửa mã nguồn của các thư viện ngoài (như `ObjectMapper`, `PasswordEncoder`, `RestTemplate`) để gắn `@Component`, bạn buộc phải dùng `@Bean` bên trong lớp `@Configuration`. Ngoài ra, `@Bean` cho phép viết logic khởi tạo tùy biến phức tạp trước khi trả về instance cho container.",
+      "followUps": [
+        "Nếu có 2 Bean cùng implement 1 Interface, làm sao để Spring biết nên inject Bean nào? (`@Primary` hoặc `@Qualifier`)."
+      ],
+      "source": {
+        "label": "Baeldung — Spring @Component vs @Repository vs @Service vs @Controller",
+        "url": "https://www.baeldung.com/spring-component-repository-service"
+      }
+    },
+    {
+      "id": "spring-q-04",
+      "topicId": "ioc-di-beans",
+      "question": "Spring Boot khác gì Spring Framework? Cơ chế Auto-Configuration hoạt động như thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring Boot", "Auto-Configuration"],
+      "quickAnswer": "Spring Boot xây trên nền Spring Framework để loại bỏ cấu hình XML/boilerplate thủ công, đi kèm Embedded Server (Tomcat/Jetty) và Starter dependencies. **Auto-Configuration** (`@EnableAutoConfiguration`) quét các thư viện đang có trên **classpath** và tự động tạo các Bean mặc định tương ứng dựa trên các annotation `@ConditionalOnClass`, `@ConditionalOnMissingBean`.",
+      "deepDive": "Ví dụ khi bạn thêm `spring-boot-starter-web` và `spring-boot-starter-data-jpa`, Spring Boot đọc danh sách cấu hình trong `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Nếu thấy class `DataSource` trên classpath và bạn chưa tự định nghĩa Bean `DataSource` nào (`@ConditionalOnMissingBean`), Spring Boot tự cấu hình HikariCP dựa trên thông số trong `application.yml`.",
+      "followUps": [
+        "Làm sao để tắt một lớp Auto-Configuration cụ thể nếu không muốn dùng? (`@SpringBootApplication(exclude = ...)`)."
+      ],
+      "source": {
+        "label": "Spring Boot Docs — Auto-Configuration",
+        "url": "https://docs.spring.io/spring-boot/reference/using/auto-configuration.html"
+      }
+    },
+    {
+      "id": "spring-q-05",
+      "topicId": "spring-mvc-rest",
+      "question": "Mô tả luồng xử lý một HTTP Request từ lúc vào Spring Boot đến khi trả về Response?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Spring MVC", "DispatcherServlet", "HTTP"],
+      "quickAnswer": "Request đi qua **Servlet Filters** (bao gồm Spring Security) → vào **`DispatcherServlet`** → hỏi `HandlerMapping` tìm đúng Controller method → chạy qua `HandlerInterceptor` (preHandle) → `HandlerAdapter` giải mã body (Jackson) & validate `@Valid` → gọi `Controller → Service → Repository` → Jackson chuyển kết quả thành JSON → trả HTTP Response.",
+      "deepDive": "`DispatcherServlet` đóng vai trò **Front Controller** điều phối toàn bộ quy trình. Hiểu rõ thứ tự **Filter** (tầng Servlet, ngoài Spring MVC — dùng cho Auth/CORS/Logging raw request) và **Interceptor** (tầng Spring MVC, biết rõ Controller handler nào sắp chạy) là điểm interviewer rất thích hỏi.",
+      "followUps": [
+        "Phân biệt Servlet `Filter` và Spring `HandlerInterceptor`?"
+      ],
+      "source": {
+        "label": "Baeldung — Quick Guide to Spring Controllers & DispatcherServlet",
+        "url": "https://www.baeldung.com/spring-dispatcherservlet"
+      }
+    },
+    {
+      "id": "spring-q-06",
+      "topicId": "spring-mvc-rest",
+      "question": "Phân biệt @Controller và @RestController? Khi nào dùng @PathVariable, @RequestParam và @RequestBody?",
+      "difficulty": "Cơ bản",
+      "tags": ["Spring MVC", "REST API"],
+      "quickAnswer": "`@Controller` trả về tên View để render HTML (như Thymeleaf), còn `@RestController` là tổ hợp của `@Controller` + `@ResponseBody` để trả dữ liệu JSON/XML trực tiếp cho REST API. `@PathVariable` lấy tham số trong đường dẫn (`/users/{id}`), `@RequestParam` lấy query string (`?page=1`), còn `@RequestBody` ánh xạ JSON body sang DTO.",
+      "deepDive": "Khi thiết kế REST API chuẩn: dùng `@PathVariable` để định danh tài nguyên cụ thể (ví dụ `GET /orders/42`), dùng `@RequestParam` cho lọc/tìm kiếm/phân trang (ví dụ `?status=PAID&page=0`), và dùng `@RequestBody` kèm `@Valid` cho dữ liệu tạo mới/cập nhật phức tạp trong `POST`/`PUT`/`PATCH`.",
+      "followUps": [
+        "Tại sao nên trả về `ResponseEntity<T>` thay vì trả thẳng object `T` trong một số endpoint?"
+      ],
+      "source": {
+        "label": "Baeldung — Difference Between @Controller and @RestController",
+        "url": "https://www.baeldung.com/spring-controller-vs-restcontroller"
+      }
+    },
+    {
+      "id": "spring-q-07",
+      "topicId": "spring-mvc-rest",
+      "question": "Tại sao không nên trả trực tiếp JPA Entity từ REST Controller mà nên dùng DTO?",
+      "difficulty": "Hay hỏi",
+      "tags": ["REST API", "DTO", "Best Practices"],
+      "quickAnswer": "Dùng DTO giúp: (1) **Bảo mật** — không vô tình lộ cột nhạy cảm (`passwordHash`, `internalNotes`) hay bị Mass Assignment khi nhận input; (2) **Tách biệt API contract khỏi DB schema** — đổi cấu trúc bảng không làm vỡ frontend; (3) **Tránh lỗi Hibernate** như `LazyInitializationException` hoặc vòng lặp JSON vô hạn ở quan hệ 2 chiều.",
+      "deepDive": "Nếu bạn nhận trực tiếp Entity vào `@RequestBody`, attacker có thể gửi thêm field `\"role\": \"ADMIN\"` để ghi đè quyền nếu không kiểm soát chặt. Ở chiều trả về, khi Jackson duyệt getter trên Entity có quan hệ `@OneToMany` Lazy, nó có thể bắn thêm hàng chục câu SQL bất ngờ hoặc văng lỗi khi session đã đóng. Dùng Java `record` làm Response/Request DTO vừa gọn vừa bất biến.",
+      "followUps": [
+        "Bạn thường map giữa Entity và DTO bằng cách nào (viết tay, static factory method, hay MapStruct)?"
+      ],
+      "source": {
+        "label": "Baeldung — The DTO Pattern in Java",
+        "url": "https://www.baeldung.com/java-dto-pattern"
+      }
+    },
+    {
+      "id": "spring-q-08",
+      "topicId": "jpa-hibernate",
+      "question": "Bài toán N+1 Select trong JPA/Hibernate là gì và cách khắc phục?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JPA", "Hibernate", "Performance"],
+      "quickAnswer": "**N+1** xảy ra khi chạy 1 câu `SELECT` lấy N bản ghi cha, sau đó với mỗi bản ghi cha lại tự động phát sinh thêm 1 câu `SELECT` riêng để tải danh sách con (LAZY), gây ra tổng `N + 1` truy vấn DB. Cách sửa chuẩn là dùng JPQL **`JOIN FETCH`**, **`@EntityGraph`**, hoặc **DTO Projection** để lấy dữ liệu trong 1 truy vấn.",
+      "deepDive": "Trong dự án thực tế, N+1 cực dễ bị bỏ sót khi dữ liệu test chỉ có 5–10 dòng nhưng sẽ làm sập DB khi lên production với hàng nghìn bản ghi. Lưu ý khi cần **phân trang (`Pageable`)** cùng quan hệ `@OneToMany`, không nên `JOIN FETCH` trực tiếp trên collection (Hibernate sẽ phân trang trong RAM) — thay vào đó hãy dùng `@BatchSize(size = 50)` hoặc truy vấn 2 bước (lấy danh sách ID theo trang trước, rồi `JOIN FETCH` theo `WHERE id IN (...)`).",
+      "codeSnippet": {
+        "language": "java",
+        "title": "Dùng @EntityGraph tránh N+1",
+        "code": "@EntityGraph(attributePaths = \"items\")\n@Query(\"SELECT o FROM Order o WHERE o.customerId = :cid\")\nList<Order> findOrdersWithItems(@Param(\"cid\") Long cid);"
+      },
+      "followUps": [
+        "Làm sao để phát hiện N+1 query trong lúc phát triển local? (Bật `spring.jpa.show-sql` hoặc dùng thư viện `datasource-proxy` đếm số SQL thực thi)."
+      ],
+      "source": {
+        "label": "Baeldung — N+1 Problem in Hibernate and Spring Data JPA",
+        "url": "https://www.baeldung.com/spring-hibernate-nplus1-problem"
+      }
+    },
+    {
+      "id": "spring-q-09",
+      "topicId": "jpa-hibernate",
+      "question": "Phân biệt JPA, Hibernate và Spring Data JPA? FetchType.LAZY khác gì FetchType.EAGER?",
+      "difficulty": "Cơ bản",
+      "tags": ["JPA", "Hibernate", "ORM"],
+      "quickAnswer": "**JPA** là bộ chuẩn đặc tả ORM (chỉ gồm interface/annotation); **Hibernate** là thư viện cài đặt chuẩn JPA; **Spring Data JPA** là lớp bọc trên JPA giúp tự sinh câu truy vấn từ tên method (`findByEmail`). **LAZY** chỉ tải dữ liệu quan hệ khi thực sự truy cập getter, còn **EAGER** tải ngay lập tức cùng bản ghi cha.",
+      "deepDive": "Mặc định trong JPA, `@ManyToOne` và `@OneToOne` là `EAGER`, còn `@OneToMany` và `@ManyToMany` là `LAZY`. Best practice luôn đặt mọi quan hệ là **`LAZY`** ở mức Entity để tránh tải thừa dữ liệu không cần thiết, và chỉ chủ động fetch thêm ở từng query cụ thể cần dùng bằng `JOIN FETCH` hoặc `@EntityGraph`.",
+      "followUps": [
+        "`LazyInitializationException` xảy ra khi nào và xử lý ra sao?"
+      ],
+      "source": {
+        "label": "Baeldung — Eager/Lazy Loading in Hibernate",
+        "url": "https://www.baeldung.com/hibernate-lazy-eager-loading"
+      }
+    },
+    {
+      "id": "spring-q-10",
+      "topicId": "jpa-hibernate",
+      "question": "Entity trong Hibernate/JPA có những trạng thái (Entity Lifecycle States) nào? Dirty Checking là gì?",
+      "difficulty": "Đào sâu",
+      "tags": ["Hibernate", "Persistence Context"],
+      "quickAnswer": "Có 4 trạng thái: **Transient** (mới `new`, chưa gắn Persistence Context), **Managed/Persistent** (đang được quản lý và theo dõi trong session), **Detached** (đã tách khỏi session sau khi transaction đóng), và **Removed** (đánh dấu sẽ xóa). **Dirty Checking** là cơ chế Hibernate tự so sánh snapshot của Managed Entity lúc flush và tự bắn `UPDATE` mà bạn không cần gọi `save()`.",
+      "deepDive": "Bên trong một `@Transactional` method, khi bạn gọi `User u = userRepo.findById(1L).orElseThrow(); u.setName(\"New\");`, đối tượng `u` đang ở trạng thái **Managed**. Khi transaction chuẩn bị commit, Hibernate tự phát hiện `name` đã đổi so với snapshot ban đầu (Dirty Checking) và tự sinh câu `UPDATE users SET name = ...`. Vì vậy với hàm chỉ đọc, thêm `@Transactional(readOnly = true)` sẽ tắt bước tạo snapshot và so sánh này để tiết kiệm CPU/RAM.",
+      "followUps": [
+        "Gọi `save()` trên một Managed Entity có cần thiết không?"
+      ],
+      "source": {
+        "label": "Baeldung — Hibernate Entity Lifecycle",
+        "url": "https://www.baeldung.com/hibernate-entity-lifecycle"
+      }
+    },
+    {
+      "id": "spring-q-11",
+      "topicId": "transactions-errors",
+      "question": "@Transactional hoạt động như thế nào và những lý do phổ biến khiến @Transactional KHÔNG có tác dụng?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Transaction", "AOP", "Proxy"],
+      "quickAnswer": "Spring tạo một **AOP Proxy** bọc quanh Bean để mở transaction trước khi chạy method và commit/rollback sau đó. 3 lý do hay khiến `@Transactional` thất bại: (1) **Self-invocation** (gọi nội bộ `this.method()` bỏ qua proxy); (2) gắn lên method `private`/`final`; (3) ném **Checked Exception** mà không khai báo `rollbackFor = Exception.class`.",
+      "deepDive": "Ngoài 3 lỗi trên, một lỗi nữa rất hay gặp ở intern là bắt `try-catch` ngay trong hàm `@Transactional` để log lỗi rồi không ném tiếp — Proxy không nhận thấy exception nên sẽ commit dữ liệu lỗi nửa vời. Để xử lý self-invocation, cách sạch nhất là tách method giao dịch sang một Service bean riêng.",
+      "followUps": [
+        "Phân biệt các mức `Propagation.REQUIRED` (mặc định) và `Propagation.REQUIRES_NEW`?",
+        "`@Transactional(readOnly = true)` mang lại lợi ích gì?"
+      ],
+      "source": {
+        "label": "Baeldung — Transactions with Spring and JPA",
+        "url": "https://www.baeldung.com/transaction-configuration-with-jpa-and-spring"
+      }
+    },
+    {
+      "id": "spring-q-12",
+      "topicId": "transactions-errors",
+      "question": "Làm sao để xử lý Exception tập trung và chuẩn hóa Error Response trong Spring Boot?",
+      "difficulty": "Cơ bản",
+      "tags": ["Exception Handling", "REST API"],
+      "quickAnswer": "Dùng **`@RestControllerAdvice`** kết hợp các method gắn **`@ExceptionHandler`** để bắt toàn bộ exception ném ra từ các Controller và chuyển đổi chúng thành một JSON error format thống nhất (chứa mã lỗi, thông điệp, timestamp, HTTP status code chuẩn thay vì lộ stack trace).",
+      "deepDive": "Cách này giúp Controller và Service gọn gàng (không cần lặp `try-catch` ở mọi endpoint). Từ Spring Boot 3+, bạn cũng có thể dùng chuẩn **`ProblemDetail` (RFC 7807)** tích hợp sẵn để định dạng lỗi REST API chuyên nghiệp.",
+      "followUps": [
+        "Exception xảy ra trong **Spring Security Filter** có được `@RestControllerAdvice` bắt không? (Không, vì Filter chạy trước `DispatcherServlet` — phải xử lý qua `AuthenticationEntryPoint` / `AccessDeniedHandler`)."
+      ],
+      "source": {
+        "label": "Baeldung — Error Handling for REST with Spring",
+        "url": "https://www.baeldung.com/exception-handling-for-rest-with-spring"
+      }
+    },
+    {
+      "id": "spring-q-13",
+      "topicId": "security-jwt",
+      "question": "Trình bày luồng xác thực Stateless JWT trong Spring Security?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Spring Security", "JWT", "Authentication"],
+      "quickAnswer": "1) User gửi `username/password` tới `/api/auth/login` → `AuthenticationManager` xác thực và sinh **JWT** có chữ ký số trả về client. 2) Các request sau client gửi header `Authorization: Bearer <token>`. 3) Một custom filter (`OncePerRequestFilter`) chạy trước `UsernamePasswordAuthenticationFilter` sẽ tách token, kiểm tra chữ ký & hạn dùng, rồi nạp `Authentication` vào **`SecurityContextHolder`**.",
+      "deepDive": "Vì API là stateless (`SessionCreationPolicy.STATELESS`), server không lưu session trong bộ nhớ, dễ scale ngang nhiều instance. Để tăng bảo mật, Access Token thường có thời hạn ngắn (15–30 phút) đi kèm **Refresh Token** (lưu an toàn hơn, có thể thu hồi trong DB/Redis) để cấp lại Access Token mới khi hết hạn.",
+      "followUps": [
+        "JWT đã cấp ra nhưng user bấm **Logout** hoặc bị khóa tài khoản thì làm sao vô hiệu hóa token trước khi hết hạn? (Dùng Access Token ngắn + thu hồi Refresh Token, hoặc duy trì token blacklist trên Redis)."
+      ],
+      "source": {
+        "label": "Spring Security Docs — Architecture & FilterChain",
+        "url": "https://docs.spring.io/spring-security/reference/servlet/architecture.html"
+      }
+    },
+    {
+      "id": "spring-q-14",
+      "topicId": "security-jwt",
+      "question": "Phân biệt Authentication và Authorization trong Spring Security? Tại sao nên tắt CSRF với Stateless JWT API nhưng phải giữ CSRF với Session Cookie?",
+      "difficulty": "Đào sâu",
+      "tags": ["Spring Security", "CSRF", "Authorization"],
+      "quickAnswer": "**Authentication** xác minh danh tính (bạn là ai), còn **Authorization** kiểm tra quyền hạn (`hasRole`, `@PreAuthorize` — bạn được làm gì). Với Session Cookie, trình duyệt **tự động đính kèm cookie** trong mọi request sang domain đích nên dễ bị tấn công **CSRF**; còn Stateless JWT gửi qua header `Authorization: Bearer` không bị trình duyệt tự gửi kèm từ site lạ, nên có thể tắt CSRF.",
+      "deepDive": "Tuy nhiên, nếu bạn chọn lưu JWT vào **HttpOnly Cookie** (để chống XSS đánh cắp token từ `localStorage`), trình duyệt sẽ lại tự gửi cookie đó theo request — khi đó bạn **bắt buộc** phải bật lại bảo vệ CSRF (ví dụ SameSite=Strict/Lax + CSRF token). Hiểu được trade-off giữa XSS và CSRF khi lưu token là điểm ăn tiền lớn trong phỏng vấn.",
+      "followUps": [
+        "Nên lưu JWT ở `localStorage` hay `HttpOnly Cookie`? So sánh ưu/nhược điểm (XSS vs CSRF)?"
+      ],
+      "source": {
+        "label": "Spring Security Docs — Cross Site Request Forgery (CSRF)",
+        "url": "https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html"
+      }
+    }
+  ]
+}
