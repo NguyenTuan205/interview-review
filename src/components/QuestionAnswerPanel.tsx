@@ -41,7 +41,7 @@ export function QuestionAnswerPanel({
         <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-[#8b949e]">
           Giải thích chi tiết
         </h4>
-        <p className="mt-2 text-sm leading-7 text-neutral-700 dark:text-[#b4bcc8]">
+        <p className="mt-2 whitespace-pre-line text-sm leading-7 text-neutral-700 dark:text-[#b4bcc8]">
           <InlineFormattedText text={question.deepDive} />
         </p>
       </div>

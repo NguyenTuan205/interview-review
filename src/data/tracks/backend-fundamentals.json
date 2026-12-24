@@ -200,8 +200,8 @@
       "deepDive": "Trong thực tế mạng di động hoặc microservices, timeout thường xảy ra: client gửi `POST /payments` nhưng không nhận được response dù server đã trừ tiền. Nếu client retry, `POST` thông thường sẽ trừ tiền lần 2.\n\nCách xử lý chuẩn (Stripe pattern):\n1. Client sinh một UUID duy nhất cho mỗi hành động và gửi qua header `Idempotency-Key`.\n2. Server lưu `(idempotency_key, status, response_body)` vào Redis/DB (có unique constraint).\n3. Nếu request retry với cùng `Idempotency-Key` đến lại, server trả về đúng response đã lưu trước đó mà không thực thi nghiệp vụ lần nữa.\n\nVề `PUT` vs `PATCH`: `PUT /users/1` yêu cầu gửi toàn bộ representation của User (field nào thiếu có thể bị set null/default), còn `PATCH /users/1` chỉ gửi field cần đổi (ví dụ `{\"email\": \"new@mail.com\"}`). Lưu ý `PATCH` có thể không idempotent nếu payload là phép toán tương đối như `{\"incrementBalance\": 100}`.",
       "codeSnippet": {
         "language": "json",
-        "title": "PUT gửi full resource vs PATCH chỉ gửi phần thay đổi",
-        "code": "// PUT /v1/users/42 (thay thế toàn bộ)\n{\n  \"name\": \"Nguyen Van A\",\n  \"email\": \"new@example.com\",\n  \"role\": \"INTERN\"\n}\n\n// PATCH /v1/users/42 (chỉ đổi email)\n{\n  \"email\": \"new@example.com\"\n}"
+        "title": "So sánh payload PUT (gửi đủ field) vs PATCH (chỉ gửi phần đổi)",
+        "code": "{\n  \"putRequest\": {\n    \"method\": \"PUT /v1/users/42\",\n    \"body\": {\n      \"name\": \"Nguyen Van A\",\n      \"email\": \"new@example.com\",\n      \"role\": \"INTERN\"\n    }\n  },\n  \"patchRequest\": {\n    \"method\": \"PATCH /v1/users/42\",\n    \"body\": {\n      \"email\": \"new@example.com\"\n    }\n  }\n}"
       },
       "followUps": [
         "Nếu 2 request có cùng `Idempotency-Key` đến đồng thời trong cùng 1 mili-giây thì bạn xử lý race condition thế nào?",
@@ -278,8 +278,8 @@
       "deepDive": "Cơ chế tấn công và phòng thủ chi tiết:\n- **Phòng chống XSS**:\n  1. Escape/sanitize dữ liệu người dùng trước khi render HTML (React/Django Template tự escape mặc định, tránh dùng `dangerouslySetInnerHTML` hoặc `|safe` với input chưa sanitize).\n  2. Dùng **`HttpOnly`** cho session/auth cookie để JS không đọc được `document.cookie`.\n  3. Thiết lập header **Content-Security-Policy (CSP)** để giới hạn nguồn script được phép thực thi.\n- **Phòng chống CSRF**:\n  1. Đặt **`SameSite=Lax`** (mặc định của trình duyệt hiện đại, chặn gửi cookie ở cross-site POST/iframe nhưng vẫn cho điều hướng link GET) hoặc **`SameSite=Strict`**.\n  2. Dùng **CSRF Token** (Synchronizer Token Pattern — như Django `CsrfViewMiddleware` / Spring Security) cho các request thay đổi state (`POST`, `PUT`, `DELETE`).\n  3. Lưu ý: nếu client gửi token qua header `Authorization: Bearer ...` (không tự động đính kèm bởi trình duyệt), API miễn nhiễm với CSRF nhưng lại cần bảo vệ cẩn thận trước XSS.",
       "codeSnippet": {
         "language": "bash",
-        "title": "Ví dụ header Set-Cookie an toàn cho phiên đăng nhập",
-        "code": "Set-Cookie: session_id=9f8a7c...; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
+        "title": "Kiểm tra header Set-Cookie an toàn bằng curl -i",
+        "code": "curl -i -X POST https://api.example.com/v1/auth/login \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"email\":\"intern@example.com\",\"password\":\"...\"}'\n\n# Response header kỳ vọng:\n# Set-Cookie: session_id=9f8a7c...; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"
       },
       "followUps": [
         "Tại sao lưu JWT vào `HttpOnly` Cookie lại an toàn hơn `localStorage`, nhưng lúc đó bạn cần chú ý thêm vấn đề gì?",
@@ -320,8 +320,8 @@
         "Tại sao giới kỹ sư thường khuyên 'Favor Composition over Inheritance'?"
       ],
       "source": {
-        "label": "Refactoring.Guru — Object-Oriented Design Principles",
-        "url": "https://refactoring.guru/design-patterns/what-is-pattern"
+        "label": "Oracle Java Tutorials — Object-Oriented Programming Concepts",
+        "url": "https://docs.oracle.com/javase/tutorial/java/concepts/"
       }
     },
     {

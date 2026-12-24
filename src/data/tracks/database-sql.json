@@ -56,7 +56,7 @@
       },
       "codeSnippet": {
         "language": "sql",
-        "title": "Tìm Top 3 khách hàng chi tiêu cao nhất trong năm bằng CTE + JOIN + HAVING",
+        "title": "Tìm Top 3 khách hàng chi tiêu cao nhất trong năm bằng JOIN + GROUP BY + HAVING",
         "code": "SELECT u.id, u.full_name, COUNT(o.id) AS order_count, SUM(o.total_amount) AS total_spent\nFROM users u\nINNER JOIN orders o ON o.user_id = u.id\nWHERE o.status = 'PAID' AND o.created_at >= '2026-01-01'\nGROUP BY u.id, u.full_name\nHAVING SUM(o.total_amount) >= 1000000\nORDER BY total_spent DESC\nLIMIT 3;"
       },
       "pitfalls": [
@@ -112,14 +112,14 @@
         "rows": [
           ["**Read Uncommitted**", "Có thể xảy ra", "Có thể xảy ra", "Có thể xảy ra", "Ít dùng (Postgres coi như Read Committed)"],
           ["**Read Committed**", "Không", "Có thể xảy ra", "Có thể xảy ra", "**PostgreSQL**, Oracle, SQL Server"],
-          ["**Repeatable Read**", "Không", "Không", "Không (Postgres/InnoDB)*", "**MySQL (InnoDB)**"],
+          ["**Repeatable Read**", "Không", "Không", "Có (ANSI SQL) / Không (Postgres, InnoDB)", "**MySQL (InnoDB)**"],
           ["**Serializable**", "Không", "Không", "Không", "Hệ thống tài chính cần tuyệt đối"]
         ]
       },
       "codeSnippet": {
         "language": "sql",
-        "title": "Chuyển tiền an toàn chống Race Condition bằng Pessimistic Lock (`SELECT ... FOR UPDATE`)",
-        "code": "BEGIN;\n\n-- Khóa dòng theo thứ tự ID tăng dần để tránh Deadlock\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;\n\nUPDATE accounts SET balance = balance - 500000 WHERE id = 1 AND balance >= 500000;\nUPDATE accounts SET balance = balance + 500000 WHERE id = 2;\n\nCOMMIT;"
+        "title": "Chuyển tiền an toàn chống Race Condition bằng Pessimistic Lock (SELECT ... FOR UPDATE)",
+        "code": "BEGIN;\n\n-- 1. Khóa dòng theo thứ tự ID tăng dần để tránh Deadlock\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;\n\n-- 2. App kiểm tra balance của account 1 >= 500000; nếu không đủ thì ROLLBACK ngay.\n-- Kết hợp ràng buộc CHECK (balance >= 0) trên bảng để DB tự abort nếu âm.\nUPDATE accounts SET balance = balance - 500000 WHERE id = 1;\nUPDATE accounts SET balance = balance + 500000 WHERE id = 2;\n\nCOMMIT;"
       },
       "pitfalls": [
         "Giữ Transaction mở quá lâu trong khi gọi API bên thứ 3 (như cổng thanh toán) -> giữ lock và chiếm DB connection pool làm treo toàn bộ hệ thống.",
@@ -148,7 +148,7 @@
       },
       "codeSnippet": {
         "language": "sql",
-        "title": "Thiết kế bảng Junction chuẩn hóa + lưu snapshot `unit_price` lúc đặt hàng",
+        "title": "Thiết kế bảng Junction chuẩn hóa và lưu snapshot unit_price lúc đặt hàng",
         "code": "CREATE TABLE order_items (\n  order_id    BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n  product_id  BIGINT NOT NULL REFERENCES products(id),\n  quantity    INT NOT NULL CHECK (quantity > 0),\n  unit_price  NUMERIC(12, 2) NOT NULL, -- Denormalize có chủ đích để giữ giá tại thời điểm mua\n  PRIMARY KEY (order_id, product_id)\n);"
       },
       "pitfalls": [

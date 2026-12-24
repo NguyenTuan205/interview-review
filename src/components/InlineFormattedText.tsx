@@ -4,7 +4,7 @@ interface InlineFormattedTextProps {
   text: string;
 }
 
-const BOLD_OR_CODE_PATTERN = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+const BOLD_OR_CODE_PATTERN = /(\*\*(?:`[^`]+`|[^*])+\*\*|`[^`]+`)/g;
 const CODE_ONLY_PATTERN = /(`[^`]+`)/g;
 
 function renderCodeSpans(segment: string) {
