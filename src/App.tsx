@@ -12,6 +12,7 @@ import {
   calculateProgress,
   loadMasteryMap,
   saveMasteryMap,
+  setQuestionMastery,
 } from './domain/masteryStorage';
 import type {
   MasteryMap,
@@ -102,14 +103,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
   }, [activeTrack, route.topicId]);
 
   function updateMastery(questionId: string, status: MasteryStatus) {
-    setMasteryMap((prev) => {
-      if (status === 'Chưa biết') {
-        const next = { ...prev };
-        delete next[questionId];
-        return next;
-      }
-      return { ...prev, [questionId]: status };
-    });
+    setMasteryMap((prev) => setQuestionMastery(prev, questionId, status));
   }
 
   function navigateTo(trackId: string, viewMode: TrackViewMode, topicId?: string) {

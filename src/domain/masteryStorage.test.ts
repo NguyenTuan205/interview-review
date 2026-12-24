@@ -76,6 +76,14 @@ describe('Mastery Storage & Progress Backup', () => {
     expect(parseMasteryBackup('{not valid json').ok).toBe(false);
     expect(parseMasteryBackup(JSON.stringify({ wrong: true })).ok).toBe(false);
     expect(
+      parseMasteryBackup(JSON.stringify({ version: 99, mastery: {} })).ok
+    ).toBe(false);
+    expect(
+      parseMasteryBackup(
+        JSON.stringify({ version: 1, mastery: { constructor: 'Đã nắm' } })
+      ).ok
+    ).toBe(false);
+    expect(
       parseMasteryBackup(JSON.stringify({ version: 1, mastery: { 'q-1': 'InvalidStatus' } })).ok
     ).toBe(false);
   });

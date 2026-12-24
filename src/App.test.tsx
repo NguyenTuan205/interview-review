@@ -333,11 +333,22 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     expect(screen.getByRole('button', { name: /tiến độ.*1\/3/i })).toBeInTheDocument();
     expect(screen.getByText(/Đã nắm 1 \/ 2 câu/i)).toBeInTheDocument();
 
+    // Per-Topic sidebar counts update immediately (OOP & Object: 1/1, Collections: 0/1)
+    const sidebar = screen.getByRole('navigation', { name: /chủ đề lý thuyết/i });
+    expect(within(sidebar).getByRole('button', { name: /OOP & Object.*1\/1/i })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: /Collections & HashMap.*0\/1/i })).toBeInTheDocument();
+
+    // Also works directly from List View
+    await user.click(screen.getByRole('button', { name: /danh sách/i }));
+    const masteredButtons = screen.getAllByRole('button', { name: 'Đã nắm' });
+    await user.click(masteredButtons[1]);
+    expect(screen.getByText(/Đã nắm 2 \/ 2 câu/i)).toBeInTheDocument();
+
     // Reload preserves mastery progress
     unmount();
     render(<App tracks={mockTracks} />);
-    expect(screen.getByRole('button', { name: /tiến độ.*1\/3/i })).toBeInTheDocument();
-    expect(screen.getByText(/Đã nắm 1 \/ 2 câu/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /tiến độ.*2\/3/i })).toBeInTheDocument();
+    expect(screen.getByText(/Đã nắm 2 \/ 2 câu/i)).toBeInTheDocument();
   });
 
   it('imports valid JSON progress, rejects invalid JSON without corrupting state, and requires confirmation to reset', async () => {

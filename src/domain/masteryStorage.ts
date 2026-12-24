@@ -6,6 +6,7 @@ import {
 } from './types';
 
 export const MASTERY_STORAGE_KEY = 'interview-review-mastery-v1';
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface ProgressStats {
   mastered: number;
@@ -25,6 +26,10 @@ export type ParseBackupResult =
   | { ok: true; mastery: MasteryMap }
   | { ok: false; error: string };
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function isValidMasteryStatus(value: unknown): value is MasteryStatus {
   return (
     typeof value === 'string' &&
@@ -36,7 +41,27 @@ export function getQuestionMastery(
   map: MasteryMap,
   questionId: string
 ): MasteryStatus {
+  if (!Object.hasOwn(map, questionId)) {
+    return 'Chưa biết';
+  }
   return map[questionId] ?? 'Chưa biết';
+}
+
+export function setQuestionMastery(
+  map: MasteryMap,
+  questionId: string,
+  status: MasteryStatus
+): MasteryMap {
+  if (FORBIDDEN_KEYS.has(questionId)) {
+    return map;
+  }
+  if (status === 'Chưa biết') {
+    if (!Object.hasOwn(map, questionId)) return map;
+    const next = { ...map };
+    delete next[questionId];
+    return next;
+  }
+  return { ...map, [questionId]: status };
 }
 
 export function loadMasteryMap(): MasteryMap {
@@ -44,12 +69,16 @@ export function loadMasteryMap(): MasteryMap {
     const raw = window.localStorage.getItem(MASTERY_STORAGE_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!isPlainObject(parsed)) {
       return {};
     }
     const clean: MasteryMap = {};
     for (const [key, value] of Object.entries(parsed)) {
-      if (isValidMasteryStatus(value)) {
+      if (
+        !FORBIDDEN_KEYS.has(key) &&
+        isValidMasteryStatus(value) &&
+        value !== 'Chưa biết'
+      ) {
         clean[key] = value;
       }
     }
@@ -109,25 +138,24 @@ export function parseMasteryBackup(rawJson: string): ParseBackupResult {
     return { ok: false, error: 'File JSON không hợp lệ (lỗi cú pháp).' };
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isPlainObject(parsed)) {
     return { ok: false, error: 'Cấu trúc file backup không hợp lệ.' };
   }
 
-  const record = parsed as Record<string, unknown>;
-  if (
-    !record.mastery ||
-    typeof record.mastery !== 'object' ||
-    Array.isArray(record.mastery)
-  ) {
+  if (parsed.version !== 1) {
+    return { ok: false, error: 'Phiên bản file backup không được hỗ trợ.' };
+  }
+
+  if (!isPlainObject(parsed.mastery)) {
     return { ok: false, error: 'Thiếu trường "mastery" hợp lệ trong file backup.' };
   }
 
   const clean: MasteryMap = {};
-  for (const [id, status] of Object.entries(record.mastery as Record<string, unknown>)) {
-    if (!id.trim() || !isValidMasteryStatus(status)) {
+  for (const [id, status] of Object.entries(parsed.mastery)) {
+    if (!id.trim() || FORBIDDEN_KEYS.has(id) || !isValidMasteryStatus(status)) {
       return {
         ok: false,
-        error: `Trạng thái không hợp lệ tại câu "${id || 'unknown'}".`,
+        error: `Dữ liệu không hợp lệ tại câu "${id || 'unknown'}".`,
       };
     }
     if (status !== 'Chưa biết') {
