@@ -158,22 +158,24 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     const user = userEvent.setup();
     render(<App tracks={mockTracks} />);
 
-    // Default Flashcard shows 1 card at a time
-    expect(screen.queryByText('HashMap hoạt động thế nào?')).not.toBeInTheDocument();
+    // Select a specific Topic first
+    const sidebar = screen.getByRole('navigation', { name: /chủ đề lý thuyết/i });
+    await user.click(within(sidebar).getByRole('button', { name: /Collections & HashMap/i }));
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
 
-    // Switch to List View -> both questions appear
+    // Switch to List View -> selected Topic stays preserved
     await user.click(screen.getByRole('button', { name: /danh sách/i }));
-    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
     expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+    expect(screen.queryByText('Phân biệt == và .equals()?')).not.toBeInTheDocument();
 
     // Expand an answer in List View
-    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
-    await user.click(expandButtons[0]);
-    expect(screen.getByText('Trả lời nhanh về == và equals')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /xem đáp án/i }));
+    expect(screen.getByText('Dùng mảng bucket và hash')).toBeInTheDocument();
 
-    // Switch back to Flashcard
+    // Switch back to Flashcard -> Topic still preserved
     await user.click(screen.getByRole('button', { name: /flashcard/i }));
-    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
   });
 
   it('resets Flashcard Deck cleanly when filtering by Topic from the sidebar and syncs URL hash across reloads', async () => {
@@ -200,18 +202,31 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
   });
 
-  it('supports shuffling the Flashcard Deck without losing cards', async () => {
+  it('supports clicking the card surface to flip, Space right after clicking Next, and deterministic shuffle/reset', async () => {
     const user = userEvent.setup();
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<App tracks={mockTracks} />);
 
-    const shuffleButton = screen.getByRole('button', { name: /xáo bài/i });
-    await user.click(shuffleButton);
+    // Clicking the card prompt itself flips the card
+    await user.click(screen.getByText('Phân biệt == và .equals()?'));
+    expect(screen.getByText('Trả lời nhanh về == và equals')).toBeInTheDocument();
 
+    // Click Next button, then press Space immediately -> flips card 2 (does not re-click Next)
+    await user.click(screen.getByRole('button', { name: /câu tiếp/i }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(screen.getByText('Dùng mảng bucket và hash')).toBeInTheDocument();
+
+    // Shuffle with Math.random() = 0 swaps [q1, q2] -> [q2, q1]
+    await user.click(screen.getByRole('button', { name: /xáo bài/i }));
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
-    const firstVisible =
-      screen.queryByText('Phân biệt == và .equals()?') ||
-      screen.queryByText('HashMap hoạt động thế nào?');
-    expect(firstVisible).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+
+    // Reset back to original order
+    await user.click(screen.getByRole('button', { name: /thứ tự gốc/i }));
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+
+    randomSpy.mockRestore();
   });
 
   it('displays one focused Topic at a time in Study Notes with Previous/Next Topic navigation', async () => {

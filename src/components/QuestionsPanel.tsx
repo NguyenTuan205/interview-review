@@ -19,6 +19,14 @@ export function QuestionsPanel({
 }: QuestionsPanelProps) {
   const [displayMode, setDisplayMode] = useState<QuestionDisplayMode>('flashcard');
 
+  if (questions.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-[#2a2f36] dark:text-[#8b949e]">
+        Chủ đề này chưa có câu hỏi phỏng vấn nào.
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -28,7 +36,7 @@ export function QuestionsPanel({
 
         <div
           aria-label="Kiểu hiển thị câu hỏi"
-          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100/90 p-0.5 dark:border-[#2a2f36] dark:bg-[#181b1f]"
+          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100/90 p-0.5 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
         >
           <button
             type="button"
@@ -61,11 +69,11 @@ export function QuestionsPanel({
 
       {displayMode === 'flashcard' ? (
         <FlashcardDeck
+          key={deckKey}
           questions={questions}
-          deckKey={deckKey}
           topicTitleMap={topicTitleMap}
         />
-      ) : questions.length > 0 ? (
+      ) : (
         <div className="space-y-4">
           {questions.map((question, idx) => (
             <QuestionCard
@@ -76,10 +84,6 @@ export function QuestionsPanel({
             />
           ))}
         </div>
-      ) : (
-        <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-[#2a2f36] dark:text-[#8b949e]">
-          Chủ đề này chưa có câu hỏi phỏng vấn nào.
-        </p>
       )}
     </div>
   );
