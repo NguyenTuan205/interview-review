@@ -431,4 +431,24 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByText('GIL là gì?')).toBeInTheDocument();
   });
+
+  it('opens the in-app User Guide modal, blocks background flashcard Space shortcut while open, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    // Open guide from header
+    await user.click(screen.getByRole('button', { name: /mở hướng dẫn sử dụng/i }));
+    const dialog = screen.getByRole('dialog', { name: /hướng dẫn sử dụng/i });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText(/lộ trình ôn tập hiệu quả/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/localStorage/i)).toBeInTheDocument();
+
+    // Space while guide is open should NOT flip the flashcard underneath
+    await user.keyboard(' ');
+    expect(screen.queryByText(/== so sánh tham chiếu/i)).not.toBeInTheDocument();
+
+    // Escape closes the guide modal
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

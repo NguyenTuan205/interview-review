@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   ChevronRight,
+  CircleHelp,
   Code2,
   HelpCircle,
   Moon,
@@ -24,6 +25,7 @@ import { StudyNotesPanel } from './components/StudyNotesPanel';
 import { QuestionsPanel } from './components/QuestionsPanel';
 import { TopicSidebar } from './components/TopicSidebar';
 import { ProgressMenu } from './components/ProgressMenu';
+import { UserGuideModal } from './components/UserGuideModal';
 import {
   formatHash,
   parseHash,
@@ -49,6 +51,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [route, setRoute] = useState(() => parseHash(window.location.hash, tracks));
   const [masteryMap, setMasteryMap] = useState<MasteryMap>(() => loadMasteryMap());
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   useEffect(() => {
     applyTheme(theme);
@@ -156,6 +159,16 @@ export default function App({ tracks = getTracks() }: AppProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsGuideOpen(true)}
+              aria-label="Mở hướng dẫn sử dụng"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
+            >
+              <CircleHelp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="hidden sm:inline">Hướng dẫn</span>
+            </button>
+
             <ProgressMenu
               overallStats={overallStats}
               masteryMap={masteryMap}
@@ -320,6 +333,13 @@ export default function App({ tracks = getTracks() }: AppProps) {
           </main>
         </div>
       </div>
+
+      <UserGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        totalTracks={tracks.length}
+        totalQuestions={allQuestions.length}
+      />
     </div>
   );
 }
