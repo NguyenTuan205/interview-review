@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  code, pre {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+/* Syntax highlighting tokens for Light & Dark modes */
+.hljs {
+  color: #1e293b;
+}
+
+.dark .hljs {
+  color: #e2e8f0;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-name {
+  color: #7c3aed;
+}
+
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-built_in,
+.dark .hljs-name {
+  color: #c084fc;
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-symbol {
+  color: #047857;
+}
+
+.dark .hljs-string,
+.dark .hljs-attr,
+.dark .hljs-symbol {
+  color: #34d399;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable {
+  color: #b45309;
+}
+
+.dark .hljs-number,
+.dark .hljs-literal,
+.dark .hljs-variable,
+.dark .hljs-template-variable {
+  color: #fbbf24;
+}
+
+.hljs-title,
+.hljs-function,
+.hljs-section {
+  color: #1d4ed8;
+}
+
+.dark .hljs-title,
+.dark .hljs-function,
+.dark .hljs-section {
+  color: #60a5fa;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.hljs-type,
+.hljs-class,
+.hljs-meta {
+  color: #0e7490;
+}
+
+.dark .hljs-type,
+.dark .hljs-class,
+.dark .hljs-meta {
+  color: #38bdf8;
+}

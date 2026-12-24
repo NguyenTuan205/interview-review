@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { getTrackById, getTracks, validateTracks } from './trackRegistry';
+import type { Track } from './types';
+
+describe('Track Registry & Content Dataset Integrity', () => {
+  it('loads registered Track JSON datasets ordered by metadata order', () => {
+    const tracks = getTracks();
+    expect(tracks.length).toBeGreaterThanOrEqual(1);
+
+    for (let i = 1; i < tracks.length; i++) {
+      expect(tracks[i].order).toBeGreaterThanOrEqual(tracks[i - 1].order);
+    }
+
+    const javaTrack = getTrackById('java-core');
+    expect(javaTrack).toBeDefined();
+    expect(javaTrack?.title).toBe('Java Core');
+  });
+
+  it('validates all loaded Track datasets with zero schema or invariant errors', () => {
+    const tracks = getTracks();
+    const errors = validateTracks(tracks);
+    expect(errors).toEqual([]);
+  });
+
+  it('detects duplicate question IDs, invalid difficulty tiers, and invalid source URLs', () => {
+    const brokenTrack: Track = {
+      id: 'broken-track',
+      order: 99,
+      title: 'Broken',
+      shortTitle: 'Broken',
+      subtitle: 'Test invalid track',
+      accent: 'indigo',
+      studyNotes: [],
+      questions: [
+        {
+          id: 'dup-1',
+          question: 'Question 1',
+          difficulty: 'Cơ bản',
+          tags: ['test'],
+          quickAnswer: 'Short answer',
+          deepDive: 'Detailed answer',
+          followUps: ['Follow up 1'],
+          source: { label: 'Docs', url: 'https://example.com' },
+        },
+        {
+          id: 'dup-1',
+          question: 'Question 2',
+          difficulty: 'InvalidTier' as unknown as 'Cơ bản',
+          tags: [],
+          quickAnswer: '',
+          deepDive: 'Detailed answer',
+          followUps: [],
+          source: { label: 'Bad', url: 'not-a-url' },
+        },
+      ],
+    };
+
+    const errors = validateTracks([brokenTrack]);
+    expect(errors.some((e) => e.includes('Duplicate question id'))).toBe(true);
+    expect(errors.some((e) => e.includes('Invalid difficulty tier'))).toBe(true);
+    expect(errors.some((e) => e.includes('Missing quickAnswer'))).toBe(true);
+    expect(errors.some((e) => e.includes('Invalid source URL'))).toBe(true);
+  });
+});
