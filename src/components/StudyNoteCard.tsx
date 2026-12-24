@@ -9,26 +9,26 @@ interface StudyNoteCardProps {
 
 export function StudyNoteCard({ note }: StudyNoteCardProps) {
   return (
-    <article className="space-y-6 border-b border-slate-200/80 pb-10 last:border-b-0 last:pb-0 dark:border-slate-800/80">
+    <article className="space-y-6 border-b border-neutral-200/80 pb-10 last:border-b-0 last:pb-0 dark:border-[#262b32]">
       <div>
-        <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+        <h3 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-[#f3f5f7]">
           {note.title}
         </h3>
-        <p className="mt-3 text-[15px] leading-7 text-slate-600 dark:text-slate-300">
+        <p className="mt-3 text-[15px] leading-7 text-neutral-600 dark:text-[#b4bcc8]">
           <InlineFormattedText text={note.summary} />
         </p>
       </div>
 
       {note.keyPoints.length > 0 && (
         <div className="space-y-2.5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-[#8b949e]">
             Ý cốt lõi cần nhớ
           </h4>
           <ul className="space-y-2">
             {note.keyPoints.map((point) => (
               <li
                 key={point}
-                className="flex items-start gap-2.5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300"
+                className="flex items-start gap-2.5 text-[15px] leading-relaxed text-neutral-700 dark:text-[#d0d7de]"
               >
                 <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
@@ -41,33 +41,33 @@ export function StudyNoteCard({ note }: StudyNoteCardProps) {
       )}
 
       {note.comparisonTable && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-[#2a2f36]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/80">
+              <tr className="border-b border-neutral-200 bg-neutral-100/80 dark:border-[#2a2f36] dark:bg-[#1a1e23]">
                 {note.comparisonTable.headers.map((header) => (
                   <th
                     key={header}
-                    className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+                    className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-[#9aa4b2]"
                   >
                     {header}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-neutral-200/80 dark:divide-[#262b32]">
               {note.comparisonTable.rows.map((row, rowIdx) => (
                 <tr
                   key={rowIdx}
-                  className="bg-white transition hover:bg-slate-50/70 dark:bg-slate-950/20 dark:hover:bg-slate-900/40"
+                  className="bg-white transition hover:bg-neutral-50 dark:bg-[#15181c] dark:hover:bg-[#1b1f25]"
                 >
                   {row.map((cell, cellIdx) => (
                     <td
                       key={cellIdx}
                       className={`px-4 py-3 align-top leading-relaxed ${
                         cellIdx === 0
-                          ? 'font-medium text-slate-900 dark:text-slate-100'
-                          : 'text-slate-600 dark:text-slate-300'
+                          ? 'font-medium text-neutral-900 dark:text-[#edf0f3]'
+                          : 'text-neutral-600 dark:text-[#b4bcc8]'
                       }`}
                     >
                       {cell}

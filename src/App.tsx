@@ -10,7 +10,7 @@ import {
 import { getTracks } from './domain/trackRegistry';
 import type { Track, TrackAccent } from './domain/types';
 import { StudyNotesPanel } from './components/StudyNotesPanel';
-import { QuestionCard } from './components/QuestionCard';
+import { QuestionsPanel } from './components/QuestionsPanel';
 import { TopicSidebar } from './components/TopicSidebar';
 import {
   ALL_TOPICS_ID,
@@ -25,9 +25,9 @@ const ACCENT_INDICATOR: Record<TrackAccent, string> = {
   amber: 'bg-amber-500',
   emerald: 'bg-emerald-500',
   sky: 'bg-sky-500',
-  violet: 'bg-violet-500',
+  violet: 'bg-teal-500',
   rose: 'bg-rose-500',
-  indigo: 'bg-indigo-500',
+  indigo: 'bg-cyan-500',
 };
 
 interface AppProps {
@@ -88,9 +88,16 @@ export default function App({ tracks = getTracks() }: AppProps) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }
 
+  const visibleQuestions = useMemo(() => {
+    if (!activeTrack) return [];
+    return route.topicId === ALL_TOPICS_ID
+      ? activeTrack.questions
+      : activeTrack.questions.filter((q) => q.topicId === route.topicId);
+  }, [activeTrack, route.topicId]);
+
   if (!activeTrack) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6 text-slate-500">
+      <div className="flex min-h-screen items-center justify-center p-6 text-neutral-500">
         Chưa có Track nào được cấu hình.
       </div>
     );
@@ -112,24 +119,19 @@ export default function App({ tracks = getTracks() }: AppProps) {
     (note) => note.topicId === route.topicId
   );
 
-  const visibleQuestions =
-    route.topicId === ALL_TOPICS_ID
-      ? activeTrack.questions
-      : activeTrack.questions.filter((q) => q.topicId === route.topicId);
-
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+    <div className="min-h-screen bg-[#f7f9f8] text-neutral-900 transition-colors dark:bg-[#111315] dark:text-[#edf0f3]">
+      <header className="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/90 backdrop-blur-md dark:border-[#242930] dark:bg-[#14171a]/92">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white dark:bg-emerald-500 dark:text-[#0c1410]">
               <Code2 className="h-4 w-4" />
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-tight sm:text-base">
                 Interview Review Hub
               </h1>
-              <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+              <p className="hidden text-xs text-neutral-500 sm:block dark:text-[#8b949e]">
                 Ôn tập lý thuyết & phỏng vấn Intern
               </p>
             </div>
@@ -143,7 +145,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 ? 'Chuyển sang giao diện sáng'
                 : 'Chuyển sang giao diện tối'
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
           >
             {theme === 'dark' ? (
               <>
@@ -152,7 +154,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
               </>
             ) : (
               <>
-                <Moon className="h-3.5 w-3.5 text-indigo-500" />
+                <Moon className="h-3.5 w-3.5 text-emerald-600" />
                 <span className="hidden sm:inline">Dark</span>
               </>
             )}
@@ -175,8 +177,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                   onClick={() => selectTrack(track.id)}
                   className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition ${
                     isActive
-                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
-                      : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      ? 'border-emerald-500 text-emerald-700 dark:text-emerald-400'
+                      : 'border-transparent text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
                   }`}
                 >
                   <span
@@ -201,22 +203,21 @@ export default function App({ tracks = getTracks() }: AppProps) {
           />
 
           <main className="min-w-0 flex-1 max-w-3xl">
-            {/* Clean Breadcrumb + Track Header + Mode Switcher */}
-            <div className="mb-8 border-b border-slate-200/80 pb-6 dark:border-slate-800/80">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="mb-7 border-b border-neutral-200/80 pb-6 dark:border-[#262b32]">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
                 <span>{activeTrack.title}</span>
-                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                <span className="text-indigo-600 dark:text-indigo-400">
+                <ChevronRight className="h-3.5 w-3.5 text-neutral-400 dark:text-[#66707d]" />
+                <span className="text-emerald-600 dark:text-emerald-400">
                   {activeTopic ? activeTopic.title : 'Tất cả chủ đề'}
                 </span>
               </div>
 
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                  <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-[#f3f5f7]">
                     {activeTopic ? activeTopic.title : activeTrack.title}
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p className="mt-1.5 text-sm leading-relaxed text-neutral-600 dark:text-[#9aa4b2]">
                     {activeTopic?.description ?? activeTrack.subtitle}
                   </p>
                 </div>
@@ -224,7 +225,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 <div
                   role="tablist"
                   aria-label="Chế độ xem Track"
-                  className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-800 dark:bg-slate-900"
+                  className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-1 dark:border-[#2a2f36] dark:bg-[#181b1f]"
                 >
                   <button
                     type="button"
@@ -233,8 +234,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                     onClick={() => selectViewMode('questions')}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
                       route.viewMode === 'questions'
-                        ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-slate-100'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                        ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
+                        : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
                     }`}
                   >
                     <HelpCircle className="h-3.5 w-3.5" />
@@ -247,8 +248,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                     onClick={() => selectViewMode('notes')}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
                       route.viewMode === 'notes'
-                        ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-slate-100'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                        ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
+                        : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
                     }`}
                   >
                     <BookOpen className="h-3.5 w-3.5" />
@@ -266,22 +267,11 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 onSelectTopic={selectTopic}
               />
             ) : (
-              <div className="space-y-4">
-                {visibleQuestions.length > 0 ? (
-                  visibleQuestions.map((question, idx) => (
-                    <QuestionCard
-                      key={question.id}
-                      question={question}
-                      topicTitle={topicTitleMap.get(question.topicId)}
-                      index={idx}
-                    />
-                  ))
-                ) : (
-                  <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                    Chủ đề này chưa có câu hỏi phỏng vấn nào.
-                  </p>
-                )}
-              </div>
+              <QuestionsPanel
+                questions={visibleQuestions}
+                deckKey={`${activeTrack.id}:${route.topicId}`}
+                topicTitleMap={topicTitleMap}
+              />
             )}
           </main>
         </div>

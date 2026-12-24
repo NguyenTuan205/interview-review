@@ -14,7 +14,7 @@ export function InlineFormattedText({ text }: InlineFormattedTextProps) {
       {parts.map((part, idx) => {
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
           return (
-            <strong key={idx} className="font-semibold text-slate-900 dark:text-slate-100">
+            <strong key={idx} className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
               {part.slice(2, -2)}
             </strong>
           );
@@ -23,7 +23,7 @@ export function InlineFormattedText({ text }: InlineFormattedTextProps) {
           return (
             <code
               key={idx}
-              className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[0.85em] text-indigo-700 dark:bg-slate-800 dark:text-indigo-300"
+              className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[0.85em] text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
             >
               {part.slice(1, -1)}
             </code>

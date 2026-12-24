@@ -115,17 +115,19 @@ const mockTracks: Track[] = [
   },
 ];
 
-describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
-  it('hides Interview Question answers by default and reveals quick answer, deep dive, follow-ups, and source on click', async () => {
+describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
+  it('renders Interview Questions as a Flashcard Deck by default, hiding answers until flipped via button or Space', async () => {
     const user = userEvent.setup();
     render(<App tracks={mockTracks} />);
 
+    // Card 1 of 2 shown, answer hidden
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
     expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(screen.queryByText('HashMap hoạt động thế nào?')).not.toBeInTheDocument();
     expect(screen.queryByText('Trả lời nhanh về == và equals')).not.toBeInTheDocument();
 
-    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
-    await user.click(expandButtons[0]);
-
+    // Flip via button
+    await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
     expect(screen.getByText('Trả lời nhanh về == và equals')).toBeInTheDocument();
     expect(screen.getByText('Giải thích sâu về == và equals')).toBeInTheDocument();
     expect(screen.getByText('Tại sao cần hashCode()?')).toBeInTheDocument();
@@ -135,28 +137,81 @@ describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
       'href',
       'https://www.baeldung.com/java-equals-hashcode-contracts'
     );
+
+    // Navigate to next card via keyboard ArrowRight (resets to unflipped)
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+    expect(screen.queryByText('Dùng mảng bucket và hash')).not.toBeInTheDocument();
+
+    // Flip via Space key
+    await user.keyboard(' ');
+    expect(screen.getByText('Dùng mảng bucket và hash')).toBeInTheDocument();
+
+    // Navigate back via ArrowLeft
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
   });
 
-  it('filters Interview Questions by Topic from the sidebar and syncs Track/view/Topic in URL hash across reloads', async () => {
+  it('supports toggling between Flashcard Deck and List View while preserving selected Topic', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    // Default Flashcard shows 1 card at a time
+    expect(screen.queryByText('HashMap hoạt động thế nào?')).not.toBeInTheDocument();
+
+    // Switch to List View -> both questions appear
+    await user.click(screen.getByRole('button', { name: /danh sách/i }));
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+
+    // Expand an answer in List View
+    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
+    await user.click(expandButtons[0]);
+    expect(screen.getByText('Trả lời nhanh về == và equals')).toBeInTheDocument();
+
+    // Switch back to Flashcard
+    await user.click(screen.getByRole('button', { name: /flashcard/i }));
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+  });
+
+  it('resets Flashcard Deck cleanly when filtering by Topic from the sidebar and syncs URL hash across reloads', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App tracks={mockTracks} />);
 
-    // Both Java Core questions visible under "Tất cả chủ đề"
-    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
-    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+    // Advance to card 2 and flip it
+    await user.click(screen.getByRole('button', { name: /câu tiếp/i }));
+    await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
 
     const sidebar = screen.getByRole('navigation', { name: /chủ đề lý thuyết/i });
     await user.click(within(sidebar).getByRole('button', { name: /Collections & HashMap/i }));
 
     expect(window.location.hash).toBe('#java-core/questions/collections');
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
-    expect(screen.queryByText('Phân biệt == và .equals()?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dùng mảng bucket và hash')).not.toBeInTheDocument();
 
     // Reload preserves Track, view mode, and selected Topic
     unmount();
     render(<App tracks={mockTracks} />);
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
-    expect(screen.queryByText('Phân biệt == và .equals()?')).not.toBeInTheDocument();
+  });
+
+  it('supports shuffling the Flashcard Deck without losing cards', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    const shuffleButton = screen.getByRole('button', { name: /xáo bài/i });
+    await user.click(shuffleButton);
+
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    const firstVisible =
+      screen.queryByText('Phân biệt == và .equals()?') ||
+      screen.queryByText('HashMap hoạt động thế nào?');
+    expect(firstVisible).toBeInTheDocument();
   });
 
   it('displays one focused Topic at a time in Study Notes with Previous/Next Topic navigation', async () => {
@@ -166,17 +221,14 @@ describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
     await user.click(screen.getByRole('tab', { name: /Kiến thức trọng tâm/i }));
     expect(window.location.hash).toBe('#java-core/notes/oop-object');
 
-    // Only the first Topic's Study Note is shown
     expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
     expect(screen.queryByText('HashMap Internals')).not.toBeInTheDocument();
 
-    // Navigate to next Topic via bottom docs navigation
     await user.click(screen.getByRole('button', { name: /Chủ đề tiếp theo/i }));
     expect(window.location.hash).toBe('#java-core/notes/collections');
     expect(screen.getByText('HashMap Internals')).toBeInTheDocument();
     expect(screen.queryByText('Equals vs ==')).not.toBeInTheDocument();
 
-    // Navigate back to previous Topic
     await user.click(screen.getByRole('button', { name: /Chủ đề trước/i }));
     expect(window.location.hash).toBe('#java-core/notes/oop-object');
     expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
@@ -230,8 +282,7 @@ describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { name: 'Java Core' })).toBeInTheDocument();
-    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
-    await user.click(expandButtons[0]);
+    await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
 
     expect(screen.getByText('this == obj').tagName).toBe('CODE');
     expect(screen.queryByText(/`this == obj`/)).not.toBeInTheDocument();
