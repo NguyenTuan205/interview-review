@@ -7,8 +7,8 @@ const EXPECTED_CURATED_TRACKS = [
   { id: 'spring-boot', title: 'Spring Boot', minNotes: 10, minQuestions: 30 },
   { id: 'python-core', title: 'Python Core', minNotes: 10, minQuestions: 30 },
   { id: 'django', title: 'Django', minNotes: 10, minQuestions: 30 },
-  { id: 'frontend-web', title: 'HTML, CSS & JS', minNotes: 4, minQuestions: 13 },
-  { id: 'react', title: 'React', minNotes: 4, minQuestions: 13 },
+  { id: 'frontend-web', title: 'HTML, CSS & JS', minNotes: 10, minQuestions: 30 },
+  { id: 'react', title: 'React', minNotes: 10, minQuestions: 30 },
   { id: 'backend-fundamentals', title: 'Backend Fundamentals', minNotes: 4, minQuestions: 13 },
   { id: 'database-sql', title: 'Database & SQL', minNotes: 4, minQuestions: 13 },
 ];

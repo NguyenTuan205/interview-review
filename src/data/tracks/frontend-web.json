@@ -146,6 +146,116 @@
         "Quên `e.preventDefault()` khi xử lý `submit` form khiến trình duyệt tự reload trang.",
         "Lưu JWT nhạy cảm vào `localStorage` mà không kiểm soát XSS (bất kỳ JS nào chạy trên trang đều đọc được `localStorage`)."
       ]
+    },
+    {
+      "id": "web-note-html-forms-meta",
+      "topicId": "html-semantic-a11y",
+      "title": "HTML Forms, Block vs Inline & Meta Tags nền tảng",
+      "summary": "Nắm rõ phân loại phần tử **Block / Inline / Inline-block**, cấu trúc **HTML Form** chuẩn (`<label>`, `name`, `type`, native validation) và vai trò của `<!DOCTYPE html>` cùng `<meta name=\"viewport\">` là kiến thức HTML cốt lõi cho mọi Frontend/Fullstack Intern.",
+      "keyPoints": [
+        "`<!DOCTYPE html>` bật **Standards Mode** (nếu thiếu trình duyệt rơi vào Quirks Mode làm lệch Box Model và CSS).",
+        "`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` bắt buộc phải có để trang web responsive đúng trên điện thoại.",
+        "**Block** (`div`, `p`, `section`, `h1`) chiếm 100% chiều ngang và xuống dòng mới; **Inline** (`span`, `a`, `strong`) nằm trên cùng dòng và **không đặt được `width`/`height`**; **Inline-block** nằm trên cùng dòng nhưng đặt được `width`/`height`.",
+        "Trong `<form>`, nút mặc định `<button>` có `type=\"submit\"` — các nút phụ bên trong form phải ghi rõ `type=\"button\"` để tránh vô tình submit form."
+      ],
+      "codeSnippet": {
+        "language": "html",
+        "title": "HTML Form chuẩn có label, validation gốc và phân biệt type button",
+        "code": "<form method=\"post\">\n  <label for=\"email\">Email</label>\n  <input id=\"email\" name=\"email\" type=\"email\" required />\n  <button type=\"button\">Hủy</button>\n  <button type=\"submit\">Gửi</button>\n</form>"
+      },
+      "pitfalls": [
+        "Đặt `width: 200px` lên thẻ `<span>` (`display: inline`) rồi thắc mắc sao không đổi kích thước — cần `display: inline-block` hoặc `block`.",
+        "Quên thuộc tính `type=\"button\"` trên nút phụ đặt trong `<form>` khiến bấm nút đó lại kích hoạt submit form."
+      ]
+    },
+    {
+      "id": "web-note-css-responsive-units",
+      "topicId": "css-box-flexbox-grid",
+      "title": "Đơn vị CSS (px/rem/em/vw), Display & Responsive Mobile-First",
+      "summary": "Chọn đúng đơn vị kích thước (**`rem`** cho font/spacing theo root, **`%`/`vw`/`vh`** cho bố cục co giãn) kết hợp **Media Queries theo hướng Mobile-First (`min-width`)** giúp giao diện hiển thị đẹp trên mọi màn hình.",
+      "keyPoints": [
+        "**`px`**: cố định theo pixel CSS (không co giãn khi user tăng cỡ chữ trình duyệt). **`rem`**: tỷ lệ theo `font-size` của `<html>` (mặc định `1rem = 16px`, tốt nhất cho Accessibility). **`em`**: tỷ lệ theo phần tử cha trực tiếp (dễ bị cộng dồn khi lồng nhiều tầng).",
+        "**`display: none`** xóa phần tử khỏi luồng layout (không chiếm chỗ); **`visibility: hidden`** ẩn hình nhưng vẫn giữ nguyên khoảng trống; **`opacity: 0`** ẩn hình, giữ chỗ và **vẫn nhận click** (trừ khi thêm `pointer-events: none`).",
+        "**Mobile-First** viết CSS mặc định cho màn hình nhỏ trước rồi mở rộng dần bằng `@media (min-width: 768px)` — giống cách Tailwind CSS (`sm:`, `md:`, `lg:`) hoạt động."
+      ],
+      "comparisonTable": {
+        "headers": ["Thuộc tính ẩn", "Còn chiếm chỗ Layout?", "Nhận sự kiện click?", "Tạo Animation mượt?"],
+        "rows": [
+          ["`display: none`", "Không", "Không", "Không trực tiếp"],
+          ["`visibility: hidden`", "Có", "Không", "Không mượt"],
+          ["`opacity: 0`", "Có", "Có (trừ `pointer-events: none`)", "Có (GPU Composite)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "css",
+        "title": "Responsive Grid theo hướng Mobile-First với rem và min-width",
+        "code": ".card-grid {\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 1rem;\n}\n\n@media (min-width: 768px) {\n  .card-grid {\n    grid-template-columns: repeat(3, 1fr);\n  }\n}"
+      },
+      "pitfalls": [
+        "Dùng `height: 100vh` trên trình duyệt mobile (Safari/Chrome) có thể bị che phần dưới bởi thanh địa chỉ động — nên ưu tiên `min-height: 100dvh`."
+      ]
+    },
+    {
+      "id": "web-note-js-types-es6",
+      "topicId": "js-scope-closure-hoisting",
+      "title": "Kiểu dữ liệu JS, == vs ===, Truthy/Falsy & Cú pháp ES6+",
+      "summary": "JavaScript có 7 kiểu nguyên thủy (**Primitive**: `string`, `number`, `boolean`, `undefined`, `null`, `symbol`, `bigint`) và `object`. Nắm chắc so sánh nghiêm ngặt `===`, danh sách **Falsy**, **Destructuring**, **Spread/Rest**, **`?.`** và **`??`** là kỹ năng bắt buộc mỗi ngày.",
+      "keyPoints": [
+        "Chỉ có đúng **7 giá trị Falsy** (ngoài `document.all`): `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN`. Chú ý: mảng rỗng `[]` và object rỗng `{}` đều là **Truthy**!",
+        "Luôn dùng **`===`** (so sánh cả giá trị và kiểu, không ép kiểu ngầm) thay vì `==` (ví dụ `0 == \"\"` hay `\"0\" == false` đều ra `true` gây bug).",
+        "**`??` (Nullish Coalescing)** chỉ lấy giá trị mặc định khi vế trái là **`null` hoặc `undefined`** (giữ nguyên `0` và `\"\"`), an toàn hơn `||`.",
+        "**ES Modules (`import`/`export`)** là chuẩn tĩnh hiện đại cho phép bundler (Vite/Webpack) thực hiện **Tree Shaking** loại bỏ code thừa."
+      ],
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "So sánh toán tử || và ?? với giá trị 0",
+        "code": "const pageSize = 0;\nconsole.log(pageSize || 20); // 20 (sai nếu 0 là giá trị hợp lệ!)\nconsole.log(pageSize ?? 20); // 0  (chỉ fallback khi null/undefined)\n\nconst city = user?.address?.city ?? \"Chưa cập nhật\";"
+      },
+      "pitfalls": [
+        "`typeof null` trả về `\"object\"` — đây là bug lịch sử từ phiên bản JS đầu tiên nên luôn kiểm tra `val === null`.",
+        "Dùng `count || 10` khi `count = 0` làm nhảy nhầm về `10` → luôn dùng `count ?? 10`."
+      ]
+    },
+    {
+      "id": "web-note-js-arrays-fetch",
+      "topicId": "js-event-loop-async",
+      "title": "Array Methods (map/filter/reduce) & Gọi API an toàn với fetch()",
+      "summary": "Các hàm mảng bậc cao bất biến (**`map`**, **`filter`**, **`reduce`**, **`find`**, **`some`/`every`**) là công cụ xử lý dữ liệu chính trong JS và React. Khi gọi API bằng **`fetch()`**, cần đặc biệt nhớ rằng `fetch()` **không tự reject** khi server trả mã lỗi `404` hay `500`.",
+      "keyPoints": [
+        "**`map()`** biến đổi từng phần tử trả mảng mới cùng độ dài; **`filter()`** lọc phần tử thỏa điều kiện trả mảng mới; **`reduce()`** gộp mảng thành 1 giá trị (tổng, object map); **`forEach()`** chỉ duyệt để chạy side effect và trả `undefined`.",
+        "**`find()`** trả phần tử đầu tiên khớp (dừng sớm); **`some()`** kiểm tra có ít nhất 1 phần tử khớp; **`every()`** kiểm tra tất cả đều khớp.",
+        "**`fetch()`** chỉ reject Promise khi mất mạng / lỗi CORS — nếu server trả `404` hoặc `500`, Promise vẫn **resolve** với `res.ok === false`! Luôn kiểm tra `if (!res.ok) throw new Error(...)`."
+      ],
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Gọi API chuẩn bằng async/await + fetch() có kiểm tra res.ok",
+        "code": "async function getUser(id) {\n  const res = await fetch(`/api/users/${id}`);\n  if (!res.ok) {\n    throw new Error(`HTTP error ${res.status}`);\n  }\n  return res.json();\n}"
+      },
+      "pitfalls": [
+        "Quên kiểm tra `res.ok` khi dùng `fetch()` khiến lỗi `404`/`500` không nhảy vào khối `catch` mà đi thẳng vào `res.json()`.",
+        "Dùng `.sort()` trực tiếp trên mảng state sẽ **mutate** mảng gốc — dùng `[...arr].sort(...)` hoặc `.toSorted(...)` (ES2023)."
+      ]
+    },
+    {
+      "id": "web-note-dom-manipulation",
+      "topicId": "js-dom-browser",
+      "title": "Thao tác DOM an toàn & Quản lý Events (target vs currentTarget)",
+      "summary": "Thao tác DOM trực tiếp cần phân biệt rõ **`textContent`** (an toàn, nhanh) với **`innerHTML`** (nguy cơ XSS), đồng thời nắm vững `preventDefault()` vs `stopPropagation()` và `event.target` vs `event.currentTarget`.",
+      "keyPoints": [
+        "**`textContent`** gán chuỗi thuần (tự escape HTML, miễn nhiễm XSS, nhanh hơn `innerText` vì không kích hoạt Reflow); **`innerHTML`** parse chuỗi thành HTML thật nên tuyệt đối không truyền input chưa sanitize của người dùng.",
+        "**`event.preventDefault()`** ngăn hành vi mặc định của trình duyệt (ngăn form reload trang, ngăn thẻ `<a>` nhảy trang).",
+        "**`event.stopPropagation()`** ngăn sự kiện tiếp tục nổi bọt (bubbling) lên các phần tử cha.",
+        "**`event.target`** là phần tử sâu nhất nơi user thực sự click; **`event.currentTarget`** là phần tử đang được gắn `addEventListener`."
+      ],
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Event Delegation dùng closest() an toàn với click vào icon con",
+        "code": "document.querySelector(\"#todo-list\").addEventListener(\"click\", (e) => {\n  const btn = e.target.closest(\"button[data-delete-id]\");\n  if (!btn) return;\n  console.log(\"Xóa item:\", btn.dataset.deleteId);\n});"
+      },
+      "pitfalls": [
+        "Gán dữ liệu người dùng nhập vào `element.innerHTML = userInput` → mở toang lỗ hổng **DOM-based XSS**.",
+        "Kiểm tra `e.target.tagName === 'BUTTON'` trong Event Delegation sẽ hỏng nếu user click vào icon `<svg>` hoặc `<span>` nằm bên trong `<button>` — luôn dùng `e.target.closest('button')`!"
+      ]
     }
   ],
   "questions": [
@@ -387,6 +497,251 @@
       "source": {
         "label": "GreatFrontEnd — Debounce vs Throttle",
         "url": "https://www.greatfrontend.com/questions/javascript/debounce"
+      }
+    },
+    {
+      "id": "web-q-16",
+      "topicId": "html-semantic-a11y",
+      "question": "Phân biệt phần tử `block`, `inline` và `inline-block` trong HTML/CSS? Cho ví dụ từng loại.",
+      "difficulty": "Cơ bản",
+      "tags": ["HTML", "CSS", "Layout"],
+      "quickAnswer": "**`block`** (`<div>`, `<p>`, `<h1>`, `<section>`) luôn bắt đầu trên dòng mới, chiếm 100% chiều rộng cha và đặt được `width`/`height`/`margin` 4 phía. **`inline`** (`<span>`, `<a>`, `<strong>`) nằm nối tiếp trên cùng 1 dòng, **không đặt được `width`/`height` và `margin` trên/dưới**. **`inline-block`** kết hợp cả hai: nằm trên cùng 1 dòng nhưng vẫn đặt được `width`/`height`/`margin` đầy đủ.",
+      "deepDive": "Trong thực tế hiện đại, khi cần sắp xếp nhiều nút hoặc thẻ badge nằm ngang có khoảng cách đều nhau, ngoài `inline-block` ta thường dùng `display: inline-flex` (hoặc `flex` trên phần tử cha) kèm `gap` để tránh khoảng trắng thừa do ký tự xuống dòng trong HTML gây ra với `inline-block`.",
+      "followUps": [
+        "Thẻ `<img>` và `<button>` mặc định hành xử giống `inline` hay `inline-block`?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Normal flow (Block and Inline layout)",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn/CSS/CSS_layout/Normal_Flow"
+      }
+    },
+    {
+      "id": "web-q-17",
+      "topicId": "html-semantic-a11y",
+      "question": "Khai báo `<!DOCTYPE html>` và thẻ `<meta name=\"viewport\">` có tác dụng gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["HTML", "Responsive", "Browser"],
+      "quickAnswer": "`<!DOCTYPE html>` thông báo cho trình duyệt render trang theo chuẩn HTML5 (**Standards Mode**); nếu thiếu, trình duyệt rơi vào **Quirks Mode** (giả lập lỗi của IE cũ làm vỡ Box Model và CSS). `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` cho trình duyệt mobile biết chiều rộng trang bằng đúng chiều rộng thiết bị thay vì thu nhỏ bản desktop lại.",
+      "deepDive": "Nếu quên thẻ `<meta name=\"viewport\">`, khi mở web trên điện thoại, trình duyệt sẽ giả lập khung nhìn rộng ~980px rồi zoom nhỏ toàn bộ chữ lại bé xíu khiến Media Queries `@media (max-width: 768px)` không hề kích hoạt đúng ý.",
+      "followUps": [
+        "Thuộc tính `lang=\"vi\"` trên thẻ `<html lang=\"vi\">` có tác dụng gì cho SEO và Accessibility?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Using the viewport meta tag",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Viewport_meta_tag"
+      }
+    },
+    {
+      "id": "web-q-18",
+      "topicId": "html-semantic-a11y",
+      "question": "Trong HTML Form, phân biệt thuộc tính `id` và `name` của `<input>`, và `type=\"button\"` vs `type=\"submit\"` trên `<button>`?",
+      "difficulty": "Cơ bản",
+      "tags": ["HTML", "Forms", "Accessibility"],
+      "quickAnswer": "`id` định danh duy nhất phần tử trong DOM (dùng để `<label for=\"id\">` liên kết với input hoặc CSS/JS truy vấn). `name` là **tên khóa (key)** của dữ liệu gửi lên server hoặc đọc qua `FormData` (thiếu `name` thì field không được gửi khi submit). Trong `<form>`, `<button>` không ghi `type` mặc định là **`type=\"submit\"`**; các nút không dùng để gửi form phải ghi rõ `type=\"button\"`.",
+      "deepDive": "Việc liên kết `<label for=\"email\">` với `<input id=\"email\">` mang lại 2 lợi ích ngay lập tức: (1) Người dùng click vào chữ label sẽ tự động focus vào ô input (đặc biệt tiện cho checkbox/radio); (2) Screen reader đọc đúng tên trường cho người khiếm thị.",
+      "followUps": [
+        "Hai radio button muốn nằm trong cùng một nhóm (chỉ chọn được 1) thì phải có chung thuộc tính nào? (`name`)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Your first form",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn/Forms/Your_first_form"
+      }
+    },
+    {
+      "id": "web-q-19",
+      "topicId": "css-box-flexbox-grid",
+      "question": "Phân biệt các đơn vị CSS `px`, `em`, `rem`, `%` và `vw`/`vh`? Tại sao nên ưu tiên `rem` cho cỡ chữ?",
+      "difficulty": "Cơ bản",
+      "tags": ["CSS", "Units", "Accessibility"],
+      "quickAnswer": "`px` là đơn vị cố định; `%` tỷ lệ theo kích thước phần tử cha; `vw`/`vh` tỷ lệ theo chiều rộng/cao khung nhìn viewport; `em` tỷ lệ theo `font-size` của phần tử cha trực tiếp; **`rem`** (root em) tỷ lệ theo `font-size` của thẻ `<html>` gốc (mặc định `16px`). Nên dùng **`rem`** cho chữ và khoảng cách vì nó tôn trọng cài đặt phóng to chữ của người dùng và không bị nhân dồn khi lồng nhiều thẻ như `em`.",
+      "deepDive": "Ví dụ bẫy của `em`: nếu thẻ cha có `font-size: 1.2em` và 3 thẻ con lồng nhau đều đặt `1.2em`, kích thước chữ sẽ phình thành `1.2 * 1.2 * 1.2 = 1.728x`. Dùng `rem` luôn tham chiếu 1 mốc cố định là `<html>` nên cực kỳ dễ tính toán và nhất quán.",
+      "followUps": [
+        "Trên điện thoại di động, đơn vị `100dvh` giải quyết vấn đề gì của `100vh`?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — CSS values and units",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn/CSS/Building_blocks/Values_and_units"
+      }
+    },
+    {
+      "id": "web-q-20",
+      "topicId": "css-box-flexbox-grid",
+      "question": "Phân biệt `display: none`, `visibility: hidden` và `opacity: 0` trong CSS?",
+      "difficulty": "Cơ bản",
+      "tags": ["CSS", "Rendering", "Layout"],
+      "quickAnswer": "`display: none` loại phần tử khỏi Render Tree (không chiếm chỗ, không click được, gây Reflow khi bật/tắt). `visibility: hidden` ẩn phần tử nhưng **vẫn giữ khoảng trống** và không nhận click. `opacity: 0` làm trong suốt hoàn toàn, **vẫn giữ chỗ VÀ vẫn nhận sự kiện click** (nhưng tạo hiệu ứng fade mượt trên GPU).",
+      "deepDive": "Khi làm tooltip hoặc modal có hiệu ứng mờ dần (fade in/out), kết hợp `opacity: 0; pointer-events: none;` (hoặc thêm `visibility: hidden`) giúp vừa có transition mượt mà trên GPU, vừa tránh phần tử vô hình chặn click vào các nút nằm bên dưới.",
+      "followUps": [
+        "Nếu phần tử cha có `visibility: hidden` nhưng phần tử con đặt `visibility: visible`, phần tử con có hiển thị không? (Có! Khác với `display: none` ẩn cả cây con)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — visibility",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/visibility"
+      }
+    },
+    {
+      "id": "web-q-21",
+      "topicId": "css-box-flexbox-grid",
+      "question": "Responsive Web Design là gì? Mobile-First (`min-width`) khác gì Desktop-First (`max-width`) trong CSS Media Queries?",
+      "difficulty": "Cơ bản",
+      "tags": ["CSS", "Responsive", "Media Queries"],
+      "quickAnswer": "**Responsive Web Design** giúp một trang web tự thích ứng bố cục mượt mà trên điện thoại, tablet và desktop. **Mobile-First** viết CSS mặc định cho màn hình nhỏ (1 cột đơn giản) rồi nâng cấp dần lên màn hình lớn bằng `@media (min-width: ...)`; **Desktop-First** viết cho màn hình lớn trước rồi dùng `@media (max-width: ...)` để ghi đè thu gọn lại.",
+      "deepDive": "Lý do Mobile-First (và Tailwind CSS `sm:`, `md:`, `lg:`) trở thành tiêu chuẩn:\n- Bố cục mobile thường đơn giản nhất (1 cột xếp dọc), nên viết trước rồi mở rộng bằng `min-width` ít phải ghi đè/reset CSS thừa hơn.\n- Tập trung vào nội dung cốt lõi và hiệu năng trên thiết bị di động ngay từ đầu.",
+      "followUps": [
+        "Trong CSS Grid, cú pháp `grid-template-columns: repeat(auto-fit, minmax(250px, 1fr))` giúp làm gì mà không cần viết Media Query?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Beginner's guide to media queries",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn/CSS/CSS_layout/Media_queries"
+      }
+    },
+    {
+      "id": "web-q-22",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Phân biệt `==` và `===`, `null` và `undefined` trong JavaScript? Những giá trị nào là Falsy?",
+      "difficulty": "Cơ bản",
+      "tags": ["JavaScript", "Operators", "Types"],
+      "quickAnswer": "`==` tự động ép kiểu (type coercion) trước khi so sánh (dễ gây bất ngờ như `0 == \"\"` là `true`), còn **`===`** so sánh nghiêm ngặt cả **giá trị lẫn kiểu dữ liệu**. `undefined` là biến đã khai báo nhưng chưa được gán giá trị (do JS gán mặc định); `null` là giá trị rỗng do lập trình viên **chủ động gán**. Các giá trị **Falsy**: `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN`.",
+      "deepDive": "Lưu ý rất hay bị hỏi mẹo:\n- `[]` (mảng rỗng) và `{}` (object rỗng) đều là **Truthy** (`Boolean([]) === true`).\n- `typeof undefined` là `\"undefined\"`, nhưng `typeof null` là `\"object\"` (lỗi lịch sử của JS).\n- `NaN === NaN` là **`false`** — để kiểm tra `NaN` phải dùng `Number.isNaN(x)`.",
+      "followUps": [
+        "Tại sao `typeof null === \"object\"` và làm sao kiểm tra một biến có thực sự là plain object hay không?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Equality comparisons and sameness",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Equality_comparisons_and_sameness"
+      }
+    },
+    {
+      "id": "web-q-23",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Destructuring, Spread (`...`) và Rest parameter (`...args`) trong ES6+ khác nhau thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["JavaScript", "ES6", "Syntax"],
+      "quickAnswer": "**Destructuring** tách nhanh giá trị từ Object/Array thành biến riêng (`const { name, role = 'intern' } = user`). **Spread (`...`)** trải phẳng phần tử của Array/Object ra để copy nông hoặc gộp (`[...a, ...b]`, `{ ...user, age: 21 }`). **Rest (`...`)** ngược lại — gom các phần tử còn lại thành 1 mảng/object (`function sum(...nums)` hoặc `const { id, ...rest } = user`).",
+      "deepDive": "Dù Spread và Rest đều viết bằng dấu `...`, ngữ cảnh quyết định vai trò của chúng: ở vế phải hoặc lúc gọi hàm là **Spread** (trải ra), ở vế trái destructuring hoặc danh sách tham số hàm là **Rest** (gom lại). Cả hai được dùng liên tục trong React để truyền props và cập nhật state bất biến.",
+      "followUps": [
+        "Khi gộp 2 object `{ ...objA, ...objB }` có trùng tên thuộc tính, giá trị của object nào sẽ ghi đè? (`objB` đứng sau ghi đè `objA`)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Destructuring assignment",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Destructuring_assignment"
+      }
+    },
+    {
+      "id": "web-q-24",
+      "topicId": "js-scope-closure-hoisting",
+      "question": "Prototype và Prototype Chain trong JavaScript hoạt động thế nào? Từ khóa `class` trong ES6 có phải là lớp kiểu Java không?",
+      "difficulty": "Đào sâu",
+      "tags": ["JavaScript", "Prototype", "OOP"],
+      "quickAnswer": "Mọi Object trong JS đều có một liên kết ẩn `[[Prototype]]` trỏ tới object cha. Khi truy cập `obj.prop`, nếu `obj` không có thuộc tính đó, JS tự động tìm ngược lên chuỗi **Prototype Chain** cho tới `Object.prototype` rồi `null`. Từ khóa **`class`** trong ES6 chỉ là **syntactic sugar (cú pháp gọn đẹp)** bọc trên cơ chế Prototypal Inheritance, không phải cơ chế class biên dịch như Java.",
+      "deepDive": "Nhờ Prototype Chain mà mọi mảng bạn tạo đều dùng chung các hàm `Array.prototype.map`, `Array.prototype.filter` thay vì phải sao chép các hàm đó vào từng instance mảng, giúp tiết kiệm rất nhiều bộ nhớ. Khi viết method trong ES6 `class User { greet() {} }`, JS thực chất gắn `greet` vào `User.prototype`.",
+      "followUps": [
+        "`Object.hasOwn(obj, 'key')` (hoặc `hasOwnProperty`) khác gì với toán tử `'key' in obj`? (`in` kiểm tra cả trên Prototype Chain, `Object.hasOwn` chỉ kiểm tra thuộc tính riêng của `obj`)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Inheritance and the prototype chain",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Inheritance_and_the_prototype_chain"
+      }
+    },
+    {
+      "id": "web-q-25",
+      "topicId": "js-event-loop-async",
+      "question": "Phân biệt `map()`, `filter()`, `reduce()` và `forEach()` trên Array JavaScript?",
+      "difficulty": "Cơ bản",
+      "tags": ["JavaScript", "Array", "Functional"],
+      "quickAnswer": "`map()` biến đổi từng phần tử và trả về **mảng mới cùng độ dài**; `filter()` trả về **mảng mới** chỉ gồm phần tử thỏa điều kiện; `reduce()` gộp toàn bộ mảng thành **1 giá trị duy nhất** (tổng, object nhóm...); còn `forEach()` chỉ duyệt để chạy tác vụ phụ (side effect) và luôn trả về **`undefined`**.",
+      "deepDive": "Cả `map`, `filter`, `reduce` đều **không làm thay đổi mảng gốc** (non-mutating), có thể nối chuỗi (chaining) gọn gàng và rất thân thiện với React. Ngược lại `forEach()` không dừng sớm được bằng `break` — nếu cần dừng giữa chừng hãy dùng `for...of`, `find()`, hoặc `some()`.",
+      "codeSnippet": {
+        "language": "javascript",
+        "title": "Nối chuỗi filter + map + reduce tính tổng đơn hàng đã thanh toán",
+        "code": "const totalPaid = orders\n  .filter((o) => o.status === \"PAID\")\n  .map((o) => o.amount)\n  .reduce((sum, amt) => sum + amt, 0);"
+      },
+      "followUps": [
+        "Khi nào nên dùng `find()` thay vì `filter()[0]`? (`find()` dừng ngay khi thấy phần tử đầu tiên khớp, không duyệt hết mảng)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Array.prototype.reduce()",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce"
+      }
+    },
+    {
+      "id": "web-q-26",
+      "topicId": "js-event-loop-async",
+      "question": "`fetch()` API xử lý lỗi HTTP `404` / `500` khác gì so với `axios`? Cách viết gọi API chuẩn bằng `async/await`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["JavaScript", "Fetch", "Async", "HTTP"],
+      "quickAnswer": "`fetch()` **KHÔNG reject Promise** khi server trả mã lỗi HTTP `404` hoặc `500` — nó chỉ reject khi lỗi mạng hoặc bị chặn CORS, nên bạn **bắt buộc tự kiểm tra `if (!res.ok) throw new Error(...)`**. Ngược lại, `axios` tự động reject với mọi status code ngoài khoảng `2xx` và tự parse JSON sẵn.",
+      "deepDive": "Ngoài điểm khác biệt về `res.ok`, khi gửi JSON bằng `fetch()` POST bạn phải tự khai báo header `\"Content-Type\": \"application/json\"` và tự gọi `JSON.stringify(payload)`, cũng như thêm `credentials: \"include\"` nếu muốn gửi kèm cookie cross-origin.",
+      "followUps": [
+        "Làm sao để hủy một request `fetch()` đang chạy nếu người dùng chuyển trang hoặc gõ từ khóa mới? (`AbortController`)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Using the Fetch API",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch"
+      }
+    },
+    {
+      "id": "web-q-27",
+      "topicId": "js-event-loop-async",
+      "question": "Phân biệt Optional Chaining (`?.`) và Nullish Coalescing (`??`) với toán tử `||`?",
+      "difficulty": "Cơ bản",
+      "tags": ["JavaScript", "ES2020", "Operators"],
+      "quickAnswer": "**Optional Chaining (`?.`)** truy cập thuộc tính/phần tử/hàm lồng nhau an toàn — nếu gặp `null` hoặc `undefined` giữa đường thì dừng lại trả `undefined` thay vì ném `TypeError`. **Nullish Coalescing (`??`)** chỉ dùng giá trị dự phòng khi vế trái là **`null` hoặc `undefined`**, còn `||` sẽ fallback với **mọi giá trị Falsy** (kể cả `0`, `\"\"`, `false`).",
+      "deepDive": "Ví dụ thực tế: `const discount = product.discount ?? 0;` giữ nguyên `0` nếu giảm giá là `0%`; còn viết `product.discount || 10` sẽ vô tình biến giảm giá `0%` thành `10%`! Optional Chaining còn gọi được hàm an toàn: `onClose?.()`.",
+      "followUps": [
+        "Kết quả của `\"\" ?? \"default\"` so với `\"\" || \"default\"` là gì?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Nullish coalescing (??)",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing"
+      }
+    },
+    {
+      "id": "web-q-28",
+      "topicId": "js-dom-browser",
+      "question": "Phân biệt `textContent`, `innerText` và `innerHTML`? Tại sao gán dữ liệu user vào `innerHTML` lại nguy hiểm?",
+      "difficulty": "Cơ bản",
+      "tags": ["DOM", "Security", "XSS"],
+      "quickAnswer": "`textContent` đọc/ghi toàn bộ văn bản thuần (nhanh nhất, bỏ qua CSS, **an toàn chống XSS**). `innerText` chỉ lấy văn bản **đang hiển thị** theo CSS (có thể kích hoạt Reflow nên chậm hơn). `innerHTML` đọc/ghi chuỗi **HTML thật** — nếu gán input từ user vào `innerHTML` (như `<img src=x onerror=alert(1)>`), trình duyệt sẽ thực thi mã độc gây lỗ hổng **XSS**.",
+      "deepDive": "Quy tắc an toàn khi thao tác DOM: luôn ưu tiên `textContent` khi hiển thị chữ; nếu bắt buộc phải render HTML động (ví dụ nội dung rich-text từ CMS), phải lọc sạch qua thư viện sanitize như **DOMPurify** trước khi đưa vào `innerHTML` (hoặc `dangerouslySetInnerHTML` trong React).",
+      "followUps": [
+        "`querySelector()` và `getElementById()` khác nhau ở điểm nào về cú pháp và kết quả trả về?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — Node.textContent (Differences from innerText & innerHTML)",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent"
+      }
+    },
+    {
+      "id": "web-q-29",
+      "topicId": "js-dom-browser",
+      "question": "Phân biệt `event.preventDefault()` vs `event.stopPropagation()`, và `event.target` vs `event.currentTarget`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["DOM", "Events"],
+      "quickAnswer": "`preventDefault()` hủy **hành vi mặc định** của trình duyệt (ngăn form reload, ngăn link chuyển trang), còn `stopPropagation()` chặn sự kiện **lan truyền (bubbling)** lên các thẻ cha. `event.target` là phần tử sâu nhất **nơi sự kiện thực sự xảy ra**, còn `event.currentTarget` là phần tử **đang gắn event listener**.",
+      "deepDive": "Ví dụ kinh điển ngay trong modal (như `UserGuideModal` của web này): gắn `onClick={onClose}` lên lớp nền tối bên ngoài (`backdrop`), và gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong để khi user click vào nội dung modal, sự kiện không nổi lên backdrop làm đóng nhầm modal!",
+      "followUps": [
+        "Gọi `event.preventDefault()` có tự động dừng Event Bubbling không? (Không — hai cơ chế hoàn toàn độc lập)."
+      ],
+      "source": {
+        "label": "MDN Web Docs — Event.stopPropagation()",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Event/stopPropagation"
+      }
+    },
+    {
+      "id": "web-q-30",
+      "topicId": "js-dom-browser",
+      "question": "Phân biệt ES Modules (`import`/`export`) và CommonJS (`require`/`module.exports`)? Tree Shaking là gì?",
+      "difficulty": "Đào sâu",
+      "tags": ["JavaScript", "Modules", "Build Tools"],
+      "quickAnswer": "**CommonJS** (`require`) là chuẩn cũ của Node.js, nạp module **động (runtime)** và đồng bộ. **ES Modules (ESM)** (`import`/`export`) là chuẩn chính thức của JavaScript chạy được trên cả trình duyệt lẫn Node.js, có cấu trúc **tĩnh (phân tích được lúc build)** và hỗ trợ nạp bất đồng bộ (`import()`). Nhờ tính tĩnh của ESM, bundler (Vite/Rollup/Webpack) mới thực hiện được **Tree Shaking** — tự động loại bỏ các hàm không dùng tới khỏi bundle production.",
+      "deepDive": "Điểm hay hỏi thêm:\n- **Named export** (`export function foo() {}`) cho phép export nhiều thứ trong 1 file và bắt buộc import đúng tên (`import { foo } from './utils'`).\n- **Default export** (`export default App`) chỉ có 1 cái mỗi file và đổi tên tùy ý khi import.\n- **Dynamic `import('./module')`** trả về một Promise — đây chính là nền tảng để làm **Code Splitting / Lazy Loading** trên web hiện đại.",
+      "followUps": [
+        "Tại sao nên import cụ thể `import { Check } from 'lucide-react'` thay vì import toàn bộ thư viện?"
+      ],
+      "source": {
+        "label": "MDN Web Docs — JavaScript modules",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules"
       }
     }
   ]
