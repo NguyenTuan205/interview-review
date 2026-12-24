@@ -2,28 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { getTrackById, getTracks, validateTracks } from './trackRegistry';
 import type { Track } from './types';
 
+const EXPECTED_CURATED_TRACKS = [
+  { id: 'java-core', title: 'Java Core' },
+  { id: 'spring-boot', title: 'Spring Boot' },
+];
+
+const MIN_TOPICS_PER_TRACK = 4;
+const MIN_NOTES_PER_TRACK = 4;
+const MIN_QUESTIONS_PER_TRACK = 13;
+
 describe('Track Registry & Content Dataset Integrity', () => {
   it('loads registered Track JSON datasets ordered by metadata order', () => {
     const tracks = getTracks();
-    expect(tracks.length).toBeGreaterThanOrEqual(1);
+    expect(tracks.length).toBeGreaterThanOrEqual(EXPECTED_CURATED_TRACKS.length);
 
     for (let i = 1; i < tracks.length; i++) {
       expect(tracks[i].order).toBeGreaterThanOrEqual(tracks[i - 1].order);
     }
 
-    const javaTrack = getTrackById('java-core');
-    expect(javaTrack).toBeDefined();
-    expect(javaTrack?.title).toBe('Java Core');
-    expect(javaTrack?.topics.length).toBeGreaterThanOrEqual(4);
-    expect(javaTrack?.studyNotes.length).toBeGreaterThanOrEqual(4);
-    expect(javaTrack?.questions.length).toBeGreaterThanOrEqual(13);
-
-    const springTrack = getTrackById('spring-boot');
-    expect(springTrack).toBeDefined();
-    expect(springTrack?.title).toBe('Spring Boot');
-    expect(springTrack?.topics.length).toBeGreaterThanOrEqual(4);
-    expect(springTrack?.studyNotes.length).toBeGreaterThanOrEqual(4);
-    expect(springTrack?.questions.length).toBeGreaterThanOrEqual(13);
+    for (const expected of EXPECTED_CURATED_TRACKS) {
+      const track = getTrackById(expected.id);
+      expect(track).toBeDefined();
+      expect(track?.title).toBe(expected.title);
+      expect(track?.topics.length).toBeGreaterThanOrEqual(MIN_TOPICS_PER_TRACK);
+      expect(track?.studyNotes.length).toBeGreaterThanOrEqual(MIN_NOTES_PER_TRACK);
+      expect(track?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_TRACK);
+    }
   });
 
   it('validates all loaded Track datasets with zero schema or invariant errors', () => {

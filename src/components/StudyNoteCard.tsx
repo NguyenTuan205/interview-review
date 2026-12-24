@@ -70,7 +70,7 @@ export function StudyNoteCard({ note }: StudyNoteCardProps) {
                           : 'text-neutral-600 dark:text-[#b4bcc8]'
                       }`}
                     >
-                      {cell}
+                      <InlineFormattedText text={cell} />
                     </td>
                   ))}
                 </tr>
