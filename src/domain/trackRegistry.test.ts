@@ -22,18 +22,29 @@ describe('Track Registry & Content Dataset Integrity', () => {
     expect(errors).toEqual([]);
   });
 
-  it('detects duplicate question IDs, invalid difficulty tiers, and invalid source URLs', () => {
-    const brokenTrack: Track = {
+  it('detects duplicate question IDs, invalid difficulty tiers, invalid topicId, and invalid source URLs', () => {
+    const brokenTrack = {
       id: 'broken-track',
       order: 99,
       title: 'Broken',
       shortTitle: 'Broken',
       subtitle: 'Test invalid track',
       accent: 'indigo',
-      studyNotes: [],
+      topics: [{ id: 'topic-a', title: 'Topic A' }],
+      studyNotes: [
+        {
+          id: 'note-bad-topic',
+          topicId: 'missing-topic',
+          title: 'Bad Note',
+          summary: 'Summary',
+          keyPoints: ['Point'],
+          pitfalls: [],
+        },
+      ],
       questions: [
         {
           id: 'dup-1',
+          topicId: 'topic-a',
           question: 'Question 1',
           difficulty: 'Cơ bản',
           tags: ['test'],
@@ -44,6 +55,7 @@ describe('Track Registry & Content Dataset Integrity', () => {
         },
         {
           id: 'dup-1',
+          topicId: 'non-existent-topic',
           question: 'Question 2',
           difficulty: 'InvalidTier' as unknown as 'Cơ bản',
           tags: [],
@@ -53,13 +65,15 @@ describe('Track Registry & Content Dataset Integrity', () => {
           source: { label: 'Bad', url: 'not-a-url' },
         },
       ],
-    };
+    } as unknown as Track;
 
     const errors = validateTracks([brokenTrack]);
     expect(errors.some((e) => e.includes('Duplicate question id'))).toBe(true);
     expect(errors.some((e) => e.includes('Invalid difficulty tier'))).toBe(true);
     expect(errors.some((e) => e.includes('Missing quickAnswer'))).toBe(true);
     expect(errors.some((e) => e.includes('Invalid source URL'))).toBe(true);
+    expect(errors.some((e) => e.includes('unknown topicId "missing-topic"'))).toBe(true);
+    expect(errors.some((e) => e.includes('unknown topicId "non-existent-topic"'))).toBe(true);
   });
 
   it('reports errors without crashing when a Track JSON omits required arrays or has invalid metadata', () => {
@@ -75,6 +89,7 @@ describe('Track Registry & Content Dataset Integrity', () => {
     const errors = validateTracks([malformed]);
     expect(errors.some((e) => e.includes('missing valid numeric order'))).toBe(true);
     expect(errors.some((e) => e.includes('invalid accent'))).toBe(true);
+    expect(errors.some((e) => e.includes('missing topics array'))).toBe(true);
     expect(errors.some((e) => e.includes('missing studyNotes array'))).toBe(true);
     expect(errors.some((e) => e.includes('missing questions array'))).toBe(true);
   });

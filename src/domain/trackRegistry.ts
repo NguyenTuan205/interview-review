@@ -67,11 +67,26 @@ export function validateTracks(tracks: Track[]): string[] {
       errors.push(`Track "${track.id}" has invalid accent "${String(track.accent)}"`);
     }
 
+    const validTopicIds = new Set<string>();
+    if (!Array.isArray(track.topics) || track.topics.length === 0) {
+      errors.push(`Track "${track.id}" missing topics array`);
+    } else {
+      for (const topic of track.topics) {
+        checkUniqueId(topic?.id, validTopicIds, 'topic', errors);
+        if (!topic?.title?.trim()) {
+          errors.push(`Topic "${topic?.id ?? 'unknown'}" in "${track.id}" missing title`);
+        }
+      }
+    }
+
     if (!Array.isArray(track.studyNotes)) {
       errors.push(`Track "${track.id}" missing studyNotes array`);
     } else {
       for (const note of track.studyNotes) {
         checkUniqueId(note?.id, seenNoteIds, 'studyNote', errors);
+        if (!note?.topicId?.trim() || (validTopicIds.size > 0 && !validTopicIds.has(note.topicId))) {
+          errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" references unknown topicId "${String(note?.topicId)}"`);
+        }
         if (!note?.title?.trim() || !note?.summary?.trim()) {
           errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" missing title or summary`);
         }
@@ -86,6 +101,10 @@ export function validateTracks(tracks: Track[]): string[] {
     } else {
       for (const q of track.questions) {
         checkUniqueId(q?.id, seenQuestionIds, 'question', errors);
+
+        if (!q?.topicId?.trim() || (validTopicIds.size > 0 && !validTopicIds.has(q.topicId))) {
+          errors.push(`Question "${q?.id ?? 'unknown'}" in "${track.id}" references unknown topicId "${String(q?.topicId)}"`);
+        }
 
         if (!q?.question?.trim()) {
           errors.push(`Question "${q?.id ?? 'unknown'}" missing question prompt`);

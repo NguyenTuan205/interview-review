@@ -15,8 +15,15 @@ export interface ComparisonTable {
   rows: string[][];
 }
 
+export interface Topic {
+  id: string;
+  title: string;
+  description?: string;
+}
+
 export interface StudyNote {
   id: string;
+  topicId: string;
   title: string;
   summary: string;
   keyPoints: string[];
@@ -32,6 +39,7 @@ export interface QuestionSource {
 
 export interface InterviewQuestion {
   id: string;
+  topicId: string;
   question: string;
   difficulty: DifficultyTier;
   tags: string[];
@@ -49,6 +57,7 @@ export interface Track {
   shortTitle: string;
   subtitle: string;
   accent: TrackAccent;
+  topics: Topic[];
   studyNotes: StudyNote[];
   questions: InterviewQuestion[];
 }

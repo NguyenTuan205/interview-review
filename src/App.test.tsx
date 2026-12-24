@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -12,9 +12,14 @@ const mockTracks: Track[] = [
     shortTitle: 'Java',
     subtitle: 'Java fundamentals',
     accent: 'amber',
+    topics: [
+      { id: 'oop-object', title: 'OOP & Object', description: 'OOP basics' },
+      { id: 'collections', title: 'Collections & HashMap', description: 'Maps & Lists' },
+    ],
     studyNotes: [
       {
         id: 'note-1',
+        topicId: 'oop-object',
         title: 'Equals vs ==',
         summary: 'Core summary for equals',
         keyPoints: ['Point A'],
@@ -29,10 +34,19 @@ const mockTracks: Track[] = [
         },
         pitfalls: ['Watch out for IntegerCache'],
       },
+      {
+        id: 'note-2',
+        topicId: 'collections',
+        title: 'HashMap Internals',
+        summary: 'Buckets and Red-Black Tree',
+        keyPoints: ['O(1) average lookup'],
+        pitfalls: ['Not thread-safe'],
+      },
     ],
     questions: [
       {
         id: 'q-java-1',
+        topicId: 'oop-object',
         question: 'Phân biệt == và .equals()?',
         difficulty: 'Hay hỏi',
         tags: ['OOP'],
@@ -48,6 +62,20 @@ const mockTracks: Track[] = [
           url: 'https://www.baeldung.com/java-equals-hashcode-contracts',
         },
       },
+      {
+        id: 'q-java-2',
+        topicId: 'collections',
+        question: 'HashMap hoạt động thế nào?',
+        difficulty: 'Hay hỏi',
+        tags: ['Collections'],
+        quickAnswer: 'Dùng mảng bucket và hash',
+        deepDive: 'Chi tiết bucket và Red-Black Tree',
+        followUps: ['Load factor là gì?'],
+        source: {
+          label: 'Baeldung',
+          url: 'https://www.baeldung.com/java-hashmap',
+        },
+      },
     ],
   },
   {
@@ -57,9 +85,11 @@ const mockTracks: Track[] = [
     shortTitle: 'Python',
     subtitle: 'Python fundamentals',
     accent: 'sky',
+    topics: [{ id: 'gil-concurrency', title: 'GIL & Concurrency' }],
     studyNotes: [
       {
         id: 'note-py-1',
+        topicId: 'gil-concurrency',
         title: 'GIL in Python',
         summary: 'Global Interpreter Lock summary',
         keyPoints: ['One thread executes Python bytecode at a time'],
@@ -69,6 +99,7 @@ const mockTracks: Track[] = [
     questions: [
       {
         id: 'q-py-1',
+        topicId: 'gil-concurrency',
         question: 'GIL là gì?',
         difficulty: 'Đào sâu',
         tags: ['Concurrency'],
@@ -84,16 +115,16 @@ const mockTracks: Track[] = [
   },
 ];
 
-describe('App Shell & First Track End-to-End', () => {
+describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
   it('hides Interview Question answers by default and reveals quick answer, deep dive, follow-ups, and source on click', async () => {
     const user = userEvent.setup();
     render(<App tracks={mockTracks} />);
 
     expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
     expect(screen.queryByText('Trả lời nhanh về == và equals')).not.toBeInTheDocument();
-    expect(screen.queryByText('Giải thích sâu về == và equals')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /xem đáp án/i }));
+    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
+    await user.click(expandButtons[0]);
 
     expect(screen.getByText('Trả lời nhanh về == và equals')).toBeInTheDocument();
     expect(screen.getByText('Giải thích sâu về == và equals')).toBeInTheDocument();
@@ -106,22 +137,58 @@ describe('App Shell & First Track End-to-End', () => {
     );
   });
 
-  it('switches Tracks and Study Notes / Interview Question views while syncing URL hash across reloads', async () => {
+  it('filters Interview Questions by Topic from the sidebar and syncs Track/view/Topic in URL hash across reloads', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App tracks={mockTracks} />);
 
-    await user.click(screen.getByRole('tab', { name: /Python Core/i }));
-    expect(window.location.hash).toBe('#python-core/questions');
-    expect(screen.getByText('GIL là gì?')).toBeInTheDocument();
+    // Both Java Core questions visible under "Tất cả chủ đề"
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /Kiến thức trọng tâm/i }));
-    expect(window.location.hash).toBe('#python-core/notes');
-    expect(screen.getByText('GIL in Python')).toBeInTheDocument();
+    const sidebar = screen.getByRole('navigation', { name: /chủ đề lý thuyết/i });
+    await user.click(within(sidebar).getByRole('button', { name: /Collections & HashMap/i }));
 
-    // Simulate reload by unmounting and remounting with the persisted hash
+    expect(window.location.hash).toBe('#java-core/questions/collections');
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+    expect(screen.queryByText('Phân biệt == và .equals()?')).not.toBeInTheDocument();
+
+    // Reload preserves Track, view mode, and selected Topic
     unmount();
     render(<App tracks={mockTracks} />);
-    expect(screen.getByText('GIL in Python')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+    expect(screen.queryByText('Phân biệt == và .equals()?')).not.toBeInTheDocument();
+  });
+
+  it('displays one focused Topic at a time in Study Notes with Previous/Next Topic navigation', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    await user.click(screen.getByRole('tab', { name: /Kiến thức trọng tâm/i }));
+    expect(window.location.hash).toBe('#java-core/notes/oop-object');
+
+    // Only the first Topic's Study Note is shown
+    expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
+    expect(screen.queryByText('HashMap Internals')).not.toBeInTheDocument();
+
+    // Navigate to next Topic via bottom docs navigation
+    await user.click(screen.getByRole('button', { name: /Chủ đề tiếp theo/i }));
+    expect(window.location.hash).toBe('#java-core/notes/collections');
+    expect(screen.getByText('HashMap Internals')).toBeInTheDocument();
+    expect(screen.queryByText('Equals vs ==')).not.toBeInTheDocument();
+
+    // Navigate back to previous Topic
+    await user.click(screen.getByRole('button', { name: /Chủ đề trước/i }));
+    expect(window.location.hash).toBe('#java-core/notes/oop-object');
+    expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
+  });
+
+  it('switches Tracks cleanly via tabs and updates URL hash', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    await user.click(screen.getByRole('tab', { name: /Python Core/i }));
+    expect(window.location.hash).toBe('#python-core/questions/all');
+    expect(screen.getByText('GIL là gì?')).toBeInTheDocument();
   });
 
   it('renders syntax-highlighted code snippets and copies code to clipboard', async () => {

@@ -3,25 +3,42 @@
   "order": 1,
   "title": "Java Core",
   "shortTitle": "Java",
-  "subtitle": "OOP, JVM Memory, Collections, Exception, Java 8+ Stream & Concurrency cơ bản",
+  "subtitle": "OOP, String & Memory, Collections, JVM & Concurrency cơ bản",
   "accent": "amber",
+  "topics": [
+    {
+      "id": "oop-object",
+      "title": "OOP & Object Contract",
+      "description": "4 tính chất OOP, == vs .equals(), hashCode() và thiết kế lớp chuẩn"
+    },
+    {
+      "id": "string-memory",
+      "title": "String & Memory Pool",
+      "description": "Immutability, String Pool, StringBuilder vs StringBuffer và Heap/Stack"
+    },
+    {
+      "id": "collections-hashmap",
+      "title": "Collections & HashMap",
+      "description": "ArrayList vs LinkedList, cơ chế bucket & Red-Black Tree trong HashMap"
+    }
+  ],
   "studyNotes": [
     {
       "id": "java-note-equals-hashcode",
+      "topicId": "oop-object",
       "title": "So sánh == vs .equals() và Contract giữa equals() & hashCode()",
-      "summary": "Trong Java, == so sánh giá trị với kiểu nguyên thủy (primitive) và so sánh địa chỉ tham chiếu (reference) với Object. Để so sánh nội dung logic của hai Object, ta override .equals() và bắt buộc phải override kèm hashCode() để đảm bảo các cấu trúc băm như HashMap, HashSet hoạt động chính xác.",
+      "summary": "Trong Java, `==` so sánh giá trị với kiểu nguyên thủy (primitive) và so sánh địa chỉ tham chiếu (reference) với Object. Để so sánh nội dung logic của hai Object, ta override `.equals()` và bắt buộc phải override kèm `hashCode()` để đảm bảo các cấu trúc băm như `HashMap`, `HashSet` hoạt động chính xác.",
       "keyPoints": [
-        "Primitive (int, long, boolean...): == so sánh trực tiếp giá trị.",
-        "Object (String, Integer, User...): == kiểm tra 2 biến có trỏ về cùng 1 vùng nhớ trên Heap hay không.",
-        "String Pool: literal String giống nhau chia sẻ cùng 1 reference, nhưng new String(\"abc\") luôn cấp phát object mới trên Heap.",
-        "HashCode Contract: Nếu a.equals(b) == true thì a.hashCode() BẮT BUỘC phải bằng b.hashCode(). Ngược lại, hashCode bằng nhau KHÔNG bắt buộc equals() phải true (hash collision)."
+        "Primitive (`int`, `long`, `boolean`...): `==` so sánh trực tiếp giá trị.",
+        "Object (`String`, `Integer`, `User`...): `==` kiểm tra 2 biến có trỏ về cùng 1 vùng nhớ trên Heap hay không.",
+        "**HashCode Contract**: Nếu `a.equals(b) == true` thì `a.hashCode()` BẮT BUỘC phải bằng `b.hashCode()`. Ngược lại, `hashCode` bằng nhau KHÔNG bắt buộc `equals()` phải `true` (hash collision)."
       ],
       "comparisonTable": {
         "headers": ["Tiêu chí", "Toán tử ==", "Phương thức .equals()"],
         "rows": [
           ["Bản chất", "Toán tử so sánh ở mức ngôn ngữ", "Phương thức kế thừa từ java.lang.Object"],
           ["Với Primitive", "So sánh giá trị thực", "Không dùng trực tiếp được (phải auto-boxing)"],
-          ["Với Object", "So sánh địa chỉ tham chiếu (Heap)", "Mặc định giống ==, nhưng có thể override để so sánh nội dung"],
+          ["Với Object", "So sánh địa chỉ tham chiếu (Heap)", "Mặc định giống ==, có thể override để so sánh nội dung"],
           ["Null-safety", "An toàn với null (a == null)", "Ném NullPointerException nếu đối tượng gọi là null (nên dùng Objects.equals)"]
         ]
       },
@@ -31,20 +48,49 @@
         "code": "import java.util.Objects;\n\npublic class User {\n    private final Long id;\n    private final String email;\n\n    public User(Long id, String email) {\n        this.id = id;\n        this.email = email;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof User other)) return false;\n        return Objects.equals(id, other.id) && Objects.equals(email, other.email);\n    }\n\n    @Override\n    public int hashCode() {\n        return Objects.hash(id, email);\n    }\n}"
       },
       "pitfalls": [
-        "Quên override hashCode() khi override equals() → bỏ Object vào HashSet/HashMap bị trùng lặp hoặc không tìm lại được key.",
-        "Dùng == để so sánh Integer: Integer từ -128 đến 127 được JVM cache (IntegerCache) nên == trả về true, nhưng từ 128 trở lên == trả về false!",
-        "Dùng mutable field làm key trong HashMap: nếu sửa field đó sau khi put, hashCode thay đổi khiến map.get(key) trả về null."
+        "Quên override `hashCode()` khi override `equals()` → bỏ Object vào `HashSet`/`HashMap` bị trùng lặp hoặc không tìm lại được key.",
+        "Dùng `==` để so sánh `Integer`: từ -128 đến 127 được JVM cache (`IntegerCache`) nên `==` trả về `true`, nhưng từ 128 trở lên `==` trả về `false`!",
+        "Dùng mutable field làm key trong `HashMap`: nếu sửa field đó sau khi `put`, `hashCode` thay đổi khiến `map.get(key)` trả về `null`."
+      ]
+    },
+    {
+      "id": "java-note-string-pool",
+      "topicId": "string-memory",
+      "title": "String Immutability, String Pool & StringBuilder vs StringBuffer",
+      "summary": "`String` trong Java là **immutable** (bất biến) và các chuỗi literal được lưu trong **String Constant Pool** trên Heap để tái sử dụng bộ nhớ. Khi cần nối chuỗi nhiều lần (đặc biệt trong vòng lặp), hãy dùng `StringBuilder` (nhanh, đơn luồng) hoặc `StringBuffer` (thread-safe).",
+      "keyPoints": [
+        "Literal `\"java\"` kiểm tra String Pool trước; nếu đã có sẽ trả về cùng tham chiếu.",
+        "`new String(\"java\")` luôn cấp phát thêm một object mới ngoài Pool trên Heap.",
+        "Immutability giúp `String` an toàn đa luồng, cache được `hashCode()` (tối ưu làm key `HashMap`) và bảo mật cho URL/DB credentials."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "String", "StringBuilder", "StringBuffer"],
+        "rows": [
+          ["Tính biến đổi", "Immutable", "Mutable", "Mutable"],
+          ["Thread-safe", "Có (do bất biến)", "Không", "Có (synchronized)"],
+          ["Hiệu năng nối chuỗi", "Chậm nhất (tạo nhiều object)", "Nhanh nhất", "Trung bình (tốn chi phí lock)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "java",
+        "title": "String Pool vs StringBuilder",
+        "code": "String a = \"java\";\nString b = \"java\";\nString c = new String(\"java\");\n\nSystem.out.println(a == b);      // true (cùng String Pool)\nSystem.out.println(a == c);      // false (object mới trên Heap)\n\nStringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 5; i++) {\n    sb.append(i).append(',');\n}"
+      },
+      "pitfalls": [
+        "Nối chuỗi bằng `+` bên trong vòng lặp `for` tạo ra O(n) object trung gian gây áp lực cho Garbage Collector.",
+        "Gọi `String.intern()` bừa bãi với chuỗi sinh động quá nhiều có thể làm phình String Pool."
       ]
     },
     {
       "id": "java-note-collections-hashmap",
+      "topicId": "collections-hashmap",
       "title": "Collections Framework & Cơ chế hoạt động bên trong của HashMap",
-      "summary": "HashMap lưu cặp key-value trong một mảng các bucket (Node<K,V>[]). Vị trí bucket được tính từ hash(key) & (n - 1). Từ Java 8, khi số phần tử trong 1 bucket vượt quá ngưỡng TREEIFY_THRESHOLD (8) và dung lượng mảng >= 64, danh sách liên kết sẽ chuyển thành Red-Black Tree để giảm thời gian tra cứu trường hợp xấu nhất từ O(n) xuống O(log n).",
+      "summary": "`HashMap` lưu cặp key-value trong một mảng các bucket (`Node<K,V>[]`). Vị trí bucket được tính từ `hash(key) & (n - 1)`. Từ Java 8, khi số phần tử trong 1 bucket vượt ngưỡng `TREEIFY_THRESHOLD` (8) và dung lượng mảng >= 64, danh sách liên kết sẽ chuyển thành **Red-Black Tree** để giảm thời gian tra cứu trường hợp xấu nhất từ O(n) xuống O(log n).",
       "keyPoints": [
-        "Độ phức tạp trung bình cho get/put là O(1), worst-case trước Java 8 là O(n), từ Java 8 là O(log n).",
-        "Load Factor mặc định là 0.75 và Initial Capacity là 16 → khi số phần tử vượt 16 * 0.75 = 12, HashMap sẽ resize (nhân đôi kích thước mảng lên 32) và rehash.",
-        "HashMap cho phép 1 null key (luôn đặt ở bucket 0) và nhiều null value; không thread-safe.",
-        "ArrayList truy xuất theo index O(1), chèn/xóa giữa O(n); LinkedList chèn/xóa đầu cuối O(1) nhưng truy xuất theo index O(n) và tốn bộ nhớ hơn do con trỏ prev/next."
+        "Độ phức tạp trung bình cho `get`/`put` là O(1), worst-case trước Java 8 là O(n), từ Java 8 là O(log n).",
+        "Load Factor mặc định là `0.75` và Initial Capacity là `16` → khi vượt `16 * 0.75 = 12`, `HashMap` nhân đôi kích thước mảng lên 32 và rehash.",
+        "`HashMap` cho phép 1 `null` key (luôn đặt ở bucket 0) và nhiều `null` value; không thread-safe.",
+        "`ArrayList` truy xuất theo index O(1), chèn/xóa giữa O(n); `LinkedList` chèn/xóa đầu cuối O(1) nhưng truy xuất theo index O(n)."
       ],
       "comparisonTable": {
         "headers": ["Cấu trúc", "Thứ tự", "Null key", "Thread-safe", "Độ phức tạp get/put"],
@@ -57,31 +103,32 @@
       },
       "codeSnippet": {
         "language": "java",
-        "title": "Sử dụng computeIfAbsent và getOrDefault gọn gàng",
+        "title": "Sử dụng computeIfAbsent gọn gàng",
         "code": "Map<String, List<String>> grouped = new HashMap<>();\nfor (String word : List.of(\"java\", \"jvm\", \"python\")) {\n    String key = word.substring(0, 1);\n    grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(word);\n}"
       },
       "pitfalls": [
-        "Dùng HashMap trong môi trường đa luồng (nhiều thread cùng put/resize) có thể gây mất dữ liệu hoặc lỗi cấu trúc nội bộ → dùng ConcurrentHashMap.",
-        "Khởi tạo HashMap không truyền capacity khi biết trước có hàng chục nghìn phần tử → tốn chi phí resize và rehash nhiều lần."
+        "Dùng `HashMap` trong môi trường đa luồng có thể gây mất dữ liệu → dùng `ConcurrentHashMap`.",
+        "Khởi tạo `HashMap` không truyền capacity khi biết trước có hàng chục nghìn phần tử → tốn chi phí resize và rehash nhiều lần."
       ]
     }
   ],
   "questions": [
     {
       "id": "java-q-01",
+      "topicId": "oop-object",
       "question": "Phân biệt == và .equals() trong Java? Tại sao khi override equals() bắt buộc phải override hashCode()?",
       "difficulty": "Hay hỏi",
       "tags": ["OOP", "Object", "HashMap"],
-      "quickAnswer": "== so sánh giá trị đối với primitive và so sánh địa chỉ tham chiếu (reference) đối với Object; còn .equals() dùng để so sánh nội dung logic giữa hai Object. Phải override hashCode() đi kèm equals() để giữ đúng contract: hai object bằng nhau theo equals() bắt buộc phải có cùng hashCode(), nếu không HashMap/HashSet sẽ tìm sai bucket.",
-      "deepDive": "Trong lớp java.lang.Object, phương thức equals() mặc định chỉ thực hiện `this == obj`. Khi ta định nghĩa hai đối tượng User có cùng `id` là bằng nhau, ta override `equals()`. Tuy nhiên các cấu trúc dữ liệu dựa trên bảng băm (`HashMap`, `HashSet`) luôn gọi `hashCode()` TRƯỚC để xác định bucket, sau đó mới gọi `equals()` để so sánh các phần tử trong cùng bucket đó. Nếu bạn chỉ override `equals()` mà giữ nguyên `hashCode()` mặc định (tính theo địa chỉ bộ nhớ), hai object có nội dung giống hệt nhau sẽ rơi vào hai bucket khác nhau — dẫn đến `set.contains(u2)` trả về `false` dù `u1.equals(u2)` là `true`.",
+      "quickAnswer": "`==` so sánh giá trị đối với primitive và so sánh địa chỉ tham chiếu (reference) đối với Object; còn `.equals()` dùng để so sánh nội dung logic giữa hai Object. Phải override `hashCode()` đi kèm `equals()` để giữ đúng contract: hai object bằng nhau theo `equals()` bắt buộc phải có cùng `hashCode()`, nếu không `HashMap`/`HashSet` sẽ tìm sai bucket.",
+      "deepDive": "Trong lớp `java.lang.Object`, phương thức `equals()` mặc định chỉ thực hiện `this == obj`. Khi ta định nghĩa hai đối tượng User có cùng `id` là bằng nhau, ta override `equals()`. Tuy nhiên các cấu trúc dữ liệu dựa trên bảng băm (`HashMap`, `HashSet`) luôn gọi `hashCode()` TRƯỚC để xác định bucket, sau đó mới gọi `equals()` để so sánh các phần tử trong cùng bucket đó. Nếu bạn chỉ override `equals()` mà giữ nguyên `hashCode()` mặc định (tính theo địa chỉ bộ nhớ), hai object có nội dung giống hệt nhau sẽ rơi vào hai bucket khác nhau — dẫn đến `set.contains(u2)` trả về `false` dù `u1.equals(u2)` là `true`.",
       "codeSnippet": {
         "language": "java",
         "title": "Minh họa String Pool và IntegerCache",
         "code": "String s1 = \"spring\";\nString s2 = \"spring\";\nString s3 = new String(\"spring\");\n\nSystem.out.println(s1 == s2);      // true (cùng trỏ String Pool)\nSystem.out.println(s1 == s3);      // false (s3 là object mới trên Heap)\nSystem.out.println(s1.equals(s3)); // true (cùng nội dung)\n\nInteger a = 127, b = 127;\nInteger x = 128, y = 128;\nSystem.out.println(a == b);        // true (IntegerCache -128..127)\nSystem.out.println(x == y);        // false!"
       },
       "followUps": [
-        "Nếu hai object có cùng hashCode() thì equals() có bắt buộc trả về true không? (Không — đó là hash collision).",
-        "Điều gì xảy ra nếu thay đổi giá trị field dùng để tính hashCode() sau khi đã put object làm key trong HashMap?"
+        "Nếu hai object có cùng `hashCode()` thì `equals()` có bắt buộc trả về `true` không? (Không — đó là hash collision).",
+        "Điều gì xảy ra nếu thay đổi giá trị field dùng để tính `hashCode()` sau khi đã put object làm key trong `HashMap`?"
       ],
       "source": {
         "label": "Baeldung — Java equals() and hashCode() Contracts",
@@ -90,14 +137,15 @@
     },
     {
       "id": "java-q-02",
+      "topicId": "collections-hashmap",
       "question": "HashMap hoạt động bên trong như thế nào? Java 8 đã cải tiến HashMap ra sao?",
       "difficulty": "Hay hỏi",
       "tags": ["Collections", "HashMap", "Data Structures"],
-      "quickAnswer": "HashMap lưu dữ liệu trong mảng các bucket Node<K,V>[]. Khi put(k, v), nó tính hash của key, ánh xạ vào chỉ số bucket qua phép toán bit `hash & (n - 1)`. Nếu trùng bucket (collision), các phần tử nối thành LinkedList. Từ Java 8, khi 1 bucket có hơn 8 phần tử (và mảng >= 64), LinkedList được chuyển thành Red-Black Tree để giảm worst-case từ O(n) xuống O(log n).",
-      "deepDive": "Khi gọi `put(key, value)`: (1) HashMap tính `hash(key)` (kết hợp `h ^ (h >>> 16)` để giảm xung đột ở các bit thấp). (2) Xác định index bucket bằng `(n - 1) & hash` (vì kích thước mảng `n` luôn là lũy thừa của 2, phép AND bit nhanh hơn phép chia lấy dư `%`). (3) Nếu bucket trống, tạo Node mới. Nếu có sẵn Node, duyệt so sánh `hash` và `equals()`: trùng key thì ghi đè value, không trùng thì chèn vào cuối chuỗi. (4) Khi số lượng phần tử vượt `capacity * loadFactor` (mặc định 16 * 0.75 = 12), HashMap nhân đôi mảng và phân bổ lại các node. Từ Java 8 còn tối ưu cách chèn node vào cuối danh sách (thay vì đầu) giúp tránh vòng lặp vô hạn khi resize đồng thời, đồng thời hỗ trợ chuyển sang cây Đỏ-Đen (`TREEIFY_THRESHOLD = 8`, `UNTREEIFY_THRESHOLD = 6`).",
+      "quickAnswer": "`HashMap` lưu dữ liệu trong mảng các bucket `Node<K,V>[]`. Khi `put(k, v)`, nó tính hash của key, ánh xạ vào chỉ số bucket qua phép toán bit `hash & (n - 1)`. Nếu trùng bucket (collision), các phần tử nối thành LinkedList. Từ Java 8, khi 1 bucket có hơn 8 phần tử (và mảng >= 64), LinkedList được chuyển thành **Red-Black Tree** để giảm worst-case từ O(n) xuống O(log n).",
+      "deepDive": "Khi gọi `put(key, value)`: (1) `HashMap` tính `hash(key)` (kết hợp `h ^ (h >>> 16)` để giảm xung đột ở các bit thấp). (2) Xác định index bucket bằng `(n - 1) & hash` (vì kích thước mảng `n` luôn là lũy thừa của 2, phép AND bit nhanh hơn phép chia lấy dư `%`). (3) Nếu bucket trống, tạo Node mới. Nếu có sẵn Node, duyệt so sánh `hash` và `equals()`: trùng key thì ghi đè value, không trùng thì chèn vào cuối chuỗi. (4) Khi số lượng phần tử vượt `capacity * loadFactor` (mặc định `16 * 0.75 = 12`), `HashMap` nhân đôi mảng và phân bổ lại các node. Từ Java 8 còn tối ưu cách chèn node vào cuối danh sách và hỗ trợ chuyển sang cây Đỏ-Đen (`TREEIFY_THRESHOLD = 8`, `UNTREEIFY_THRESHOLD = 6`).",
       "followUps": [
-        "Tại sao kích thước mảng của HashMap luôn là lũy thừa của 2?",
-        "Khi nào bạn nên dùng ConcurrentHashMap thay cho HashMap hoặc Collections.synchronizedMap()?"
+        "Tại sao kích thước mảng của `HashMap` luôn là lũy thừa của 2?",
+        "Khi nào bạn nên dùng `ConcurrentHashMap` thay cho `HashMap` hoặc `Collections.synchronizedMap()`?"
       ],
       "source": {
         "label": "Baeldung — A Guide to Java HashMap",
@@ -106,18 +154,19 @@
     },
     {
       "id": "java-q-03",
+      "topicId": "string-memory",
       "question": "Phân biệt String, StringBuilder và StringBuffer? Tại sao String lại là immutable trong Java?",
       "difficulty": "Cơ bản",
       "tags": ["String", "Memory", "Concurrency"],
-      "quickAnswer": "String là immutable (bất biến) nên mỗi lần nối chuỗi đều tạo object mới. StringBuilder và StringBuffer là mutable (sửa trực tiếp bộ đệm ký tự); khác nhau ở chỗ StringBuffer có synchronized nên thread-safe nhưng chậm hơn, còn StringBuilder không thread-safe nhưng nhanh nhất cho xử lý đơn luồng.",
-      "deepDive": "String được thiết kế immutable vì 4 lý do chính: (1) **String Pool** — JVM có thể tái sử dụng cùng một instance String cho nhiều biến để tiết kiệm Heap; nếu String thay đổi được, sửa 1 biến sẽ làm hỏng tất cả biến khác trỏ cùng pool. (2) **Caching hashCode** — String tính `hashCode()` một lần và cache lại, khiến nó trở thành key cực nhanh cho `HashMap`. (3) **Thread-safety** — đối tượng bất biến tự nhiên an toàn khi chia sẻ giữa nhiều thread. (4) **Bảo mật** — String thường chứa URL, đường dẫn file, mật khẩu DB, class name; tính bất biến ngăn việc giá trị bị sửa lén sau khi đã validate.",
+      "quickAnswer": "`String` là immutable (bất biến) nên mỗi lần nối chuỗi đều tạo object mới. `StringBuilder` và `StringBuffer` là mutable (sửa trực tiếp bộ đệm ký tự); khác nhau ở chỗ `StringBuffer` có `synchronized` nên thread-safe nhưng chậm hơn, còn `StringBuilder` không thread-safe nhưng nhanh nhất cho xử lý đơn luồng.",
+      "deepDive": "`String` được thiết kế immutable vì 4 lý do chính: (1) **String Pool** — JVM có thể tái sử dụng cùng một instance `String` cho nhiều biến để tiết kiệm Heap; nếu `String` thay đổi được, sửa 1 biến sẽ làm hỏng tất cả biến khác trỏ cùng pool. (2) **Caching hashCode** — `String` tính `hashCode()` một lần và cache lại, khiến nó trở thành key cực nhanh cho `HashMap`. (3) **Thread-safety** — đối tượng bất biến tự nhiên an toàn khi chia sẻ giữa nhiều thread. (4) **Bảo mật** — `String` thường chứa URL, đường dẫn file, mật khẩu DB, class name; tính bất biến ngăn việc giá trị bị sửa lén sau khi đã validate.",
       "codeSnippet": {
         "language": "java",
         "title": "Tránh nối String bằng + trong vòng lặp",
         "code": "// Kém hiệu quả: tạo O(n) object String trung gian\nString bad = \"\";\nfor (int i = 0; i < 1000; i++) {\n    bad += i;\n}\n\n// Tối ưu: dùng StringBuilder\nStringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 1000; i++) {\n    sb.append(i);\n}\nString good = sb.toString();"
       },
       "followUps": [
-        "Trình biên dịch Java có tự tối ưu phép nối String bằng dấu `+` trên cùng một dòng không?",
+        "Trình biên dịch Java có tự tối ưu phép nối `String` bằng dấu `+` trên cùng một dòng không?",
         "Tại sao mật khẩu nhạy cảm đôi khi được khuyến nghị lưu trong `char[]` thay vì `String`?"
       ],
       "source": {
