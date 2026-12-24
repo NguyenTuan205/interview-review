@@ -75,6 +75,18 @@ export interface Track {
   questions: InterviewQuestion[];
 }
 
+export interface TrackSummary {
+  id: string;
+  order: number;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  accent: TrackAccent;
+  topics: Topic[];
+  noteCount: number;
+  questionIds: string[];
+}
+
 export const VALID_DIFFICULTY_TIERS: readonly DifficultyTier[] = [
   'Cơ bản',
   'Hay hỏi',

@@ -96,16 +96,16 @@ export function saveMasteryMap(map: MasteryMap): void {
   }
 }
 
-export function calculateProgress(
-  questions: InterviewQuestion[],
+export function calculateProgressFromIds(
+  questionIds: readonly string[],
   map: MasteryMap
 ): ProgressStats {
   let mastered = 0;
   let reviewing = 0;
   let unknown = 0;
 
-  for (const q of questions) {
-    const status = getQuestionMastery(map, q.id);
+  for (const id of questionIds) {
+    const status = getQuestionMastery(map, id);
     if (status === 'Đã nắm') {
       mastered += 1;
     } else if (status === 'Đang ôn') {
@@ -115,10 +115,20 @@ export function calculateProgress(
     }
   }
 
-  const total = questions.length;
+  const total = questionIds.length;
   const percent = total > 0 ? Math.round((mastered / total) * 100) : 0;
 
   return { mastered, reviewing, unknown, total, percent };
+}
+
+export function calculateProgress(
+  questions: readonly InterviewQuestion[],
+  map: MasteryMap
+): ProgressStats {
+  return calculateProgressFromIds(
+    questions.map((q) => q.id),
+    map
+  );
 }
 
 export function serializeMasteryBackup(map: MasteryMap): string {

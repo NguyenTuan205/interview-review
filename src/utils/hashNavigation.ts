@@ -13,8 +13,13 @@ export interface HashRouteState {
   topicId: string;
 }
 
+export interface TrackNavigationMeta {
+  id: string;
+  topics: Track['topics'];
+}
+
 export function resolveTopicId(
-  track: Track | undefined,
+  track: TrackNavigationMeta | undefined,
   viewMode: TrackViewMode,
   requestedTopicId?: string
 ): string {
@@ -30,7 +35,10 @@ export function resolveTopicId(
   return matched ? matched.id : fallback;
 }
 
-export function parseHash(hash: string, tracks: Track[]): HashRouteState {
+export function parseHash(
+  hash: string,
+  tracks: readonly TrackNavigationMeta[]
+): HashRouteState {
   const defaultTrack = tracks[0];
   const defaultTrackId = defaultTrack?.id ?? '';
   const cleaned = hash.replace(/^#\/?/, '').trim();

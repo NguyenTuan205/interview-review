@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getTrackById, getTracks, validateTracks } from './trackRegistry';
+import {
+  getTrackById,
+  getTrackSummaries,
+  loadAllTracks,
+  loadTrackById,
+  validateTracks,
+} from './trackRegistry';
 import type { Track } from './types';
 
 const EXPECTED_CURATED_TRACKS = [
@@ -18,8 +24,11 @@ const MIN_NOTES_PER_TRACK = 10;
 const MIN_QUESTIONS_PER_TRACK = 30;
 
 describe('Track Registry & Content Dataset Integrity', () => {
-  it('loads registered Track JSON datasets ordered by metadata order', () => {
-    const tracks = getTracks();
+  it('exposes lightweight Track summaries matching lazy-loaded JSON datasets ordered by metadata order', async () => {
+    const summaries = getTrackSummaries();
+    const tracks = await loadAllTracks();
+
+    expect(summaries.length).toBe(tracks.length);
     expect(tracks.length).toBeGreaterThanOrEqual(EXPECTED_CURATED_TRACKS.length);
 
     for (let i = 1; i < tracks.length; i++) {
@@ -27,17 +36,27 @@ describe('Track Registry & Content Dataset Integrity', () => {
     }
 
     for (const expected of EXPECTED_CURATED_TRACKS) {
-      const track = getTrackById(expected.id);
+      const track = getTrackById(expected.id, tracks);
+      const summary = summaries.find((s) => s.id === expected.id);
       expect(track).toBeDefined();
+      expect(summary).toBeDefined();
       expect(track?.title).toBe(expected.title);
+      expect(summary?.noteCount).toBe(track?.studyNotes.length);
+      expect(summary?.questionIds).toEqual(track?.questions.map((q) => q.id));
       expect(track?.topics.length).toBeGreaterThanOrEqual(MIN_TOPICS_PER_TRACK);
       expect(track?.studyNotes.length).toBeGreaterThanOrEqual(MIN_NOTES_PER_TRACK);
       expect(track?.questions.length).toBeGreaterThanOrEqual(MIN_QUESTIONS_PER_TRACK);
     }
+
+    // Verify per-Track lazy loader returns cached instance on subsequent calls
+    const firstLoad = await loadTrackById('java-core');
+    const cachedLoad = await loadTrackById('java-core');
+    expect(firstLoad).toBeDefined();
+    expect(cachedLoad).toBe(firstLoad);
   });
 
-  it('validates all loaded Track datasets with zero schema or invariant errors', () => {
-    const tracks = getTracks();
+  it('validates all loaded Track datasets with zero schema or invariant errors', async () => {
+    const tracks = await loadAllTracks();
     const errors = validateTracks(tracks);
     expect(errors).toEqual([]);
 

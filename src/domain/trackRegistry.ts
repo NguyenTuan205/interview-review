@@ -1,20 +1,100 @@
-import { VALID_DIFFICULTY_TIERS, VALID_TRACK_ACCENTS, type Track } from './types';
+import { trackManifest } from 'virtual:tracks-manifest';
+import {
+  VALID_DIFFICULTY_TIERS,
+  VALID_TRACK_ACCENTS,
+  type Track,
+  type TrackSummary,
+} from './types';
 import { ALL_TOPICS_ID } from '../utils/hashNavigation';
 
-const trackModules = import.meta.glob<Track>('../data/tracks/*.json', {
-  eager: true,
+const trackLoaders = import.meta.glob<Track>('../data/tracks/*.json', {
+  eager: false,
   import: 'default',
 });
 
-const loadedTracks: Track[] = Object.values(trackModules).sort(
-  (a, b) => a.order - b.order
-);
-
-export function getTracks(): Track[] {
-  return loadedTracks;
+const loaderById = new Map<string, () => Promise<Track>>();
+for (const [modulePath, loader] of Object.entries(trackLoaders)) {
+  const match = modulePath.match(/\/([^/]+)\.json$/);
+  if (match?.[1]) {
+    loaderById.set(match[1], loader);
+  }
 }
 
-export function getTrackById(id: string, tracks: Track[] = loadedTracks): Track | undefined {
+const trackCache = new Map<string, Track>();
+const inFlightLoads = new Map<string, Promise<Track | undefined>>();
+
+export function getTrackSummaries(): TrackSummary[] {
+  return trackManifest;
+}
+
+export function toTrackSummary(track: Track): TrackSummary {
+  return {
+    id: track.id,
+    order: track.order,
+    title: track.title,
+    shortTitle: track.shortTitle,
+    subtitle: track.subtitle,
+    accent: track.accent,
+    topics: track.topics,
+    noteCount: track.studyNotes.length,
+    questionIds: track.questions.map((q) => q.id),
+  };
+}
+
+export function getCachedTrackById(id: string): Track | undefined {
+  return trackCache.get(id);
+}
+
+export async function loadTrackById(id: string): Promise<Track | undefined> {
+  const cached = trackCache.get(id);
+  if (cached) {
+    return cached;
+  }
+
+  const existingPromise = inFlightLoads.get(id);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const loader = loaderById.get(id);
+  if (!loader) {
+    return undefined;
+  }
+
+  const promise = loader()
+    .then((track) => {
+      if (track) {
+        trackCache.set(track.id, track);
+        if (track.id !== id) {
+          trackCache.set(id, track);
+        }
+      }
+      return track;
+    })
+    .finally(() => {
+      inFlightLoads.delete(id);
+    });
+
+  inFlightLoads.set(id, promise);
+  return promise;
+}
+
+export async function loadAllTracks(): Promise<Track[]> {
+  const ids =
+    trackManifest.length > 0
+      ? trackManifest.map((summary) => summary.id)
+      : Array.from(loaderById.keys());
+
+  const loaded = await Promise.all(ids.map((id) => loadTrackById(id)));
+  return loaded
+    .filter((track): track is Track => Boolean(track))
+    .sort((a, b) => a.order - b.order);
+}
+
+export function getTrackById(
+  id: string,
+  tracks: readonly Track[]
+): Track | undefined {
   return tracks.find((track) => track.id === id);
 }
 

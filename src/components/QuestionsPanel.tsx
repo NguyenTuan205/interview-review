@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Layers2, List, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Layers2, List, Loader2, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_FILTER_CRITERIA,
   filterQuestions,
@@ -21,6 +21,8 @@ interface QuestionsPanelProps {
   activeTopicId: string;
   masteryMap: MasteryMap;
   onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
+  isLoadingAllTracks?: boolean;
+  onRequestAllTracks?: () => void;
 }
 
 export function QuestionsPanel({
@@ -29,11 +31,19 @@ export function QuestionsPanel({
   activeTopicId,
   masteryMap,
   onUpdateMastery,
+  isLoadingAllTracks = false,
+  onRequestAllTracks,
 }: QuestionsPanelProps) {
   const [displayMode, setDisplayMode] = useState<QuestionDisplayMode>('flashcard');
   const [criteria, setCriteria] = useState<QuestionFilterCriteria>(
     DEFAULT_FILTER_CRITERIA
   );
+
+  useEffect(() => {
+    if (criteria.scope === 'all') {
+      onRequestAllTracks?.();
+    }
+  }, [criteria.scope, onRequestAllTracks]);
 
   const filteredEntries = useMemo(
     () =>
@@ -66,10 +76,21 @@ export function QuestionsPanel({
       />
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
-          {filteredEntries.length} câu hỏi phỏng vấn
-          {criteria.scope === 'all' ? ' (trên tất cả Tracks)' : ''}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
+            {filteredEntries.length} câu hỏi phỏng vấn
+            {criteria.scope === 'all' ? ' (trên tất cả Tracks)' : ''}
+          </p>
+          {criteria.scope === 'all' && isLoadingAllTracks && (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+            >
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Đang tải thêm Tracks...
+            </span>
+          )}
+        </div>
 
         <div
           aria-label="Kiểu hiển thị câu hỏi"

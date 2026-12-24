@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { toTrackSummary } from './domain/trackRegistry';
 import type { Track } from './domain/types';
 
 const mockTracks: Track[] = [
@@ -316,11 +317,13 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     expect(screen.getByText(/đã copy/i)).toBeInTheDocument();
   });
 
-  it('mounts against the real Java Core Track registry and formats inline bold/code text cleanly', async () => {
+  it('mounts against the real lazy-loaded Java Core Track registry and formats inline bold/code text cleanly', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Java Core' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Java Core' })
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
 
     expect(screen.getByText('this == obj').tagName).toBe('CODE');
@@ -474,5 +477,56 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     // Escape closes the guide modal
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('lazy-loads Tracks on demand with Skeleton UI, caches revisited Tracks, and hydrates unloaded Tracks for global search', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '';
+
+    const deferredResolvers = new Map<string, (track: Track | undefined) => void>();
+    const loadTrack = vi.fn((trackId: string) => {
+      return new Promise<Track | undefined>((resolve) => {
+        deferredResolvers.set(trackId, resolve);
+      });
+    });
+
+    const summaries = mockTracks.map(toTrackSummary);
+    render(<App trackSummaries={summaries} loadTrack={loadTrack} />);
+
+    // Landing Page renders immediately from metadata without loading any Track JSON
+    expect(screen.getByText(/Ôn tập phỏng vấn Intern bài bản/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /tiến độ.*0\/3/i })).toBeInTheDocument();
+    expect(loadTrack).not.toHaveBeenCalled();
+
+    // Enter Java Core -> shows Skeleton UI while loading
+    await user.click(screen.getByRole('button', { name: /bắt đầu ôn ngay/i }));
+    expect(loadTrack).toHaveBeenCalledWith('java-core');
+    expect(
+      screen.getByRole('status', { name: /đang tải nội dung track java core/i })
+    ).toBeInTheDocument();
+
+    // Resolve Java Core -> Flashcard Deck appears
+    deferredResolvers.get('java-core')?.(mockTracks[0]);
+    expect(await screen.findByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: /đang tải nội dung track/i })
+    ).not.toBeInTheDocument();
+
+    // Return to Landing Page and re-enter Java Core -> served from cache without calling loadTrack again
+    await user.click(screen.getByRole('button', { name: /về trang chủ interview review hub/i }));
+    await user.click(screen.getByRole('tab', { name: /Java Core/i }));
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(loadTrack).toHaveBeenCalledTimes(1);
+
+    // Switch search scope to "Tất cả Tracks" -> triggers loading Python Core in background
+    await user.click(screen.getByRole('button', { name: /tất cả tracks/i }));
+    expect(loadTrack).toHaveBeenCalledWith('python-core');
+    expect(screen.getByText(/đang tải thêm tracks/i)).toBeInTheDocument();
+
+    // Resolve Python Core -> global search finds Python question
+    deferredResolvers.get('python-core')?.(mockTracks[1]);
+    const searchInput = screen.getByRole('searchbox', { name: /tìm kiếm câu hỏi/i });
+    await user.type(searchInput, 'gil');
+    expect(await screen.findByText('GIL là gì?')).toBeInTheDocument();
   });
 });

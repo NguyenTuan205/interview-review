@@ -8,8 +8,11 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { calculateProgress, type ProgressStats } from '../domain/masteryStorage';
-import type { MasteryMap, Track, TrackAccent } from '../domain/types';
+import {
+  calculateProgressFromIds,
+  type ProgressStats,
+} from '../domain/masteryStorage';
+import type { MasteryMap, TrackAccent, TrackSummary } from '../domain/types';
 import type { TrackViewMode } from '../utils/hashNavigation';
 
 const ACCENT_DOT: Record<TrackAccent, string> = {
@@ -22,7 +25,7 @@ const ACCENT_DOT: Record<TrackAccent, string> = {
 };
 
 interface LandingPageProps {
-  tracks: Track[];
+  tracks: TrackSummary[];
   masteryMap: MasteryMap;
   overallStats: ProgressStats;
   onEnterTrack: (trackId: string, viewMode?: TrackViewMode) => void;
@@ -37,11 +40,11 @@ export function LandingPage({
   onOpenGuide,
 }: LandingPageProps) {
   const totalTopics = tracks.reduce((sum, track) => sum + track.topics.length, 0);
-  const totalNotes = tracks.reduce((sum, track) => sum + track.studyNotes.length, 0);
+  const totalNotes = tracks.reduce((sum, track) => sum + track.noteCount, 0);
 
   const recommendedTrack =
     tracks.find((track) => {
-      const stats = calculateProgress(track.questions, masteryMap);
+      const stats = calculateProgressFromIds(track.questionIds, masteryMap);
       return stats.mastered < stats.total;
     }) ?? tracks[0];
 
@@ -183,7 +186,7 @@ export function LandingPage({
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {tracks.map((track) => {
-            const stats = calculateProgress(track.questions, masteryMap);
+            const stats = calculateProgressFromIds(track.questionIds, masteryMap);
             return (
               <div
                 key={track.id}
@@ -207,7 +210,7 @@ export function LandingPage({
                   <div className="mt-3 flex items-center gap-2 text-[11px] text-neutral-500 dark:text-[#8b949e]">
                     <span>{track.topics.length} chủ đề</span>
                     <span>•</span>
-                    <span>{track.questions.length} câu hỏi</span>
+                    <span>{track.questionIds.length} câu hỏi</span>
                   </div>
 
                   <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/90 dark:bg-[#22272e]">

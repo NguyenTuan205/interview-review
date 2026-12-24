@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronRight,
@@ -6,11 +6,17 @@ import {
   Code2,
   HelpCircle,
   Moon,
+  RotateCcw,
   Sun,
 } from 'lucide-react';
-import { getTracks } from './domain/trackRegistry';
 import {
-  calculateProgress,
+  getCachedTrackById,
+  getTrackSummaries,
+  loadTrackById,
+  toTrackSummary,
+} from './domain/trackRegistry';
+import {
+  calculateProgressFromIds,
   loadMasteryMap,
   saveMasteryMap,
   setQuestionMastery,
@@ -20,6 +26,7 @@ import type {
   MasteryStatus,
   Track,
   TrackAccent,
+  TrackSummary,
 } from './domain/types';
 import { StudyNotesPanel } from './components/StudyNotesPanel';
 import { QuestionsPanel } from './components/QuestionsPanel';
@@ -27,6 +34,7 @@ import { TopicSidebar } from './components/TopicSidebar';
 import { ProgressMenu } from './components/ProgressMenu';
 import { UserGuideModal } from './components/UserGuideModal';
 import { LandingPage } from './components/LandingPage';
+import { TrackWorkspaceSkeleton } from './components/TrackWorkspaceSkeleton';
 import {
   formatHash,
   HOME_HASH,
@@ -46,14 +54,103 @@ const ACCENT_INDICATOR: Record<TrackAccent, string> = {
 };
 
 interface AppProps {
+  /** Optional synchronous tracks injection (used by integration tests). */
   tracks?: Track[];
+  /** Optional lightweight summaries injection (used by lazy-load tests). */
+  trackSummaries?: TrackSummary[];
+  /** Optional async track loader override (used by lazy-load tests). */
+  loadTrack?: (trackId: string) => Promise<Track | undefined>;
 }
 
-export default function App({ tracks = getTracks() }: AppProps) {
+export default function App({
+  tracks: injectedTracks,
+  trackSummaries: injectedSummaries,
+  loadTrack = loadTrackById,
+}: AppProps) {
+  const summaries = useMemo<TrackSummary[]>(() => {
+    if (injectedTracks) {
+      return injectedTracks.map(toTrackSummary);
+    }
+    return injectedSummaries ?? getTrackSummaries();
+  }, [injectedTracks, injectedSummaries]);
+
+  const [loadedTrackMap, setLoadedTrackMap] = useState<Record<string, Track>>(
+    () => {
+      const initial: Record<string, Track> = {};
+      if (injectedTracks) {
+        for (const track of injectedTracks) {
+          initial[track.id] = track;
+        }
+        return initial;
+      }
+      if (!injectedSummaries) {
+        for (const summary of getTrackSummaries()) {
+          const cached = getCachedTrackById(summary.id);
+          if (cached) {
+            initial[summary.id] = cached;
+          }
+        }
+      }
+      return initial;
+    }
+  );
+
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
-  const [route, setRoute] = useState(() => parseHash(window.location.hash, tracks));
-  const [masteryMap, setMasteryMap] = useState<MasteryMap>(() => loadMasteryMap());
+  const [route, setRoute] = useState(() =>
+    parseHash(window.location.hash, summaries)
+  );
+  const [masteryMap, setMasteryMap] = useState<MasteryMap>(() =>
+    loadMasteryMap()
+  );
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [loadErrorTrackId, setLoadErrorTrackId] = useState<string | null>(null);
+  const [isLoadingAllTracks, setIsLoadingAllTracks] = useState(false);
+
+  const loadedTrackMapRef = useRef(loadedTrackMap);
+  loadedTrackMapRef.current = loadedTrackMap;
+
+  const ensureTrackLoaded = useCallback(
+    async (trackId: string): Promise<Track | undefined> => {
+      if (!trackId) return undefined;
+      const existing = loadedTrackMapRef.current[trackId];
+      if (existing) {
+        setLoadErrorTrackId((prev) => (prev === trackId ? null : prev));
+        return existing;
+      }
+
+      try {
+        const loaded = await loadTrack(trackId);
+        if (loaded) {
+          setLoadedTrackMap((prev) =>
+            prev[loaded.id] ? prev : { ...prev, [loaded.id]: loaded }
+          );
+          setLoadErrorTrackId((prev) => (prev === trackId ? null : prev));
+        } else {
+          setLoadErrorTrackId(trackId);
+        }
+        return loaded;
+      } catch {
+        setLoadErrorTrackId(trackId);
+        return undefined;
+      }
+    },
+    [loadTrack]
+  );
+
+  const ensureAllTracksLoaded = useCallback(() => {
+    const missingIds = summaries
+      .map((summary) => summary.id)
+      .filter((id) => !loadedTrackMapRef.current[id]);
+
+    if (missingIds.length === 0) return;
+
+    setIsLoadingAllTracks(true);
+    void Promise.all(missingIds.map((id) => ensureTrackLoaded(id))).finally(
+      () => {
+        setIsLoadingAllTracks(false);
+      }
+    );
+  }, [summaries, ensureTrackLoaded]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -65,37 +162,59 @@ export default function App({ tracks = getTracks() }: AppProps) {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setRoute(parseHash(window.location.hash, tracks));
+      setRoute(parseHash(window.location.hash, summaries));
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [tracks]);
+  }, [summaries]);
 
-  const activeTrack =
-    tracks.find((track) => track.id === route.trackId) ?? tracks[0];
+  const activeSummary =
+    summaries.find((summary) => summary.id === route.trackId) ?? summaries[0];
 
-  const allQuestions = useMemo(
-    () => tracks.flatMap((track) => track.questions),
-    [tracks]
+  useEffect(() => {
+    if (route.page !== 'track' || !activeSummary) return;
+    if (loadedTrackMap[activeSummary.id]) return;
+    void ensureTrackLoaded(activeSummary.id);
+  }, [route.page, activeSummary, loadedTrackMap, ensureTrackLoaded]);
+
+  const activeTrack = activeSummary ? loadedTrackMap[activeSummary.id] : undefined;
+
+  const loadedTracksList = useMemo(
+    () =>
+      summaries
+        .map((summary) => loadedTrackMap[summary.id])
+        .filter((track): track is Track => Boolean(track)),
+    [summaries, loadedTrackMap]
+  );
+
+  const allQuestionIds = useMemo(
+    () => summaries.flatMap((summary) => summary.questionIds),
+    [summaries]
   );
 
   const overallStats = useMemo(
-    () => calculateProgress(allQuestions, masteryMap),
-    [allQuestions, masteryMap]
+    () => calculateProgressFromIds(allQuestionIds, masteryMap),
+    [allQuestionIds, masteryMap]
   );
 
   const activeTrackStats = useMemo(
-    () => calculateProgress(activeTrack?.questions ?? [], masteryMap),
-    [activeTrack, masteryMap]
+    () =>
+      calculateProgressFromIds(activeSummary?.questionIds ?? [], masteryMap),
+    [activeSummary, masteryMap]
   );
 
   function updateMastery(questionId: string, status: MasteryStatus) {
     setMasteryMap((prev) => setQuestionMastery(prev, questionId, status));
   }
 
-  function navigateTo(trackId: string, viewMode: TrackViewMode, topicId?: string) {
-    const targetTrack = tracks.find((t) => t.id === trackId) ?? tracks[0];
-    const resolvedTopic = resolveTopicId(targetTrack, viewMode, topicId);
+  function navigateTo(
+    trackId: string,
+    viewMode: TrackViewMode,
+    topicId?: string
+  ) {
+    const targetSummary =
+      summaries.find((t) => t.id === trackId) ?? summaries[0];
+    const resolvedTopic = resolveTopicId(targetSummary, viewMode, topicId);
     window.location.hash = formatHash(trackId, viewMode, resolvedTopic);
     setRoute({ page: 'track', trackId, viewMode, topicId: resolvedTopic });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -112,20 +231,20 @@ export default function App({ tracks = getTracks() }: AppProps) {
   }
 
   function selectViewMode(viewMode: TrackViewMode) {
-    if (!activeTrack) return;
-    navigateTo(activeTrack.id, viewMode, route.topicId);
+    if (!activeSummary) return;
+    navigateTo(activeSummary.id, viewMode, route.topicId);
   }
 
   function selectTopic(topicId: string) {
-    if (!activeTrack) return;
-    navigateTo(activeTrack.id, route.viewMode, topicId);
+    if (!activeSummary) return;
+    navigateTo(activeSummary.id, route.viewMode, topicId);
   }
 
   function toggleTheme() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }
 
-  if (!activeTrack) {
+  if (!activeSummary) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6 text-neutral-500">
         Chưa có Track nào được cấu hình.
@@ -133,21 +252,21 @@ export default function App({ tracks = getTracks() }: AppProps) {
     );
   }
 
-  const activeTopicIndex = activeTrack.topics.findIndex(
+  const activeTopicIndex = activeSummary.topics.findIndex(
     (t) => t.id === route.topicId
   );
   const activeTopic =
-    activeTopicIndex >= 0 ? activeTrack.topics[activeTopicIndex] : undefined;
+    activeTopicIndex >= 0 ? activeSummary.topics[activeTopicIndex] : undefined;
   const prevTopic =
-    activeTopicIndex > 0 ? activeTrack.topics[activeTopicIndex - 1] : undefined;
+    activeTopicIndex > 0 ? activeSummary.topics[activeTopicIndex - 1] : undefined;
   const nextTopic =
-    activeTopicIndex >= 0 && activeTopicIndex < activeTrack.topics.length - 1
-      ? activeTrack.topics[activeTopicIndex + 1]
+    activeTopicIndex >= 0 && activeTopicIndex < activeSummary.topics.length - 1
+      ? activeSummary.topics[activeTopicIndex + 1]
       : undefined;
 
-  const visibleNotes = activeTrack.studyNotes.filter(
-    (note) => note.topicId === route.topicId
-  );
+  const visibleNotes = activeTrack
+    ? activeTrack.studyNotes.filter((note) => note.topicId === route.topicId)
+    : [];
 
   return (
     <div className="min-h-screen bg-[#f7f9f8] text-neutral-900 transition-colors dark:bg-[#111315] dark:text-[#edf0f3]">
@@ -220,8 +339,9 @@ export default function App({ tracks = getTracks() }: AppProps) {
           className="mx-auto max-w-6xl overflow-x-auto px-4 sm:px-6"
         >
           <div role="tablist" className="flex items-center gap-1">
-            {tracks.map((track) => {
-              const isActive = route.page === 'track' && track.id === activeTrack.id;
+            {summaries.map((track) => {
+              const isActive =
+                route.page === 'track' && track.id === activeSummary.id;
               return (
                 <button
                   key={track.id}
@@ -249,7 +369,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
 
       {route.page === 'home' ? (
         <LandingPage
-          tracks={tracks}
+          tracks={summaries}
           masteryMap={masteryMap}
           overallStats={overallStats}
           onEnterTrack={(trackId, viewMode = 'questions') =>
@@ -257,6 +377,33 @@ export default function App({ tracks = getTracks() }: AppProps) {
           }
           onOpenGuide={() => setIsGuideOpen(true)}
         />
+      ) : !activeTrack ? (
+        loadErrorTrackId === activeSummary.id ? (
+          <div className="mx-auto max-w-xl px-4 py-16 text-center">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-8 dark:border-[#2a2f36] dark:bg-[#1a1d21]">
+              <p className="text-sm font-medium text-neutral-700 dark:text-[#d0d7de]">
+                Không thể tải dữ liệu cho Track {activeSummary.title}. Vui lòng kiểm
+                tra kết nối mạng và thử lại.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadErrorTrackId(null);
+                  void ensureTrackLoaded(activeSummary.id);
+                }}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-[#0c1410]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Thử tải lại</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <TrackWorkspaceSkeleton
+            trackTitle={activeSummary.title}
+            viewMode={route.viewMode}
+          />
+        )
       ) : (
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           <div className="lg:flex lg:items-start lg:gap-10">
@@ -333,8 +480,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                     />
                   </div>
                   <span className="shrink-0 font-mono text-xs text-neutral-500 dark:text-[#8b949e]">
-                    Đã nắm {activeTrackStats.mastered} / {activeTrackStats.total} câu (
-                    {activeTrackStats.percent}%)
+                    Đã nắm {activeTrackStats.mastered} / {activeTrackStats.total}{' '}
+                    câu ({activeTrackStats.percent}%)
                   </span>
                 </div>
               </div>
@@ -348,11 +495,13 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 />
               ) : (
                 <QuestionsPanel
-                  tracks={tracks}
+                  tracks={loadedTracksList}
                   activeTrackId={activeTrack.id}
                   activeTopicId={route.topicId}
                   masteryMap={masteryMap}
                   onUpdateMastery={updateMastery}
+                  isLoadingAllTracks={isLoadingAllTracks}
+                  onRequestAllTracks={ensureAllTracksLoaded}
                 />
               )}
             </main>
@@ -363,8 +512,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
       <UserGuideModal
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
-        totalTracks={tracks.length}
-        totalQuestions={allQuestions.length}
+        totalTracks={summaries.length}
+        totalQuestions={allQuestionIds.length}
       />
     </div>
   );
