@@ -16,19 +16,15 @@ export function resolveTopicId(
   requestedTopicId?: string
 ): string {
   if (!track) return ALL_TOPICS_ID;
-  const firstTopicId = track.topics[0]?.id ?? ALL_TOPICS_ID;
-
-  if (viewMode === 'notes') {
-    const matched = track.topics.find((t) => t.id === requestedTopicId);
-    return matched ? matched.id : firstTopicId;
-  }
+  const fallback =
+    viewMode === 'notes' ? (track.topics[0]?.id ?? ALL_TOPICS_ID) : ALL_TOPICS_ID;
 
   if (!requestedTopicId || requestedTopicId === ALL_TOPICS_ID) {
-    return ALL_TOPICS_ID;
+    return fallback;
   }
 
   const matched = track.topics.find((t) => t.id === requestedTopicId);
-  return matched ? matched.id : ALL_TOPICS_ID;
+  return matched ? matched.id : fallback;
 }
 
 export function parseHash(hash: string, tracks: Track[]): HashRouteState {

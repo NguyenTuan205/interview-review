@@ -182,6 +182,20 @@ describe('App Shell, 2-Column Topic Layout & Docs Reading', () => {
     expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
   });
 
+  it('preserves Study Notes Topic selection across reload and supports mobile Topic drawer toggle', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#java-core/notes/collections';
+    render(<App tracks={mockTracks} />);
+
+    expect(screen.getByText('HashMap Internals')).toBeInTheDocument();
+    expect(screen.queryByText('Equals vs ==')).not.toBeInTheDocument();
+
+    const mobileToggle = screen.getByRole('button', { name: /Chủ đề:/i });
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(mobileToggle);
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('switches Tracks cleanly via tabs and updates URL hash', async () => {
     const user = userEvent.setup();
     render(<App tracks={mockTracks} />);

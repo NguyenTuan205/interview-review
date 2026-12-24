@@ -1,4 +1,5 @@
 import { VALID_DIFFICULTY_TIERS, VALID_TRACK_ACCENTS, type Track } from './types';
+import { ALL_TOPICS_ID } from '../utils/hashNavigation';
 
 const trackModules = import.meta.glob<Track>('../data/tracks/*.json', {
   eager: true,
@@ -55,6 +56,10 @@ export function validateTracks(tracks: Track[]): string[] {
       continue;
     }
 
+    if (track.id.includes('/')) {
+      errors.push(`Track "${track.id}" id must not contain "/"`);
+    }
+
     if (typeof track.order !== 'number' || Number.isNaN(track.order)) {
       errors.push(`Track "${track.id}" missing valid numeric order`);
     }
@@ -68,11 +73,19 @@ export function validateTracks(tracks: Track[]): string[] {
     }
 
     const validTopicIds = new Set<string>();
-    if (!Array.isArray(track.topics) || track.topics.length === 0) {
+    const hasTopicsArray = Array.isArray(track.topics) && track.topics.length > 0;
+    if (!hasTopicsArray) {
       errors.push(`Track "${track.id}" missing topics array`);
     } else {
       for (const topic of track.topics) {
-        checkUniqueId(topic?.id, validTopicIds, 'topic', errors);
+        if (topic?.id === ALL_TOPICS_ID) {
+          errors.push(`Topic in "${track.id}" uses reserved id "${ALL_TOPICS_ID}"`);
+        } else if (topic?.id?.includes('/')) {
+          errors.push(`Topic "${topic.id}" in "${track.id}" id must not contain "/"`);
+        } else {
+          checkUniqueId(topic?.id, validTopicIds, 'topic', errors);
+        }
+
         if (!topic?.title?.trim()) {
           errors.push(`Topic "${topic?.id ?? 'unknown'}" in "${track.id}" missing title`);
         }
@@ -84,7 +97,7 @@ export function validateTracks(tracks: Track[]): string[] {
     } else {
       for (const note of track.studyNotes) {
         checkUniqueId(note?.id, seenNoteIds, 'studyNote', errors);
-        if (!note?.topicId?.trim() || (validTopicIds.size > 0 && !validTopicIds.has(note.topicId))) {
+        if (!note?.topicId?.trim() || (hasTopicsArray && !validTopicIds.has(note.topicId))) {
           errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" references unknown topicId "${String(note?.topicId)}"`);
         }
         if (!note?.title?.trim() || !note?.summary?.trim()) {
@@ -102,7 +115,7 @@ export function validateTracks(tracks: Track[]): string[] {
       for (const q of track.questions) {
         checkUniqueId(q?.id, seenQuestionIds, 'question', errors);
 
-        if (!q?.topicId?.trim() || (validTopicIds.size > 0 && !validTopicIds.has(q.topicId))) {
+        if (!q?.topicId?.trim() || (hasTopicsArray && !validTopicIds.has(q.topicId))) {
           errors.push(`Question "${q?.id ?? 'unknown'}" in "${track.id}" references unknown topicId "${String(q?.topicId)}"`);
         }
 

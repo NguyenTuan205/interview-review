@@ -1,7 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, Layers } from 'lucide-react';
 import type { Track } from '../domain/types';
 import { ALL_TOPICS_ID, type TrackViewMode } from '../utils/hashNavigation';
+
+interface TopicNavItemProps {
+  label: string;
+  indexLabel?: string;
+  count: number;
+  isActive: boolean;
+  onClick: () => void;
+}
+
+function TopicNavItem({
+  label,
+  indexLabel,
+  count,
+  isActive,
+  onClick,
+}: TopicNavItemProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={isActive ? 'page' : undefined}
+      className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+        isActive
+          ? 'bg-indigo-500/10 font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
+          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
+      }`}
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        {indexLabel && (
+          <span
+            className={`font-mono text-[11px] ${
+              isActive
+                ? 'text-indigo-500 dark:text-indigo-400'
+                : 'text-slate-400 dark:text-slate-600'
+            }`}
+          >
+            {indexLabel}
+          </span>
+        )}
+        <span className="truncate">{label}</span>
+      </span>
+      <span
+        className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+          isActive
+            ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+            : 'bg-slate-100 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400'
+        }`}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
 
 interface TopicSidebarProps {
   track: Track;
@@ -17,6 +70,10 @@ export function TopicSidebar({
   onSelectTopic,
 }: TopicSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [track.id, viewMode]);
 
   const countByTopic = (topicId: string): number => {
     if (viewMode === 'notes') {
@@ -38,75 +95,29 @@ export function TopicSidebar({
   const topicListContent = (
     <div className="space-y-1">
       {viewMode === 'questions' && (
-        <button
-          type="button"
+        <TopicNavItem
+          label="Tất cả chủ đề"
+          count={track.questions.length}
+          isActive={activeTopicId === ALL_TOPICS_ID}
           onClick={() => handleSelect(ALL_TOPICS_ID)}
-          aria-current={activeTopicId === ALL_TOPICS_ID ? 'page' : undefined}
-          className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
-            activeTopicId === ALL_TOPICS_ID
-              ? 'bg-indigo-500/10 font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <span className="truncate">Tất cả chủ đề</span>
-          <span
-            className={`ml-2 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
-              activeTopicId === ALL_TOPICS_ID
-                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                : 'bg-slate-100 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400'
-            }`}
-          >
-            {track.questions.length}
-          </span>
-        </button>
+        />
       )}
 
-      {track.topics.map((topic, idx) => {
-        const isActive = topic.id === activeTopicId;
-        const count = countByTopic(topic.id);
-
-        return (
-          <button
-            key={topic.id}
-            type="button"
-            onClick={() => handleSelect(topic.id)}
-            aria-current={isActive ? 'page' : undefined}
-            className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
-              isActive
-                ? 'bg-indigo-500/10 font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                className={`font-mono text-[11px] ${
-                  isActive
-                    ? 'text-indigo-500 dark:text-indigo-400'
-                    : 'text-slate-400 dark:text-slate-600'
-                }`}
-              >
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <span className="truncate">{topic.title}</span>
-            </span>
-            <span
-              className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
-                isActive
-                  ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400'
-              }`}
-            >
-              {count}
-            </span>
-          </button>
-        );
-      })}
+      {track.topics.map((topic, idx) => (
+        <TopicNavItem
+          key={topic.id}
+          label={topic.title}
+          indexLabel={String(idx + 1).padStart(2, '0')}
+          count={countByTopic(topic.id)}
+          isActive={topic.id === activeTopicId}
+          onClick={() => handleSelect(topic.id)}
+        />
+      ))}
     </div>
   );
 
   return (
     <>
-      {/* Mobile compact Topic selector */}
       <div className="mb-5 lg:hidden">
         <button
           type="button"
@@ -133,7 +144,6 @@ export function TopicSidebar({
         )}
       </div>
 
-      {/* Desktop sticky sidebar */}
       <aside className="hidden w-64 shrink-0 lg:block">
         <nav
           aria-label="Chủ đề lý thuyết"

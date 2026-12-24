@@ -93,4 +93,27 @@ describe('Track Registry & Content Dataset Integrity', () => {
     expect(errors.some((e) => e.includes('missing studyNotes array'))).toBe(true);
     expect(errors.some((e) => e.includes('missing questions array'))).toBe(true);
   });
+
+  it('rejects duplicate topic IDs, missing topic titles, and reserved "all" topic ID', () => {
+    const badTopicsTrack = {
+      id: 'bad-topics',
+      order: 50,
+      title: 'Bad Topics',
+      shortTitle: 'Bad',
+      subtitle: 'Test',
+      accent: 'sky',
+      topics: [
+        { id: 'all', title: 'Reserved' },
+        { id: 'dup-t', title: 'First' },
+        { id: 'dup-t', title: '' },
+      ],
+      studyNotes: [],
+      questions: [],
+    } as unknown as Track;
+
+    const errors = validateTracks([badTopicsTrack]);
+    expect(errors.some((e) => e.includes('reserved id "all"'))).toBe(true);
+    expect(errors.some((e) => e.includes('Duplicate topic id: dup-t'))).toBe(true);
+    expect(errors.some((e) => e.includes('missing title'))).toBe(true);
+  });
 });
