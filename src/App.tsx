@@ -103,34 +103,70 @@ export default function App({
     loadMasteryMap()
   );
   const [isGuideOpen, setIsGuideOpen] = useState(false);
-  const [loadErrorTrackId, setLoadErrorTrackId] = useState<string | null>(null);
+  const [failedTrackIds, setFailedTrackIds] = useState<Record<string, boolean>>({});
   const [isLoadingAllTracks, setIsLoadingAllTracks] = useState(false);
 
+  const isMountedRef = useRef(true);
   const loadedTrackMapRef = useRef(loadedTrackMap);
-  loadedTrackMapRef.current = loadedTrackMap;
+  const inFlightBatchRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    loadedTrackMapRef.current = loadedTrackMap;
+  }, [loadedTrackMap]);
 
   const ensureTrackLoaded = useCallback(
-    async (trackId: string): Promise<Track | undefined> => {
+    async (
+      trackId: string,
+      options?: { markActiveError?: boolean }
+    ): Promise<Track | undefined> => {
       if (!trackId) return undefined;
       const existing = loadedTrackMapRef.current[trackId];
       if (existing) {
-        setLoadErrorTrackId((prev) => (prev === trackId ? null : prev));
         return existing;
+      }
+
+      const markError = options?.markActiveError ?? true;
+      if (markError) {
+        setFailedTrackIds((prev) => {
+          if (!prev[trackId]) return prev;
+          const next = { ...prev };
+          delete next[trackId];
+          return next;
+        });
       }
 
       try {
         const loaded = await loadTrack(trackId);
+        if (!isMountedRef.current) return loaded;
+
         if (loaded) {
-          setLoadedTrackMap((prev) =>
-            prev[loaded.id] ? prev : { ...prev, [loaded.id]: loaded }
-          );
-          setLoadErrorTrackId((prev) => (prev === trackId ? null : prev));
-        } else {
-          setLoadErrorTrackId(trackId);
+          setLoadedTrackMap((prev) => {
+            if (prev[trackId] && prev[loaded.id]) return prev;
+            const next = { ...prev, [trackId]: loaded, [loaded.id]: loaded };
+            loadedTrackMapRef.current = next;
+            return next;
+          });
+          setFailedTrackIds((prev) => {
+            if (!prev[trackId]) return prev;
+            const next = { ...prev };
+            delete next[trackId];
+            return next;
+          });
+        } else if (markError) {
+          setFailedTrackIds((prev) => ({ ...prev, [trackId]: true }));
         }
         return loaded;
       } catch {
-        setLoadErrorTrackId(trackId);
+        if (isMountedRef.current && markError) {
+          setFailedTrackIds((prev) => ({ ...prev, [trackId]: true }));
+        }
         return undefined;
       }
     },
@@ -144,12 +180,16 @@ export default function App({
 
     if (missingIds.length === 0) return;
 
+    inFlightBatchRef.current += 1;
     setIsLoadingAllTracks(true);
-    void Promise.all(missingIds.map((id) => ensureTrackLoaded(id))).finally(
-      () => {
+    void Promise.allSettled(
+      missingIds.map((id) => ensureTrackLoaded(id, { markActiveError: false }))
+    ).finally(() => {
+      inFlightBatchRef.current = Math.max(0, inFlightBatchRef.current - 1);
+      if (isMountedRef.current && inFlightBatchRef.current === 0) {
         setIsLoadingAllTracks(false);
       }
-    );
+    });
   }, [summaries, ensureTrackLoaded]);
 
   useEffect(() => {
@@ -173,9 +213,11 @@ export default function App({
 
   useEffect(() => {
     if (route.page !== 'track' || !activeSummary) return;
-    if (loadedTrackMap[activeSummary.id]) return;
-    void ensureTrackLoaded(activeSummary.id);
-  }, [route.page, activeSummary, loadedTrackMap, ensureTrackLoaded]);
+    if (loadedTrackMap[activeSummary.id] || failedTrackIds[activeSummary.id]) {
+      return;
+    }
+    void ensureTrackLoaded(activeSummary.id, { markActiveError: true });
+  }, [route.page, activeSummary, loadedTrackMap, failedTrackIds, ensureTrackLoaded]);
 
   const activeTrack = activeSummary ? loadedTrackMap[activeSummary.id] : undefined;
 
@@ -378,9 +420,12 @@ export default function App({
           onOpenGuide={() => setIsGuideOpen(true)}
         />
       ) : !activeTrack ? (
-        loadErrorTrackId === activeSummary.id ? (
+        failedTrackIds[activeSummary.id] ? (
           <div className="mx-auto max-w-xl px-4 py-16 text-center">
-            <div className="rounded-2xl border border-neutral-200 bg-white p-8 dark:border-[#2a2f36] dark:bg-[#1a1d21]">
+            <div
+              role="alert"
+              className="rounded-2xl border border-neutral-200 bg-white p-8 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+            >
               <p className="text-sm font-medium text-neutral-700 dark:text-[#d0d7de]">
                 Không thể tải dữ liệu cho Track {activeSummary.title}. Vui lòng kiểm
                 tra kết nối mạng và thử lại.
@@ -388,8 +433,9 @@ export default function App({
               <button
                 type="button"
                 onClick={() => {
-                  setLoadErrorTrackId(null);
-                  void ensureTrackLoaded(activeSummary.id);
+                  void ensureTrackLoaded(activeSummary.id, {
+                    markActiveError: true,
+                  });
                 }}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-[#0c1410]"
               >

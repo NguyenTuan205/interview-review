@@ -75,14 +75,11 @@ export interface Track {
   questions: InterviewQuestion[];
 }
 
-export interface TrackSummary {
-  id: string;
-  order: number;
-  title: string;
-  shortTitle: string;
-  subtitle: string;
-  accent: TrackAccent;
-  topics: Topic[];
+export interface TrackSummary
+  extends Pick<
+    Track,
+    'id' | 'order' | 'title' | 'shortTitle' | 'subtitle' | 'accent' | 'topics'
+  > {
   noteCount: number;
   questionIds: string[];
 }

@@ -15,6 +15,8 @@ function buildTrackManifestCode(): string {
     .filter((file) => file.endsWith('.json'))
     .sort();
 
+  const trackFileById: Record<string, string> = {};
+
   const summaries = files
     .map((file) => {
       const raw = fs.readFileSync(path.join(TRACKS_DIR, file), 'utf-8');
@@ -29,6 +31,8 @@ function buildTrackManifestCode(): string {
         studyNotes?: unknown[];
         questions?: { id: string }[];
       };
+
+      trackFileById[track.id] = file;
 
       return {
         id: track.id,
@@ -46,7 +50,21 @@ function buildTrackManifestCode(): string {
     })
     .sort((a, b) => a.order - b.order);
 
-  return `export const trackManifest = ${JSON.stringify(summaries)};`;
+  return [
+    `export const trackManifest = ${JSON.stringify(summaries)};`,
+    `export const trackFileById = ${JSON.stringify(trackFileById)};`,
+  ].join('\n');
+}
+
+function isTrackJsonFile(filePath: string): boolean {
+  const resolved = path.resolve(filePath);
+  const relative = path.relative(TRACKS_DIR, resolved);
+  return (
+    Boolean(relative) &&
+    !relative.startsWith('..') &&
+    !path.isAbsolute(relative) &&
+    resolved.endsWith('.json')
+  );
 }
 
 function tracksManifestPlugin(): Plugin {
@@ -67,7 +85,7 @@ function tracksManifestPlugin(): Plugin {
     configureServer(server) {
       server.watcher.add(TRACKS_DIR);
       const invalidate = (filePath: string) => {
-        if (!filePath.endsWith('.json')) return;
+        if (!isTrackJsonFile(filePath)) return;
         const mod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_MANIFEST_ID);
         if (mod) {
           server.moduleGraph.invalidateModule(mod);
@@ -88,13 +106,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/highlight.js')) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/highlight.js/')) {
             return 'vendor-hljs';
           }
-          if (id.includes('node_modules/lucide-react')) {
+          if (normalized.includes('/node_modules/lucide-react/')) {
             return 'vendor-icons';
           }
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(normalized)) {
             return 'vendor-react';
           }
         },

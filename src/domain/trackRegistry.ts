@@ -1,4 +1,4 @@
-import { trackManifest } from 'virtual:tracks-manifest';
+import { trackFileById, trackManifest } from 'virtual:tracks-manifest';
 import {
   VALID_DIFFICULTY_TIERS,
   VALID_TRACK_ACCENTS,
@@ -12,12 +12,22 @@ const trackLoaders = import.meta.glob<Track>('../data/tracks/*.json', {
   import: 'default',
 });
 
-const loaderById = new Map<string, () => Promise<Track>>();
+const loaderByFilename = new Map<string, () => Promise<Track>>();
+const loaderByStem = new Map<string, () => Promise<Track>>();
 for (const [modulePath, loader] of Object.entries(trackLoaders)) {
-  const match = modulePath.match(/\/([^/]+)\.json$/);
+  const match = modulePath.match(/\/([^/]+\.json)$/);
   if (match?.[1]) {
-    loaderById.set(match[1], loader);
+    loaderByFilename.set(match[1], loader);
+    loaderByStem.set(match[1].replace(/\.json$/, ''), loader);
   }
+}
+
+function getLoaderForTrackId(id: string): (() => Promise<Track>) | undefined {
+  const mappedFile = trackFileById[id];
+  if (mappedFile) {
+    return loaderByFilename.get(mappedFile);
+  }
+  return loaderByStem.get(id);
 }
 
 const trackCache = new Map<string, Track>();
@@ -56,7 +66,7 @@ export async function loadTrackById(id: string): Promise<Track | undefined> {
     return existingPromise;
   }
 
-  const loader = loaderById.get(id);
+  const loader = getLoaderForTrackId(id);
   if (!loader) {
     return undefined;
   }
@@ -83,12 +93,16 @@ export async function loadAllTracks(): Promise<Track[]> {
   const ids =
     trackManifest.length > 0
       ? trackManifest.map((summary) => summary.id)
-      : Array.from(loaderById.keys());
+      : Array.from(loaderByStem.keys());
 
-  const loaded = await Promise.all(ids.map((id) => loadTrackById(id)));
-  return loaded
-    .filter((track): track is Track => Boolean(track))
-    .sort((a, b) => a.order - b.order);
+  const settled = await Promise.allSettled(ids.map((id) => loadTrackById(id)));
+  const loaded: Track[] = [];
+  for (const result of settled) {
+    if (result.status === 'fulfilled' && result.value) {
+      loaded.push(result.value);
+    }
+  }
+  return loaded.sort((a, b) => a.order - b.order);
 }
 
 export function getTrackById(

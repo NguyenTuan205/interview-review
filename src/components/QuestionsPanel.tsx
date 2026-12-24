@@ -86,7 +86,7 @@ export function QuestionsPanel({
               role="status"
               className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
             >
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
               Đang tải thêm Tracks...
             </span>
           )}
@@ -127,20 +127,32 @@ export function QuestionsPanel({
 
       {filteredEntries.length === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center dark:border-[#2a2f36]">
-          <p className="text-sm text-neutral-500 dark:text-[#8b949e]">
-            {isFiltered
-              ? 'Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.'
-              : 'Chủ đề này chưa có câu hỏi phỏng vấn nào.'}
-          </p>
-          {isFiltered && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300"
+          {criteria.scope === 'all' && isLoadingAllTracks ? (
+            <p
+              role="status"
+              className="inline-flex items-center gap-2 text-sm text-neutral-500 dark:text-[#8b949e]"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Xóa bộ lọc</span>
-            </button>
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-emerald-500" />
+              <span>Đang tải và tìm kiếm trên các Track còn lại...</span>
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-neutral-500 dark:text-[#8b949e]">
+                {isFiltered
+                  ? 'Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.'
+                  : 'Chủ đề này chưa có câu hỏi phỏng vấn nào.'}
+              </p>
+              {isFiltered && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Xóa bộ lọc</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       ) : displayMode === 'flashcard' ? (

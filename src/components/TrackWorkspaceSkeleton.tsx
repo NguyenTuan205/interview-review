@@ -20,9 +20,14 @@ export function TrackWorkspaceSkeleton({
       }
       className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8"
     >
-      <div className="lg:flex lg:items-start lg:gap-10">
-        {/* Sidebar skeleton (desktop) */}
-        <aside className="hidden w-64 shrink-0 space-y-3 lg:block">
+      <div aria-hidden="true" className="lg:flex lg:items-start lg:gap-10">
+        {/* Mobile topic selector skeleton */}
+        <div className="mb-5 lg:hidden">
+          <div className="h-11 w-full animate-pulse rounded-xl border border-neutral-200/80 bg-white dark:border-[#262b32] dark:bg-[#1a1d21]" />
+        </div>
+
+        {/* Desktop sidebar skeleton */}
+        <div className="hidden w-64 shrink-0 space-y-3 lg:block">
           <div className="h-4 w-28 animate-pulse rounded bg-neutral-200 dark:bg-[#232830]" />
           <div className="space-y-2 pt-1">
             {Array.from({ length: 6 }).map((_, idx) => (
@@ -32,10 +37,10 @@ export function TrackWorkspaceSkeleton({
               />
             ))}
           </div>
-        </aside>
+        </div>
 
         {/* Main workspace skeleton */}
-        <main className="min-w-0 flex-1 max-w-3xl">
+        <div className="min-w-0 flex-1 max-w-3xl">
           <div className="mb-7 space-y-4 border-b border-neutral-200/80 pb-6 dark:border-[#262b32]">
             <div className="h-3.5 w-44 animate-pulse rounded bg-neutral-200 dark:bg-[#232830]" />
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -82,12 +87,12 @@ export function TrackWorkspaceSkeleton({
               </div>
             </div>
           )}
-
-          <span className="sr-only">
-            Đang tải dữ liệu {trackTitle ?? 'Track'}...
-          </span>
-        </main>
+        </div>
       </div>
+
+      <span className="sr-only">
+        Đang tải dữ liệu {trackTitle ?? 'Track'}...
+      </span>
     </div>
   );
 }
