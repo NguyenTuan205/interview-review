@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type { Track } from './domain/types';
 
@@ -116,6 +116,30 @@ const mockTracks: Track[] = [
 ];
 
 describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
+  beforeEach(() => {
+    window.location.hash = '#java-core/questions/all';
+  });
+
+  it('renders Landing Page on root URL and navigates back to Landing Page when clicking header brand logo', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '';
+    render(<App tracks={mockTracks} />);
+
+    // Landing Page hero & Track catalog render by default
+    expect(screen.getByText(/Ôn tập phỏng vấn Intern bài bản/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /bắt đầu ôn ngay/i })).toBeInTheDocument();
+
+    // Enter a Track directly from Landing Page CTA
+    await user.click(screen.getByRole('button', { name: /bắt đầu ôn ngay/i }));
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#java-core/questions/all');
+
+    // Click brand logo in header -> returns to Landing Page (#home)
+    await user.click(screen.getByRole('button', { name: /về trang chủ interview review hub/i }));
+    expect(screen.getByText(/Ôn tập phỏng vấn Intern bài bản/i)).toBeInTheDocument();
+    expect(window.location.hash).toBe('#home');
+  });
+
   it('renders Interview Questions as a Flashcard Deck by default, hiding answers until flipped via button or Space', async () => {
     const user = userEvent.setup();
     render(<App tracks={mockTracks} />);

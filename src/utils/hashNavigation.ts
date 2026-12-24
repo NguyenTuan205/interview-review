@@ -1,10 +1,13 @@
 import type { Track } from '../domain/types';
 
 export type TrackViewMode = 'questions' | 'notes';
+export type AppPage = 'home' | 'track';
 
 export const ALL_TOPICS_ID = 'all';
+export const HOME_HASH = '#home';
 
 export interface HashRouteState {
+  page: AppPage;
   trackId: string;
   viewMode: TrackViewMode;
   topicId: string;
@@ -32,8 +35,9 @@ export function parseHash(hash: string, tracks: Track[]): HashRouteState {
   const defaultTrackId = defaultTrack?.id ?? '';
   const cleaned = hash.replace(/^#\/?/, '').trim();
 
-  if (!cleaned) {
+  if (!cleaned || cleaned === 'home') {
     return {
+      page: 'home',
       trackId: defaultTrackId,
       viewMode: 'questions',
       topicId: resolveTopicId(defaultTrack, 'questions', ALL_TOPICS_ID),
@@ -46,7 +50,7 @@ export function parseHash(hash: string, tracks: Track[]): HashRouteState {
   const viewMode: TrackViewMode = rawViewMode === 'notes' ? 'notes' : 'questions';
   const topicId = resolveTopicId(matchedTrack, viewMode, rawTopicId);
 
-  return { trackId, viewMode, topicId };
+  return { page: 'track', trackId, viewMode, topicId };
 }
 
 export function formatHash(
