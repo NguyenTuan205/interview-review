@@ -71,8 +71,8 @@ const sampleTracks: Track[] = [
 ];
 
 describe('Question Search & Multi-Filter Engine', () => {
-  it('normalizes Vietnamese diacritics and đ/Đ cleanly for search', () => {
-    expect(normalizeSearchText('Phân biệt Đa luồng & Địa chỉ')).toBe(
+  it('normalizes Vietnamese diacritics, đ/Đ, and extra whitespace cleanly for search', () => {
+    expect(normalizeSearchText('  Phân   biệt   Đa luồng & Địa chỉ  ')).toBe(
       'phan biet da luong & dia chi'
     );
   });
@@ -104,9 +104,11 @@ describe('Question Search & Multi-Filter Engine', () => {
 
     const unmastered = filterQuestions(sampleTracks, 'java-core', 'all', mastery, {
       ...DEFAULT_FILTER_CRITERIA,
+      scope: 'all',
       mastery: 'unmastered',
     });
-    expect(unmastered.map((e) => e.question.id)).toEqual(['j-2']);
+    // Includes both Đang ôn (j-2) and Chưa biết (p-1), excludes Đã nắm (j-1)
+    expect(unmastered.map((e) => e.question.id)).toEqual(['j-2', 'p-1']);
 
     const combined = filterQuestions(sampleTracks, 'java-core', 'all', mastery, {
       query: 'bucket',

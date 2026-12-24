@@ -7,7 +7,10 @@ import {
   RotateCcw,
   Shuffle,
 } from 'lucide-react';
-import type { FilteredQuestionEntry } from '../domain/questionFilter';
+import {
+  formatEntryContextLabel,
+  type FilteredQuestionEntry,
+} from '../domain/questionFilter';
 import type { MasteryMap, MasteryStatus } from '../domain/types';
 import { getQuestionMastery } from '../domain/masteryStorage';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
@@ -40,20 +43,34 @@ export function FlashcardDeck({
   const [isFlipped, setIsFlipped] = useState(false);
   const [isShuffled, setIsShuffled] = useState(false);
 
-  const total = deck.length;
-  const currentEntry = deck[currentIndex];
+  // Reconcile deck when entries shrink/change in-place (e.g., marking a card Đã nắm in unmastered mode)
+  // without losing shuffle order or jumping back to card 1.
+  const entryById = new Map(entries.map((entry) => [entry.question.id, entry]));
+  const activeDeck = deck
+    .map((item) => entryById.get(item.question.id))
+    .filter((item): item is FilteredQuestionEntry => Boolean(item));
+  const activeDeckIds = new Set(activeDeck.map((item) => item.question.id));
+  for (const entry of entries) {
+    if (!activeDeckIds.has(entry.question.id)) {
+      activeDeck.push(entry);
+    }
+  }
+
+  const total = activeDeck.length;
+  const safeIndex = total > 0 ? Math.min(currentIndex, total - 1) : 0;
+  const currentEntry = activeDeck[safeIndex];
 
   const goPrev = useCallback(() => {
-    if (currentIndex <= 0) return;
-    setCurrentIndex(currentIndex - 1);
+    if (safeIndex <= 0) return;
+    setCurrentIndex(safeIndex - 1);
     setIsFlipped(false);
-  }, [currentIndex]);
+  }, [safeIndex]);
 
   const goNext = useCallback(() => {
-    if (currentIndex >= total - 1) return;
-    setCurrentIndex(currentIndex + 1);
+    if (safeIndex >= total - 1) return;
+    setCurrentIndex(safeIndex + 1);
     setIsFlipped(false);
-  }, [currentIndex, total]);
+  }, [safeIndex, total]);
 
   useEffect(() => {
     if (total === 0) return;
@@ -91,11 +108,9 @@ export function FlashcardDeck({
   }
 
   const currentQuestion = currentEntry.question;
-  const contextLabel = showTrackLabel
-    ? `${currentEntry.trackTitle} • ${currentEntry.topicTitle}`
-    : currentEntry.topicTitle;
+  const contextLabel = formatEntryContextLabel(currentEntry, showTrackLabel);
   const currentMastery = getQuestionMastery(masteryMap, currentQuestion.id);
-  const progressPercent = ((currentIndex + 1) / total) * 100;
+  const progressPercent = ((safeIndex + 1) / total) * 100;
 
   function handleShuffle(event: React.MouseEvent<HTMLButtonElement>) {
     event.currentTarget.blur();
@@ -127,7 +142,7 @@ export function FlashcardDeck({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="font-mono text-xs font-semibold text-neutral-600 dark:text-[#b4bcc8]">
-            {currentIndex + 1} / {total}
+            {safeIndex + 1} / {total}
           </span>
           <div className="h-1.5 w-32 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#22272e]">
             <div
@@ -246,7 +261,7 @@ export function FlashcardDeck({
             e.currentTarget.blur();
             goPrev();
           }}
-          disabled={currentIndex === 0}
+          disabled={safeIndex === 0}
           className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -259,7 +274,7 @@ export function FlashcardDeck({
             e.currentTarget.blur();
             goNext();
           }}
-          disabled={currentIndex >= total - 1}
+          disabled={safeIndex >= total - 1}
           className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
         >
           <span>Câu tiếp</span>

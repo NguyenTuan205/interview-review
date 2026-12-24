@@ -3,6 +3,7 @@ import { Layers2, List, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_FILTER_CRITERIA,
   filterQuestions,
+  formatEntryContextLabel,
   hasActiveFilters,
   type QuestionFilterCriteria,
 } from '../domain/questionFilter';
@@ -48,9 +49,9 @@ export function QuestionsPanel({
 
   const isFiltered = hasActiveFilters(criteria);
   const showTrackLabel = criteria.scope === 'all';
-  const deckSignature = `${activeTrackId}:${activeTopicId}:${criteria.scope}:${filteredEntries
-    .map((e) => e.question.id)
-    .join('|')}`;
+  const scopeKey =
+    criteria.scope === 'all' ? 'all' : `${activeTrackId}:${activeTopicId}`;
+  const deckKey = `${scopeKey}:${criteria.query}:${criteria.difficulty}:${criteria.mastery}`;
 
   function resetFilters() {
     setCriteria(DEFAULT_FILTER_CRITERIA);
@@ -123,7 +124,7 @@ export function QuestionsPanel({
         </div>
       ) : displayMode === 'flashcard' ? (
         <FlashcardDeck
-          key={deckSignature}
+          key={deckKey}
           entries={filteredEntries}
           showTrackLabel={showTrackLabel}
           masteryMap={masteryMap}
@@ -135,11 +136,7 @@ export function QuestionsPanel({
             <QuestionCard
               key={entry.question.id}
               question={entry.question}
-              topicTitle={
-                showTrackLabel
-                  ? `${entry.trackTitle} • ${entry.topicTitle}`
-                  : entry.topicTitle
-              }
+              topicTitle={formatEntryContextLabel(entry, showTrackLabel)}
               index={idx}
               masteryStatus={getQuestionMastery(masteryMap, entry.question.id)}
               onUpdateMastery={onUpdateMastery}

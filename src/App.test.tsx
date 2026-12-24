@@ -423,5 +423,12 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     await user.clear(searchInput);
     await user.type(searchInput, 'phan biet');
     expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
+
+    // Difficulty Tier filter narrows global results
+    await user.clear(searchInput);
+    const difficultySelect = screen.getByRole('combobox', { name: /lọc theo độ khó/i });
+    await user.selectOptions(difficultySelect, 'Đào sâu');
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByText('GIL là gì?')).toBeInTheDocument();
   });
 });

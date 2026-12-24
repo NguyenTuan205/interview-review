@@ -4,14 +4,16 @@ import {
   type MasteryFilterValue,
   type QuestionFilterCriteria,
 } from '../domain/questionFilter';
-import { VALID_DIFFICULTY_TIERS, type DifficultyTier } from '../domain/types';
+import {
+  VALID_DIFFICULTY_TIERS,
+  VALID_MASTERY_STATUSES,
+  type DifficultyTier,
+} from '../domain/types';
 
 const MASTERY_FILTER_OPTIONS: { value: MasteryFilterValue; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
   { value: 'unmastered', label: 'Chưa thuộc' },
-  { value: 'Chưa biết', label: 'Chưa biết' },
-  { value: 'Đang ôn', label: 'Đang ôn' },
-  { value: 'Đã nắm', label: 'Đã nắm' },
+  ...VALID_MASTERY_STATUSES.map((status) => ({ value: status, label: status })),
 ];
 
 interface QuestionFilterBarProps {

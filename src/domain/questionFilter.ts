@@ -20,7 +20,6 @@ export interface QuestionFilterCriteria {
 
 export interface FilteredQuestionEntry {
   question: InterviewQuestion;
-  trackId: string;
   trackTitle: string;
   topicTitle: string;
 }
@@ -39,7 +38,17 @@ export function normalizeSearchText(value: string): string {
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'd')
     .toLowerCase()
+    .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function formatEntryContextLabel(
+  entry: FilteredQuestionEntry,
+  showTrackLabel: boolean
+): string {
+  return showTrackLabel
+    ? `${entry.trackTitle} • ${entry.topicTitle}`
+    : entry.topicTitle;
 }
 
 export function hasActiveFilters(criteria: QuestionFilterCriteria): boolean {
@@ -121,7 +130,6 @@ export function filterQuestions(
 
       results.push({
         question,
-        trackId: track.id,
         trackTitle: track.title,
         topicTitle,
       });
