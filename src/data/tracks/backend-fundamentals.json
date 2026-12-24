@@ -793,7 +793,7 @@
     },
     {
       "id": "be-q-30",
-      "topicId": "git-workflow-devops",
+      "topicId": "http-rest-api",
       "question": "Tại sao cần **API Versioning** (`/v1/...`) và **Pagination** khi thiết kế REST API? So sánh Offset và Cursor Pagination?",
       "difficulty": "Hay hỏi",
       "tags": ["REST API", "Pagination", "API Design"],

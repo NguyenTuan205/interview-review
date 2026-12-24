@@ -41,7 +41,7 @@
       "keyPoints": [
         "**Logical Execution Order**: `FROM` -> `JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` -> `DISTINCT` -> `ORDER BY` -> `LIMIT/OFFSET`.",
         "**`WHERE`** lọc từng dòng **trước khi gom nhóm** (không dùng được hàm tổng hợp như `COUNT()`, `SUM()`). **`HAVING`** lọc các nhóm **sau khi `GROUP BY`**.",
-        "**`INNER JOIN`** chỉ lấy các dòng khớp ở cả 2 bảng; **`LEFT JOIN`** giữ toàn bộ bảng trái và điền `NULL` cho cột bảng phải nếu không khớp.",
+        "**`INNER JOIN`** chỉ lấy các dòng khớp ở cả 2 bảng; **`LEFT JOIN`** giữ toàn bộ bảng trái và điền `NULL` cho cột bảng phải nếu không khớp; **`SELF JOIN`** tự nối bảng với chính nó (ví dụ tìm nhân viên và quản lý `employees e JOIN employees m ON e.manager_id = m.id`).",
         "**`COUNT(*)`** đếm tất cả các dòng kể cả `NULL`, còn **`COUNT(column)`** bỏ qua các dòng có giá trị `NULL` ở cột đó.",
         "**Window Functions** (`ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`, `SUM() OVER (PARTITION BY ...)`) tính toán trên tập dòng mà **không gộp dòng** như `GROUP BY`."
       ],
@@ -208,7 +208,7 @@
       },
       "codeSnippet": {
         "language": "sql",
-        "title": "Dùng COALESCE thay thế NULL và UNION ALL gộp dữ liệu nhanh",
+        "title": "Dùng COALESCE thay thế giá trị NULL khi truy vấn",
         "code": "SELECT id, COALESCE(nickname, full_name, 'Ẩn danh') AS display_name\nFROM users\nWHERE deleted_at IS NULL;"
       },
       "pitfalls": [
@@ -260,7 +260,7 @@
       "summary": "Thiết kế schema tốt bắt đầu từ việc chọn đúng **kiểu dữ liệu** (`NUMERIC` cho tiền, `TIMESTAMPTZ` cho thời gian), biểu diễn chuẩn 3 loại quan hệ bảng và chọn **Primary Key** (`BIGINT` vs `UUID`) phù hợp.",
       "keyPoints": [
         "**Tiền tệ**: tuyệt đối **không dùng `FLOAT`/`DOUBLE`** (bị sai số dấu phẩy động nhị phân như `0.1 + 0.2 = 0.30000000000000004`) → dùng **`DECIMAL(12, 2)` / `NUMERIC`** hoặc lưu đơn vị nhỏ nhất (đồng/cent) bằng **`BIGINT`**.",
-        "**Thời gian**: dùng **`TIMESTAMPTZ`** (lưu kèm múi giờ UTC trên PostgreSQL) thay vì `TIMESTAMP` không múi giờ để tránh lệch giờ khi server/user ở nhiều múi giờ khác nhau.",
+        "**Thời gian**: dùng **`TIMESTAMPTZ`** (chuẩn hóa và lưu theo UTC trên PostgreSQL) thay vì `TIMESTAMP` không múi giờ để tránh lệch giờ khi server/user ở nhiều múi giờ khác nhau.",
         "**3 loại quan hệ**: **1-1** (FK kèm `UNIQUE`), **1-N** (đặt FK ở bảng bên **Nhiều**), **N-N** (tạo bảng trung gian chứa 2 FK).",
         "**`BIGINT` (Auto-increment)** nhỏ gọn (8 byte), insert B-Tree tuần tự rất nhanh nhưng lộ số lượng bản ghi qua URL; **`UUID`** (16 byte) khó đoán và sinh được ở client/nhiều server — nên dùng **UUIDv7** (tăng theo thời gian) thay vì UUIDv4 để tránh phân mảnh B-Tree."
       ],
