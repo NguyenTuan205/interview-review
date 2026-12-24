@@ -38,6 +38,19 @@ describe('Track Registry & Content Dataset Integrity', () => {
     const tracks = getTracks();
     const errors = validateTracks(tracks);
     expect(errors).toEqual([]);
+
+    for (const track of tracks) {
+      for (const note of track.studyNotes) {
+        if (note.codeSnippet?.title) {
+          expect(note.codeSnippet.title).not.toContain('`');
+        }
+      }
+      for (const q of track.questions) {
+        if (q.codeSnippet?.title) {
+          expect(q.codeSnippet.title).not.toContain('`');
+        }
+      }
+    }
   });
 
   it('detects duplicate question IDs, invalid difficulty tiers, invalid topicId, and invalid source URLs', () => {

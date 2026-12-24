@@ -741,7 +741,7 @@
       "id": "java-q-24",
       "topicId": "collections-hashmap",
       "question": "Generics trong Java là gì? Type Erasure là gì và tại sao không dùng được `List<int>`?",
-      "difficulty": "Cơ bản",
+      "difficulty": "Đào sâu",
       "tags": ["Generics", "Fundamentals", "Collections"],
       "quickAnswer": "**Generics** cho phép tham số hóa kiểu dữ liệu (như `List<String>`, `ResponseEntity<UserDto>`) để phát hiện lỗi sai kiểu **ngay lúc biên dịch** và loại bỏ ép kiểu thủ công. **Type Erasure** là quá trình trình biên dịch xóa thông tin kiểu `<T>` khi sinh bytecode (thay bằng `Object` hoặc bound type) để tương thích ngược với Java cũ. Vì vậy Generics chỉ làm việc với **Object/Reference type**, không nhận primitive như `int`.",
       "deepDive": "Lợi ích cốt lõi của Generics:\n1. **Compile-time Type Safety**: `List<String> list = new ArrayList<>(); list.add(123);` báo lỗi đỏ ngay trong IDE thay vì chờ tới lúc chạy mới nổ `ClassCastException`.\n2. **Tái sử dụng code**: Viết 1 class `ApiResponse<T>` dùng chung cho mọi endpoint REST API.\n3. **Wildcards cơ bản**: `? extends T` (chỉ đọc — Producer), `? super T` (chỉ ghi — Consumer, quy tắc **PECS**).",
