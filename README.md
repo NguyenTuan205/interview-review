@@ -4,7 +4,7 @@ Website ôn tập kiến thức nền tảng và câu hỏi phỏng vấn cho v�
 
 ## Nội dung ôn tập (8 Tracks)
 
-Website hiện tổng hợp **8 Tracks** với **40 Chủ đề (Topics)**, **40 bài Kiến thức trọng tâm (Study Notes)** và **118 Câu hỏi phỏng vấn (Interview Questions)**:
+Website hiện tổng hợp **8 Tracks** với **40 Chủ đề (Topics)**, **80 bài Kiến thức trọng tâm (Study Notes)** và **241 Câu hỏi phỏng vấn (Interview Questions)**:
 
 | # | Track | Nội dung chính |
 | - | ----- | -------------- |
@@ -32,7 +32,7 @@ Website hiện tổng hợp **8 Tracks** với **40 Chủ đề (Topics)**, **40
 - **Theo dõi tiến độ cá nhân hóa & Sao lưu JSON**:
   - Đánh dấu từng câu hỏi (`Chưa biết`, `Đang ôn`, `Đã nắm`) để cập nhật thanh tiến độ theo từng Topic, từng Track và tổng thể.
   - Toàn bộ tiến độ được lưu riêng trên trình duyệt của bạn (`localStorage`), không cần đăng nhập và không ảnh hưởng tới người dùng khác.
-  - Bấm nút hiển thị tiến độ (`0/118 0%`) ở góc trên bên phải để **Export JSON** sao lưu, **Import JSON** khôi phục trên máy khác, hoặc **Reset tiến độ** (có bước xác nhận).
+  - Bấm nút hiển thị tiến độ (`0/241 0%`) ở góc trên bên phải để **Export JSON** sao lưu, **Import JSON** khôi phục trên máy khác, hoặc **Reset tiến độ** (có bước xác nhận).
 - **Hướng dẫn trực tiếp & Dark/Light Mode**: Bấm nút **Hướng dẫn** trên thanh header bất kỳ lúc nào để xem nhanh lộ trình ôn tập và phím tắt; chuyển đổi giao diện sáng/tối theo sở thích.
 
 ## Cách chạy trên máy cá nhân (Local)

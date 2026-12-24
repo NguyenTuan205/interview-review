@@ -186,6 +186,114 @@
         "Chọn MongoDB chỉ vì 'nghe nói nhanh hơn' cho một ứng dụng có nhiều quan hệ phức tạp và cần transaction chặt như đặt vé/thanh toán.",
         "Không cấu hình giới hạn **Connection Pool** khiến khi traffic tăng, app mở hàng nghìn connection làm sập PostgreSQL/MySQL."
       ]
+    },
+    {
+      "id": "db-note-ddl-dml-null-union",
+      "topicId": "sql-queries-joins",
+      "title": "Nhóm lệnh SQL (DDL/DML), Xử lý NULL & DELETE vs TRUNCATE vs DROP",
+      "summary": "Nắm rõ phân nhóm lệnh SQL (**DDL, DML, DCL, TCL**), cách SQL xử lý **3-valued logic với `NULL`** (`TRUE / FALSE / UNKNOWN`), và sự khác nhau giữa `DELETE`, `TRUNCATE`, `DROP` cùng `UNION` vs `UNION ALL` là nền tảng SQL không thể thiếu.",
+      "keyPoints": [
+        "**DDL** (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`): định nghĩa/sửa cấu trúc bảng. **DML** (`SELECT`, `INSERT`, `UPDATE`, `DELETE`): thao tác dữ liệu. **TCL** (`BEGIN`, `COMMIT`, `ROLLBACK`): quản lý transaction.",
+        "**`DELETE`** xóa từng dòng (có `WHERE`, ghi log từng dòng, rollback được, kích hoạt trigger). **`TRUNCATE`** xóa sạch toàn bảng cực nhanh (reset auto-increment, không có `WHERE`). **`DROP`** xóa luôn cấu trúc bảng và dữ liệu.",
+        "**`UNION`** gộp kết quả 2 câu `SELECT` và **tự loại bỏ dòng trùng** (tốn bước sort/distinct); **`UNION ALL`** giữ nguyên mọi dòng nên **nhanh hơn nhiều**.",
+        "Mọi phép so sánh với `NULL` (`= NULL`, `!= NULL`) đều ra `UNKNOWN` (sai trong `WHERE`) — luôn dùng **`IS NULL`**, **`IS NOT NULL`** và **`COALESCE(col, default_val)`**."
+      ],
+      "comparisonTable": {
+        "headers": ["Lệnh", "Loại", "Có `WHERE`?", "Tốc độ", "Giữ lại bảng?"],
+        "rows": [
+          ["`DELETE`", "DML", "Có", "Chậm hơn (xóa từng dòng)", "Có"],
+          ["`TRUNCATE`", "DDL", "Không", "Rất nhanh (xóa cấp trang)", "Có (rỗng sạch)"],
+          ["`DROP`", "DDL", "Không", "Rất nhanh", "Không (xóa luôn bảng)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Dùng COALESCE thay thế NULL và UNION ALL gộp dữ liệu nhanh",
+        "code": "SELECT id, COALESCE(nickname, full_name, 'Ẩn danh') AS display_name\nFROM users\nWHERE deleted_at IS NULL;"
+      },
+      "pitfalls": [
+        "Chạy `DELETE FROM orders;` hoặc `UPDATE users SET role = 'USER';` mà quên mệnh đề `WHERE` trên DB thật!"
+      ]
+    },
+    {
+      "id": "db-note-index-types-pitfalls",
+      "topicId": "indexes-query-optimization",
+      "title": "Clustered vs Non-Clustered Index & Các bẫy làm mất Index",
+      "summary": "Hiểu sự khác biệt giữa **Clustered Index** (dữ liệu bảng nằm ngay trong cây B-Tree khóa chính của MySQL InnoDB) và **Non-Clustered Index** giúp bạn tối ưu khóa chính và tránh các cách viết SQL khiến DB bỏ qua Index.",
+      "keyPoints": [
+        "**Clustered Index** (MySQL InnoDB): bảng chỉ có **1** Clustered Index (là Primary Key) — node lá chứa **trực tiếp toàn bộ dòng dữ liệu**.",
+        "**Non-Clustered (Secondary) Index**: 1 bảng có thể có nhiều; node lá chứa giá trị cột index + **con trỏ tới Primary Key** (InnoDB) hoặc địa chỉ vật lý CTID (PostgreSQL) nên cần thêm 1 bước tra ngược (bookmark/heap lookup) trừ khi là **Covering Index**.",
+        "5 cách viết `WHERE` phổ biến làm **vô hiệu hóa Index**: (1) bọc hàm lên cột (`LOWER(email)`, `YEAR(created_at)`); (2) tính toán trên cột (`price + 100 > 500`); (3) `LIKE '%abc'`; (4) ép kiểu ngầm (`phone = 9123456` khi `phone` là `VARCHAR`); (5) vi phạm Leftmost Prefix của Composite Index."
+      ],
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Viết lại điều kiện không bọc phép toán lên cột để DB dùng được Index",
+        "code": "-- XẤU: bọc phép toán lên cột -> mất Index\n-- SELECT * FROM products WHERE price * 1.1 > 550000;\n\n-- TỐT: chuyển phép toán sang vế phải -> dùng được Index trên price\nSELECT id, name, price FROM products WHERE price > 500000;"
+      },
+      "pitfalls": [
+        "Dùng `OR` giữa 2 cột không có index phù hợp hoặc `!=` / `NOT IN` trên phần lớn bảng thường khiến Query Optimizer chuyển sang `Seq Scan`."
+      ]
+    },
+    {
+      "id": "db-note-locks-deadlock-basics",
+      "topicId": "transactions-acid-isolation",
+      "title": "Auto-commit, Locking & Phòng tránh Deadlock trong Database",
+      "summary": "Khi nhiều người dùng cập nhật cùng dữ liệu, Database dùng **Locking** (cấp dòng **Row-level Lock** ở PostgreSQL/InnoDB) và **MVCC** để giữ tính nhất quán. Hiểu cách **Deadlock** xảy ra giúp bạn viết transaction an toàn ngay từ đầu.",
+      "keyPoints": [
+        "**Auto-commit**: mặc định mỗi câu lệnh SQL đơn lẻ tự là 1 transaction (chạy xong tự commit ngay). Muốn gộp nhiều câu lệnh thành 1 đơn vị nguyên tử phải mở tường minh `BEGIN ... COMMIT` (hoặc `@Transactional` / `transaction.atomic()`).",
+        "**Deadlock** xảy ra khi Transaction A khóa dòng 1 và chờ dòng 2, đồng thời Transaction B khóa dòng 2 và chờ dòng 1 (chờ vòng tròn). DB sẽ tự phát hiện và **kill/rollback 1 trong 2 transaction** để giải phóng.",
+        "3 cách phòng tránh Deadlock hiệu quả: (1) **Luôn khóa các bản ghi theo cùng 1 thứ tự cố định** (ví dụ `ORDER BY id ASC`); (2) giữ transaction **ngắn nhất có thể**; (3) không gọi HTTP API bên ngoài trong lúc đang mở transaction."
+      ],
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Luôn khóa tài khoản theo thứ tự ID tăng dần để loại bỏ Deadlock",
+        "code": "BEGIN;\n-- Dù chuyển 1->2 hay 2->1, luôn khóa ID nhỏ trước, ID lớn sau\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id ASC FOR UPDATE;\n-- ... kiểm tra số dư và UPDATE ...\nCOMMIT;"
+      },
+      "pitfalls": [
+        "Bắt lỗi Deadlock hoặc Serialization Failure trong ứng dụng rồi bỏ qua mà không có chiến lược retry hoặc trả lỗi rõ ràng cho người dùng."
+      ]
+    },
+    {
+      "id": "db-note-datatypes-relationships",
+      "topicId": "normalization-schema-design",
+      "title": "Chọn Kiểu dữ liệu chuẩn, Quan hệ 1-1 / 1-N / N-N & BIGINT vs UUID",
+      "summary": "Thiết kế schema tốt bắt đầu từ việc chọn đúng **kiểu dữ liệu** (`NUMERIC` cho tiền, `TIMESTAMPTZ` cho thời gian), biểu diễn chuẩn 3 loại quan hệ bảng và chọn **Primary Key** (`BIGINT` vs `UUID`) phù hợp.",
+      "keyPoints": [
+        "**Tiền tệ**: tuyệt đối **không dùng `FLOAT`/`DOUBLE`** (bị sai số dấu phẩy động nhị phân như `0.1 + 0.2 = 0.30000000000000004`) → dùng **`DECIMAL(12, 2)` / `NUMERIC`** hoặc lưu đơn vị nhỏ nhất (đồng/cent) bằng **`BIGINT`**.",
+        "**Thời gian**: dùng **`TIMESTAMPTZ`** (lưu kèm múi giờ UTC trên PostgreSQL) thay vì `TIMESTAMP` không múi giờ để tránh lệch giờ khi server/user ở nhiều múi giờ khác nhau.",
+        "**3 loại quan hệ**: **1-1** (FK kèm `UNIQUE`), **1-N** (đặt FK ở bảng bên **Nhiều**), **N-N** (tạo bảng trung gian chứa 2 FK).",
+        "**`BIGINT` (Auto-increment)** nhỏ gọn (8 byte), insert B-Tree tuần tự rất nhanh nhưng lộ số lượng bản ghi qua URL; **`UUID`** (16 byte) khó đoán và sinh được ở client/nhiều server — nên dùng **UUIDv7** (tăng theo thời gian) thay vì UUIDv4 để tránh phân mảnh B-Tree."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "`BIGINT` (Auto-increment)", "`UUIDv4` / `UUIDv7`"],
+        "rows": [
+          ["Kích thước", "8 bytes (nhỏ, index gọn)", "16 bytes (lớn gấp đôi)"],
+          ["Hiệu năng Insert B-Tree", "Rất tốt (chèn tuần tự cuối cây)", "UUIDv4 gây phân mảnh; **UUIDv7** chèn tuần tự tốt"],
+          ["Bảo mật URL / Distributed", "Dễ đoán ID tiếp theo (`/orders/101`)", "Khó đoán, sinh độc lập trên nhiều server"]
+        ]
+      },
+      "pitfalls": [
+        "Lưu giá tiền bằng `FLOAT` khiến tổng hóa đơn lệch vài xu khi đối soát kế toán!"
+      ]
+    },
+    {
+      "id": "db-note-redis-backup-monitoring",
+      "topicId": "sql-vs-nosql-scaling",
+      "title": "SQL Views, Redis Data Structures & Redis Persistence (RDB vs AOF)",
+      "summary": "Mở rộng hiểu biết thực tế về **SQL View vs Materialized View** và cách **Redis** vừa đạt tốc độ in-memory siêu nhanh vừa chống mất dữ liệu khi restart bằng **RDB** và **AOF**.",
+      "keyPoints": [
+        "**SQL View** là một câu `SELECT` được đặt tên (bảng ảo, không lưu dữ liệu riêng — chạy lại query gốc mỗi lần đọc). **Materialized View** (PostgreSQL) lưu sẵn kết quả ra đĩa giúp đọc báo cáo phức tạp cực nhanh, nhưng cần `REFRESH MATERIALIZED VIEW` định kỳ.",
+        "**Redis** hỗ trợ nhiều cấu trúc dữ liệu phong phú: `String` (cache, counter), `Hash` (object/session), `List` (queue), `Set` (unique tags), **`Sorted Set (ZSET)`** (bảng xếp hạng leaderboard, sliding window rate limit).",
+        "**Redis Persistence**: **RDB (Snapshotting)** chụp toàn bộ RAM ra đĩa định kỳ (file nhỏ, khôi phục nhanh, có thể mất vài phút dữ liệu gần nhất); **AOF (Append-Only File)** ghi lại từng lệnh ghi (bền vững hơn, mất tối đa ~1 giây, file lớn hơn). Thực tế thường bật **kết hợp cả RDB + AOF**."
+      ],
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Tạo SQL View đơn giản hóa truy vấn báo cáo lặp lại",
+        "code": "CREATE VIEW paid_order_summary AS\nSELECT user_id, COUNT(*) AS order_count, SUM(total_amount) AS total_spent\nFROM orders\nWHERE status = 'PAID'\nGROUP BY user_id;"
+      },
+      "pitfalls": [
+        "Dùng Redis làm database chính duy nhất cho dữ liệu tài chính mà không hiểu rõ giới hạn RAM và độ trễ flush đĩa của RDB/AOF."
+      ]
     }
   ],
   "questions": [
@@ -472,6 +580,246 @@
       "source": {
         "label": "System Design Primer — Database Scaling (Replication & Sharding)",
         "url": "https://github.com/donnemartin/system-design-primer#database"
+      }
+    },
+    {
+      "id": "db-q-16",
+      "topicId": "sql-queries-joins",
+      "question": "Phân biệt `DELETE`, `TRUNCATE` và `DROP` trong SQL?",
+      "difficulty": "Cơ bản",
+      "tags": ["SQL", "DDL", "DML"],
+      "quickAnswer": "`DELETE` (DML) xóa từng dòng thỏa điều kiện `WHERE`, ghi log từng dòng nên **rollback được**, giữ nguyên cấu trúc bảng và bộ đếm auto-increment. `TRUNCATE` (DDL) xóa sạch toàn bộ dữ liệu trong bảng cực nhanh (không dùng được `WHERE`, thường reset bộ đếm ID). `DROP` (DDL) xóa luôn **cả dữ liệu lẫn định nghĩa bảng, index và ràng buộc**.",
+      "deepDive": "Lưu ý thú vị giữa các hệ quản trị DB: trên **PostgreSQL**, cả `TRUNCATE` và `DROP` đều có thể **rollback** được nếu nằm trong khối `BEGIN ... ROLLBACK` (Transactional DDL); còn trên **MySQL**, lệnh DDL tự động thực hiện implicit commit nên không rollback được.",
+      "followUps": [
+        "Tại sao `TRUNCATE TABLE logs;` nhanh hơn hàng trăm lần so với `DELETE FROM logs;` trên bảng có 5 triệu dòng?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — TRUNCATE",
+        "url": "https://www.postgresql.org/docs/current/sql-truncate.html"
+      }
+    },
+    {
+      "id": "db-q-17",
+      "topicId": "sql-queries-joins",
+      "question": "Phân biệt `UNION` và `UNION ALL` trong SQL? Khi nào nên ưu tiên dùng `UNION ALL`?",
+      "difficulty": "Cơ bản",
+      "tags": ["SQL", "UNION", "Performance"],
+      "quickAnswer": "Cả hai đều gộp kết quả của 2 hoặc nhiều câu `SELECT` (cùng số cột và kiểu dữ liệu tương thích). **`UNION`** tự động loại bỏ các dòng trùng lặp (tốn thêm bước sort/hash distinct). **`UNION ALL`** giữ nguyên toàn bộ các dòng kể cả trùng nên **nhanh hơn đáng kể** — luôn ưu tiên `UNION ALL` khi bạn biết chắc dữ liệu không trùng hoặc không cần khử trùng.",
+      "deepDive": "Trên tập dữ liệu lớn (vài trăm nghìn dòng), bước `Unique` / `Sort` ẩn của `UNION` có thể tốn rất nhiều CPU và bộ nhớ tạm (temp disk spill). Vì thế quy tắc tối ưu SQL là mặc định viết `UNION ALL`, chỉ dùng `UNION` khi bài toán thực sự yêu cầu loại bỏ dòng trùng.",
+      "followUps": [
+        "Nếu câu `SELECT` đầu trả về 3 cột còn câu `SELECT` thứ hai trả về 2 cột thì `UNION` có chạy được không?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Combining Queries (UNION)",
+        "url": "https://www.postgresql.org/docs/current/queries-union.html"
+      }
+    },
+    {
+      "id": "db-q-18",
+      "topicId": "sql-queries-joins",
+      "question": "`NULL` trong SQL hoạt động khác gì giá trị rỗng `''` hay `0`? Phân biệt `COUNT(*)` và `COUNT(column)`?",
+      "difficulty": "Cơ bản",
+      "tags": ["SQL", "NULL", "Aggregation"],
+      "quickAnswer": "`NULL` biểu thị **\"không biết / vắng mặt giá trị\"**, không phải `0` hay chuỗi rỗng `''`. Trong SQL, `NULL = NULL` trả về **`UNKNOWN`** (không phải `TRUE`) nên bắt buộc dùng `IS NULL` / `IS NOT NULL`. **`COUNT(*)`** đếm tất cả các dòng kể cả dòng có `NULL`; **`COUNT(col)`** chỉ đếm các dòng có `col IS NOT NULL`.",
+      "deepDive": "Các hàm tổng hợp khác (`SUM`, `AVG`, `MIN`, `MAX`) cũng bỏ qua giá trị `NULL`. Ví dụ nếu 3 dòng có điểm là `10, 8, NULL`, thì `AVG(score)` trả về `(10 + 8) / 2 = 9` (chia cho 2 chứ không phải 3!). Khi muốn coi `NULL` là `0`, dùng `COALESCE(score, 0)`.",
+      "followUps": [
+        "`COALESCE(a, b, c)` hoạt động như thế nào?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Conditional Expressions (COALESCE)",
+        "url": "https://www.postgresql.org/docs/current/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL"
+      }
+    },
+    {
+      "id": "db-q-19",
+      "topicId": "indexes-query-optimization",
+      "question": "Những lỗi viết câu `WHERE` nào phổ biến nhất khiến Database **bỏ qua Index** (rơi về Full Table Scan)?",
+      "difficulty": "Cơ bản",
+      "tags": ["Index", "Query Optimization", "SQL"],
+      "quickAnswer": "5 lỗi phổ biến nhất: (1) **Bọc hàm lên cột index** (`WHERE YEAR(created_at) = 2026` thay vì dùng range `>=` và `<`); (2) **Phép toán trên cột** (`WHERE price + 10 > 100`); (3) **Wildcard đầu chuỗi** (`LIKE '%abc'`); (4) **Ép kiểu ngầm** (so sánh cột `VARCHAR` với số `INT`); (5) **Vi phạm Leftmost Prefix** của Composite Index.",
+      "deepDive": "Cây B-Tree lưu giá trị gốc của cột đã sắp xếp. Khi bạn viết `LOWER(email) = 'a@b.com'`, giá trị đã bị biến đổi nên DB không thể tra trực tiếp trên cây B-Tree của `email` nữa. Giải pháp: viết lại query dạng range, chuẩn hóa dữ liệu trước khi lưu, hoặc tạo **Expression/Functional Index** trên PostgreSQL (`CREATE INDEX idx_users_lower_email ON users (LOWER(email));`).",
+      "followUps": [
+        "Tại sao `LIKE 'abc%'` dùng được B-Tree Index còn `LIKE '%abc'` thì không?"
+      ],
+      "source": {
+        "label": "Use The Index, Luke — Functions in WHERE Clause",
+        "url": "https://use-the-index-luke.com/sql/where-clause/obfuscation"
+      }
+    },
+    {
+      "id": "db-q-20",
+      "topicId": "indexes-query-optimization",
+      "question": "Phân biệt **Clustered Index** và **Non-Clustered (Secondary) Index** trong MySQL InnoDB?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Index", "MySQL", "B-Tree"],
+      "quickAnswer": "Mỗi bảng InnoDB chỉ có **1 Clustered Index** (gắn liền với Primary Key) — node lá của cây B-Tree lưu **trực tiếp toàn bộ dữ liệu các cột của dòng đó**. **Non-Clustered (Secondary) Index** có thể tạo nhiều cái trên 1 bảng — node lá chỉ lưu giá trị cột index kèm **Primary Key**; khi query cần cột khác, DB phải tra thêm 1 vòng vào Clustered Index (double lookup).",
+      "deepDive": "Hệ quả thực tế rất quan trọng trong MySQL InnoDB:\n- Vì mọi Secondary Index đều lưu kèm bản sao của **Primary Key** ở node lá, chọn Primary Key nhỏ gọn (`BIGINT` 8 byte thay vì chuỗi `VARCHAR(100)`) giúp **tất cả các Secondary Index đều nhỏ gọn và nhanh hơn**.\n- Nếu query chỉ chọn các cột đã nằm trong Secondary Index + Primary Key, DB trả về ngay mà không cần tra ngược Clustered Index (**Covering Index**).",
+      "followUps": [
+        "Trên PostgreSQL, bảng dữ liệu mặc định lưu theo Heap Table hay Clustered Index? (Heap Table — tất cả index trên PostgreSQL đều là secondary index trỏ về địa chỉ vật lý CTID trong Heap)."
+      ],
+      "source": {
+        "label": "MySQL Documentation — Clustered and Secondary Indexes",
+        "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html"
+      }
+    },
+    {
+      "id": "db-q-21",
+      "topicId": "indexes-query-optimization",
+      "question": "**Covering Index (`Index-Only Scan`)** là gì và làm sao tạo Covering Index hiệu quả?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Index", "Performance", "PostgreSQL"],
+      "quickAnswer": "**Covering Index** là một index chứa **đầy đủ mọi cột** mà câu truy vấn cần (cả cột trong `WHERE`, `ORDER BY` lẫn cột trong `SELECT`). Nhờ đó Database đọc đủ kết quả **ngay trên cây B-Tree** (`Index-Only Scan`) mà không cần nhảy sang bảng chính (Heap/Clustered lookup) để đọc thêm trang dữ liệu, giảm mạnh Random I/O.",
+      "deepDive": "Cách tận dụng Covering Index:\n1. Tránh `SELECT *` — chỉ chọn đúng 2–3 cột cần thiết.\n2. Trên PostgreSQL (11+), dùng mệnh đề **`INCLUDE`**: `CREATE INDEX idx_orders_user ON orders (user_id, created_at) INCLUDE (total_amount, status);` — giúp lưu thêm `total_amount` và `status` ở node lá để làm Covering Index mà không làm phình các node khóa bên trên của cây B-Tree.",
+      "followUps": [
+        "Tại sao dùng `SELECT *` hầu như luôn phá hỏng cơ hội chạy `Index-Only Scan`?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Index-Only Scans and Covering Indexes",
+        "url": "https://www.postgresql.org/docs/current/indexes-index-only-scans.html"
+      }
+    },
+    {
+      "id": "db-q-22",
+      "topicId": "transactions-acid-isolation",
+      "question": "**Deadlock** trong Database xảy ra khi nào và cách phòng tránh đơn giản nhất là gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Transactions", "Deadlock", "Locking"],
+      "quickAnswer": "**Deadlock** xảy ra khi 2 (hoặc nhiều) transaction giữ khóa mà bên kia đang cần và chờ nhau vô hạn (ví dụ TX1 khóa dòng A chờ dòng B; TX2 khóa dòng B chờ dòng A). Database tự phát hiện vòng chờ và **hủy (rollback) 1 transaction** để bên kia chạy tiếp. Cách phòng tránh tốt nhất: **luôn khóa các dòng theo cùng một thứ tự cố định** (ví dụ `ORDER BY id ASC`) và giữ transaction thật ngắn.",
+      "deepDive": "Ngoài thứ tự khóa cố định, một nguyên nhân gây Deadlock ngầm hay gặp là thiếu Index trên cột `WHERE` của lệnh `UPDATE`/`DELETE` — khi không có index, DB phải quét và khóa nhiều dòng thừa hơn mức cần thiết, làm tăng mạnh xác suất đụng độ giữa các transaction chạy song song.",
+      "followUps": [
+        "Khi Database báo lỗi Deadlock và rollback 1 transaction, ứng dụng Backend nên làm gì? (Có thể retry lại transaction với giới hạn số lần và backoff ngắn)."
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Deadlocks",
+        "url": "https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS"
+      }
+    },
+    {
+      "id": "db-q-23",
+      "topicId": "transactions-acid-isolation",
+      "question": "Chế độ **Auto-commit** trong SQL là gì? Chuyện gì xảy ra nếu chạy 2 lệnh `UPDATE` chuyển tiền mà không bọc trong Transaction?",
+      "difficulty": "Cơ bản",
+      "tags": ["Transactions", "ACID", "Fundamentals"],
+      "quickAnswer": "Ở chế độ **Auto-commit** (mặc định của hầu hết DB và driver), mỗi câu lệnh SQL đơn lẻ tự động chạy trong 1 transaction riêng và **commit ngay khi xong**. Nếu chuyển tiền gồm 2 lệnh `UPDATE` (trừ A, cộng B) mà không bọc trong `BEGIN ... COMMIT`, nếu lệnh 1 thành công rồi server sập trước lệnh 2 thì **tiền của A đã bị trừ mất nhưng B không nhận được** — vi phạm tính Atomicity.",
+      "deepDive": "Bọc cả 2 lệnh trong `BEGIN ... COMMIT` (hoặc `@Transactional` ở Spring Boot / `transaction.atomic()` ở Django) đảm bảo hai thao tác trở thành một đơn vị nguyên tử duy nhất: chỉ cần 1 bước lỗi, toàn bộ thay đổi trước đó tự động `ROLLBACK` về trạng thái ban đầu.",
+      "followUps": [
+        "Lệnh `SAVEPOINT` trong SQL Transaction dùng để làm gì? (Cho phép rollback một phần nhỏ trong transaction mà không hủy toàn bộ transaction lớn)."
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Transactions",
+        "url": "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+      }
+    },
+    {
+      "id": "db-q-24",
+      "topicId": "transactions-acid-isolation",
+      "question": "**MVCC (Multi-Version Concurrency Control)** là gì và tại sao nó giúp Database xử lý đồng thời nhanh hơn?",
+      "difficulty": "Hay hỏi",
+      "tags": ["MVCC", "Concurrency", "PostgreSQL"],
+      "quickAnswer": "**MVCC** cho phép Database lưu giữ nhiều phiên bản (versions) của cùng một dòng dữ liệu thay vì ghi đè trực tiếp và khóa cứng. Nhờ đó mỗi transaction đọc dữ liệu từ một **snapshot nhất quán** tại thời điểm của nó: **đọc không chặn ghi (readers don't block writers)** và **ghi không chặn đọc (writers don't block readers)**, giúp tăng thông lượng hệ thống vượt trội.",
+      "deepDive": "Điểm đánh đổi của MVCC trên PostgreSQL: khi `UPDATE` hoặc `DELETE` một dòng, dòng cũ chưa bị xóa vật lý ngay (gọi là **dead tuple**) vì có thể còn transaction cũ đang đọc snapshot chứa nó. Do đó PostgreSQL cần tiến trình nền **`AUTOVACUUM`** để định kỳ dọn dẹp dead tuples, tránh phình dung lượng bảng (table bloat).",
+      "followUps": [
+        "Tiến trình `VACUUM` / `AUTOVACUUM` trong PostgreSQL có nhiệm vụ gì?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Concurrency Control (MVCC)",
+        "url": "https://www.postgresql.org/docs/current/mvcc-intro.html"
+      }
+    },
+    {
+      "id": "db-q-25",
+      "topicId": "normalization-schema-design",
+      "question": "Tại sao KHÔNG dùng `FLOAT` hoặc `DOUBLE` để lưu tiền tệ trong Database mà phải dùng `DECIMAL` / `NUMERIC` (hoặc `BIGINT`)?",
+      "difficulty": "Cơ bản",
+      "tags": ["Data Types", "Schema Design", "Best Practices"],
+      "quickAnswer": "`FLOAT` và `DOUBLE` lưu số thực theo chuẩn nhị phân dấu phẩy động (IEEE 754) nên chỉ **xấp xỉ** nhiều số thập phân (ví dụ `0.1 + 0.2 = 0.30000000000000004`), gây sai lệch khi cộng dồn tiền bạc. Tiền tệ bắt buộc phải lưu bằng **`DECIMAL(p, s)` / `NUMERIC`** (chính xác tuyệt đối theo hệ thập phân) hoặc lưu theo đơn vị nhỏ nhất (VND / cents) bằng **`BIGINT`**.",
+      "deepDive": "Tương tự ở tầng ứng dụng: trong Java dùng **`BigDecimal`** (truyền chuỗi `new BigDecimal(\"19.99\")`, không truyền `double`), trong Python dùng **`decimal.Decimal`**. Lưu tiền VND (không có xu lẻ) bằng `BIGINT` vừa chính xác tuyệt đối vừa tính toán cực nhanh.",
+      "followUps": [
+        "Sự khác nhau giữa `CHAR(10)` và `VARCHAR(10)` trong SQL là gì?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Arbitrary Precision Numbers (NUMERIC)",
+        "url": "https://www.postgresql.org/docs/current/datatype-numeric.html#DATATYPE-NUMERIC-DECIMAL"
+      }
+    },
+    {
+      "id": "db-q-26",
+      "topicId": "normalization-schema-design",
+      "question": "Cách thiết kế bảng trong SQL cho 3 mối quan hệ: **1-1**, **1-N** và **N-N (Many-to-Many)**?",
+      "difficulty": "Cơ bản",
+      "tags": ["Schema Design", "Relationships", "Foreign Key"],
+      "quickAnswer": "**1-1** (User – UserProfile): đặt Foreign Key kèm ràng buộc `UNIQUE` trên một trong hai bảng (hoặc dùng chính FK làm PK). **1-N** (User – Orders): đặt Foreign Key (`user_id`) ở bảng bên **Nhiều** (`orders`). **N-N** (Students – Courses): tạo **bảng trung gian (Junction Table)** `enrollments(student_id, course_id, ...)` chứa 2 Foreign Key và thường có Composite Primary Key `(student_id, course_id)`.",
+      "deepDive": "Trong thực tế, bảng trung gian N-N thường lưu thêm các thuộc tính của chính mối quan hệ đó (như `enrolled_at`, `grade` trong `enrollments`, hoặc `quantity`, `unit_price` trong `order_items`), và nhớ đánh Index phù hợp cho cả 2 chiều tra cứu.",
+      "followUps": [
+        "Khi bảng trung gian có Composite Primary Key `(order_id, product_id)`, nếu cần tìm tất cả đơn hàng chứa `product_id = 5` thì có cần tạo thêm Index trên `product_id` không? (Có, vì vi phạm Leftmost Prefix!)."
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Foreign Keys",
+        "url": "https://www.postgresql.org/docs/current/tutorial-fk.html"
+      }
+    },
+    {
+      "id": "db-q-27",
+      "topicId": "normalization-schema-design",
+      "question": "So sánh `BIGINT` (Auto-increment) và `UUID` làm Primary Key? Khi nào nên chọn loại nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Primary Key", "UUID", "Schema Design"],
+      "quickAnswer": "`BIGINT` nhỏ gọn (8 byte), chèn tuần tự vào B-Tree cực nhanh và thân thiện với Secondary Index, nhưng dễ đoán số lượng bản ghi qua URL (`/orders/105`). `UUID` (16 byte) khó đoán và sinh được độc lập ở ứng dụng/nhiều server không cần hỏi DB, nhưng **UUIDv4** ngẫu nhiên gây phân mảnh B-Tree. Giải pháp hiện đại: dùng `BIGINT` nội bộ (hoặc **UUIDv7** tăng theo thời gian nếu cần UUID công khai).",
+      "deepDive": "Một pattern rất phổ biến ở các công ty lớn (như Stripe): dùng `BIGINT` làm khóa chính nội bộ để JOIN và Index siêu nhanh, đồng thời thêm một cột `public_id` (UUID/ULID/NanoID có `UNIQUE INDEX`) để trả ra API và URL cho người dùng bên ngoài.",
+      "followUps": [
+        "Tại sao **UUIDv7** (RFC 9562) khắc phục được nhược điểm hiệu năng Insert của **UUIDv4** trên B-Tree Index?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — UUID Type",
+        "url": "https://www.postgresql.org/docs/current/datatype-uuid.html"
+      }
+    },
+    {
+      "id": "db-q-28",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "**SQL View** là gì? Phân biệt View thường và **Materialized View**?",
+      "difficulty": "Cơ bản",
+      "tags": ["SQL", "Views", "Performance"],
+      "quickAnswer": "**SQL View** là một câu lệnh `SELECT` được lưu tên lại như một bảng ảo — nó **không lưu dữ liệu vật lý** mà chạy lại câu query gốc mỗi lần bạn truy vấn (giúp ẩn câu JOIN phức tạp và giới hạn cột cho phân quyền). **Materialized View** (có trên PostgreSQL, Oracle) **lưu sẵn kết quả xuống đĩa** như một bảng thật nên đọc báo cáo cực nhanh, nhưng cần chạy `REFRESH MATERIALIZED VIEW` để cập nhật dữ liệu mới.",
+      "deepDive": "Dùng **View thường** khi muốn tái sử dụng logic truy vấn và luôn cần dữ liệu thời gian thực (real-time). Dùng **Materialized View** cho các trang dashboard/báo cáo tổng hợp nặng chạy hàng giây mà chấp nhận độ trễ dữ liệu vài phút/vài giờ (có thể tạo Index trực tiếp lên Materialized View!).",
+      "followUps": [
+        "Lệnh `REFRESH MATERIALIZED VIEW CONCURRENTLY` trong PostgreSQL có lợi ích gì so với `REFRESH` thông thường? (Không chặn các câu lệnh `SELECT` đang đọc Materialized View)."
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Materialized Views",
+        "url": "https://www.postgresql.org/docs/current/rules-materializedviews.html"
+      }
+    },
+    {
+      "id": "db-q-29",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "**Redis** là gì, tại sao nó cực nhanh, và thường dùng cho những bài toán nào trong Backend?",
+      "difficulty": "Cơ bản",
+      "tags": ["Redis", "NoSQL", "Caching"],
+      "quickAnswer": "**Redis** là kho dữ liệu **Key-Value in-memory** (lưu chủ yếu trên RAM), xử lý lệnh trên kiến trúc **single-threaded event loop** (tránh tốn chi phí lock/context-switch) nên đạt độ trễ dưới 1ms. 5 ứng dụng phổ biến nhất trong Backend: (1) **Caching** (Cache-Aside); (2) **Session Store**; (3) **Rate Limiting**; (4) **Leaderboard** (`Sorted Set`); (5) **Message Broker / Pub-Sub** (cho Celery, WebSocket).",
+      "deepDive": "Không chỉ lưu chuỗi `String` đơn giản, sức mạnh của Redis nằm ở các cấu trúc dữ liệu atomic tích hợp sẵn: `INCR`/`EXPIRE` (đếm rate limit), `HSET`/`HGETALL` (lưu session/giỏ hàng), `ZADD`/`ZRANGE` (bảng xếp hạng điểm số `O(log N)`), và `SET key val NX EX 30` (khóa phân tán đơn giản).",
+      "followUps": [
+        "Vì Redis xử lý lệnh trên 1 luồng chính (single-threaded), tại sao tuyệt đối không chạy lệnh `KEYS *` trên Redis Production? (Nó chặn toàn bộ Redis — phải dùng `SCAN`)."
+      ],
+      "source": {
+        "label": "Redis Official Docs — Redis Data Types",
+        "url": "https://redis.io/docs/latest/develop/data-types/"
+      }
+    },
+    {
+      "id": "db-q-30",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "Redis lưu dữ liệu trên RAM — vậy nếu server bị restart thì dữ liệu có mất hết không? Phân biệt **RDB** và **AOF**?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Redis", "Persistence", "Reliability"],
+      "quickAnswer": "Không nhất thiết mất hết vì Redis hỗ trợ 2 cơ chế lưu đĩa (**Persistence**): **RDB (Redis Database)** chụp ảnh toàn bộ bộ nhớ (snapshot) ra file nhị phân theo chu kỳ (khôi phục nhanh, file nhỏ, nhưng có thể mất vài phút dữ liệu gần nhất nếu crash giữa chu kỳ); **AOF (Append-Only File)** ghi nhật ký từng lệnh ghi xuống đĩa (an toàn hơn, thường mất tối đa 1 giây, nhưng file lớn hơn).",
+      "deepDive": "Trong thực tế:\n- Nếu chỉ dùng Redis thuần làm **Cache** (mất thì đọc lại từ PostgreSQL), có thể tắt persistence để đạt hiệu năng tối đa.\n- Nếu dùng Redis cho **Session, Queue hoặc dữ liệu quan trọng**, khuyến nghị bật **cả RDB + AOF** (`appendfsync everysec`) để vừa an toàn dữ liệu vừa khởi động lại nhanh.",
+      "followUps": [
+        "Khi RAM của Redis đầy, chính sách **Eviction Policy** nào thường dùng cho Cache? (`allkeys-lru` hoặc `volatile-lru`)."
+      ],
+      "source": {
+        "label": "Redis Official Docs — Redis Persistence (RDB & AOF)",
+        "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/"
       }
     }
   ]
