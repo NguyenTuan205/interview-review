@@ -158,7 +158,7 @@
         "**Project vs App**: 1 Project chứa nhiều App; mỗi App đóng gói trọn vẹn `models.py`, `views.py`, `urls.py`, `serializers.py`, `tests.py` cho một miền nghiệp vụ duy nhất.",
         "**Static files** (CSS, JS, logo của code): cấu hình `STATICFILES_DIRS` (dev) và gom bằng `python manage.py collectstatic` vào `STATIC_ROOT` để Nginx/CDN/WhiteNoise phục vụ trên Production.",
         "**Media files** (ảnh avatar, PDF do **user upload**): lưu ở `MEDIA_ROOT` (hoặc S3/Cloud Storage trên Production), không bao giờ lưu chung vào thư mục code.",
-        "**WSGI** (Gunicorn) xử lý request đồng bộ (sync); **ASGI** (Uvicorn/Daphne) hỗ trợ thêm `async def` views, WebSockets (Django Channels) và HTTP/2."
+        "**WSGI** (Gunicorn) xử lý request đồng bộ (sync); **ASGI** (Uvicorn/Daphne) hỗ trợ thêm `async def` views, WebSockets (Django Channels) và Server-Sent Events (SSE)."
       ],
       "comparisonTable": {
         "headers": ["Loại file / Giao thức", "Mục đích", "Phục vụ trên Production"],
@@ -657,17 +657,18 @@
     {
       "id": "django-q-24",
       "topicId": "migrations-middleware-signals",
-      "question": "Khi nào cần dùng **Celery** cùng Django? Tại sao phải gọi Celery task bên trong `transaction.on_commit()`?",
-      "difficulty": "Đào sâu",
-      "tags": ["Celery", "Async", "Transactions"],
-      "quickAnswer": "Dùng **Celery** (kết hợp Redis/RabbitMQ) cho các tác vụ chậm hoặc gọi dịch vụ ngoài không cần trả ngay trong HTTP Request (gửi email, xuất PDF/Excel, xử lý ảnh, gửi webhook, tác vụ định kỳ qua Celery Beat). Bắt buộc gọi `.delay()` trong **`transaction.on_commit()`** để đảm bảo DB đã `COMMIT` xong trước khi worker đọc bản ghi — tránh race condition worker báo `DoesNotExist` hoặc gửi email cho giao dịch đã rollback.",
-      "deepDive": "Ví dụ bẫy race condition thực tế:\n1. View mở `with transaction.atomic():`, tạo `order = Order.objects.create(...)`.\n2. Nếu gọi ngay `send_invoice_email.delay(order.id)` bên trong khối `atomic`, Celery worker (chạy cực nhanh trong 2ms) có thể query `Order.objects.get(id=order.id)` **trước khi** View kịp commit → lỗi `Order.DoesNotExist`!\n3. Tệ hơn, nếu dòng code tiếp theo trong View gặp lỗi và rollback toàn bộ transaction, email xác nhận đơn hàng vẫn lỡ bị gửi đi.\n\nDùng `transaction.on_commit(lambda: send_invoice_email.delay(order.id))` giải quyết triệt để cả hai vấn đề trên.",
+      "question": "Khi nào cần dùng **Celery** cùng Django? Kiến trúc Producer – Broker – Worker hoạt động thế nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Celery", "Async", "Architecture"],
+      "quickAnswer": "Dùng **Celery** cho các tác vụ tốn thời gian hoặc phụ thuộc bên thứ 3 không cần trả ngay trong HTTP Request (gửi email, xuất PDF/Excel, xử lý ảnh, gửi webhook, tác vụ định kỳ qua Celery Beat). Django (**Producer**) đẩy message nhẹ vào **Broker** (Redis/RabbitMQ), còn tiến trình **Celery Worker** chạy độc lập lấy message đó xử lý và hỗ trợ tự retry khi lỗi mạng.",
+      "deepDive": "Lợi ích cốt lõi khi tách tác vụ nặng sang Celery:\n1. **Giảm thời gian phản hồi API**: View chỉ cần lưu DB và đẩy task (`send_email.delay(order.id)`) trong vài mili-giây thay vì chờ SMTP 3–5 giây.\n2. **Chịu lỗi và tự thử lại**: Nếu dịch vụ email sập tạm thời, Celery tự retry theo cơ chế exponential backoff thay vì trả lỗi `500` cho người dùng.\n3. **Lưu ý thiết kế**: Luôn truyền ID nguyên thủy (`order.id`) thay vì cả object `Order`, và thiết kế task **idempotent** để nếu chạy lại không gửi trùng email hay trừ tiền 2 lần.",
       "followUps": [
-        "Tại sao nên truyền `order.id` (số nguyên) vào Celery task thay vì truyền trực tiếp object `Order`? (Nhỏ gọn, dễ JSON serialize và luôn đọc dữ liệu mới nhất từ DB)."
+        "Tại sao nên truyền `order.id` (số nguyên) vào Celery task thay vì truyền trực tiếp object `Order`?",
+        "Celery Beat khác gì với Celery Worker?"
       ],
       "source": {
-        "label": "Django Official Docs — Performing actions after commit",
-        "url": "https://docs.djangoproject.com/en/stable/topics/db/transactions/#performing-actions-after-commit"
+        "label": "Celery Official Docs — First Steps with Django",
+        "url": "https://docs.celeryq.dev/en/stable/django/first-steps-with-django.html"
       }
     },
     {
@@ -676,8 +677,8 @@
       "question": "Phân biệt `serializer.data` và `serializer.validated_data` trong DRF? `read_only` và `write_only` dùng khi nào?",
       "difficulty": "Cơ bản",
       "tags": ["DRF", "Serializers"],
-      "quickAnswer": "**`validated_data`** là dictionary dữ liệu đầu vào đã vượt qua kiểm tra `is_valid()` (chỉ dùng cho chiều ghi/deserialization trước khi lưu DB). **`data`** là dữ liệu đã được serialize sẵn sàng trả về JSON cho client (chiều đọc). **`write_only=True`** chỉ cho phép gửi lên và ẩn khỏi response (như `password`); **`read_only=True`** chỉ trả ra và bỏ qua nếu client cố gửi lên (như `id`, `created_at`).",
-      "deepDive": "Lưu ý về thứ tự gọi trong DRF:\n- Bạn chỉ có thể truy cập `serializer.validated_data` **sau khi** gọi `serializer.is_valid()`.\n- Nếu truy cập `serializer.data` sau khi gọi `serializer.save()`, nó sẽ serialize instance vừa lưu; ngược lại truy cập `serializer.data` trước khi `save()` chỉ trả về dữ liệu thô chưa có `id` hay trường tính toán từ DB.",
+      "quickAnswer": "**`validated_data`** là dictionary dữ liệu đầu vào đã vượt qua kiểm tra `is_valid()` (dùng cho chiều ghi trước khi lưu DB). **`data`** là dữ liệu đã được serialize sẵn sàng trả về JSON cho client. **`write_only=True`** chỉ nhận vào không trả ra (như `password`); **`read_only=True`** chỉ trả ra và bỏ qua nếu client cố gửi lên (như `id`, `created_at`).",
+      "deepDive": "Lưu ý rất hay gặp lỗi trong DRF:\n- Chỉ được truy cập `serializer.validated_data` **sau khi** gọi `serializer.is_valid()`.\n- Khi serializer khởi tạo với `data=...`, nếu bạn lỡ đọc `serializer.data` **trước khi** gọi `serializer.save()`, DRF sẽ serialize `validated_data` và **ném `AssertionError`** (`\"You cannot call .save() after accessing serializer.data.\"`) nếu bạn gọi `save()` ngay sau đó! Do đó luôn gọi `is_valid()` → `save()` → rồi mới đọc `serializer.data`.",
       "followUps": [
         "Khi gọi `serializer.save(owner=request.user)`, tham số `owner` sẽ đi vào đâu trong phương thức `create(self, validated_data)`?"
       ],
@@ -776,6 +777,23 @@
       "source": {
         "label": "Django Official Docs — QuerySet API (bulk_create & update)",
         "url": "https://docs.djangoproject.com/en/stable/ref/models/querysets/#bulk-create"
+      }
+    },
+    {
+      "id": "django-q-31",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Django `Form` / `ModelForm` và Template Inheritance (`{% extends %}`, `{% block %}`) hoạt động như thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Forms", "Templates", "MVT"],
+      "quickAnswer": "**Django `Form` / `ModelForm`** tự sinh HTML input, kiểm tra dữ liệu đầu vào qua `form.is_valid()`, chuẩn hóa sang `form.cleaned_data` và lưu DB bằng `form.save()`. **Template Inheritance** cho phép định nghĩa một layout khung `base.html` chứa các vùng `{% block content %}` để các trang con dùng `{% extends \"base.html\" %}` ghi đè nội dung mà không lặp lại navbar/footer.",
+      "deepDive": "Quy trình chuẩn khi xử lý form server-side trong Django:\n1. Với `GET`: khởi tạo form rỗng và render ra template kèm thẻ `{% csrf_token %}`.\n2. Với `POST`: truyền `form = OrderForm(request.POST)` → gọi `form.is_valid()` (tự chạy `clean_<field>()` và `clean()`). Nếu hợp lệ thì `form.save()` rồi **redirect** (pattern Post/Redirect/Get để tránh gửi trùng khi F5).\n3. Nếu dùng React/Vue làm frontend tách rời thì DRF **Serializer** đảm nhiệm đúng vai trò validation này thay cho Django Form.",
+      "followUps": [
+        "Pattern Post/Redirect/Get (PRG) sau khi `form.save()` thành công giúp tránh lỗi gì cho người dùng?",
+        "Trong Django Template, tại sao thẻ `{% csrf_token %}` bắt buộc phải có bên trong `<form method=\"POST\">`?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Working with forms",
+        "url": "https://docs.djangoproject.com/en/stable/topics/forms/"
       }
     }
   ]
