@@ -5,6 +5,8 @@ import type { Track } from './types';
 const EXPECTED_CURATED_TRACKS = [
   { id: 'java-core', title: 'Java Core' },
   { id: 'spring-boot', title: 'Spring Boot' },
+  { id: 'python-core', title: 'Python Core' },
+  { id: 'django', title: 'Django' },
 ];
 
 const MIN_TOPICS_PER_TRACK = 4;

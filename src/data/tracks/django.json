@@ -1,0 +1,400 @@
+{
+  "id": "django",
+  "order": 4,
+  "title": "Django",
+  "shortTitle": "Django",
+  "subtitle": "MVT Architecture, Django ORM & N+1, Middleware/Signals/Migrations, DRF Serializers & Security",
+  "accent": "emerald",
+  "topics": [
+    {
+      "id": "mvt-request-lifecycle",
+      "title": "MVT & Request Lifecycle",
+      "description": "Kiến trúc MVT vs MVC, vòng đời Request/Response và FBV vs CBV"
+    },
+    {
+      "id": "orm-queryset-nplus1",
+      "title": "Django ORM & N+1 Optimization",
+      "description": "QuerySet Lazy Evaluation, select_related vs prefetch_related, F/Q objects và tối ưu cột"
+    },
+    {
+      "id": "migrations-middleware-signals",
+      "title": "Migrations, Middleware & Signals",
+      "description": "Quy trình Migration an toàn, cơ chế Onion của Middleware và khi nào KHÔNG dùng Signals"
+    },
+    {
+      "id": "drf-serializers-views",
+      "title": "Django REST Framework (DRF)",
+      "description": "Serializer vs ModelSerializer, Validation 3 tầng, APIView vs ViewSet & Routers"
+    },
+    {
+      "id": "django-security-transactions",
+      "title": "Transactions & Security",
+      "description": "transaction.atomic(), select_for_update(), CSRF/XSS/SQLi và Auth/Permissions trong DRF"
+    }
+  ],
+  "studyNotes": [
+    {
+      "id": "django-note-mvt-lifecycle",
+      "topicId": "mvt-request-lifecycle",
+      "title": "Kiến trúc MVT & Vòng đời HTTP Request/Response trong Django",
+      "summary": "Django tuân theo mô hình **MVT (Model – View – Template)** — một biến thể của MVC trong đó bản thân Django Framework đóng vai trò **Controller** (định tuyến URL và điều phối request). **Model** quản lý dữ liệu qua ORM, **View** xử lý logic nghiệp vụ, còn **Template** (hoặc DRF Serializer) trình bày dữ liệu đầu ra.",
+      "keyPoints": [
+        "Luồng Request: **WSGI/ASGI Server** → **Request Middleware** (từ trên xuống dưới) → **URL Router (`urls.py`)** → **View** (gọi Model/ORM) → **Response Middleware** (từ dưới lên trên) → **HTTP Response**.",
+        "**FBV (Function-Based Views)**: tường minh, dễ đọc cho logic tùy biến cao. **CBV (Class-Based Views)**: tái sử dụng tốt qua kế thừa & Mixins (`ListView`, `DetailView`, DRF `ModelViewSet`).",
+        "Mỗi Django Project có thể chứa nhiều **App** độc lập theo miền nghiệp vụ (`users`, `orders`, `payments`)."
+      ],
+      "comparisonTable": {
+        "headers": ["Thành phần MVC", "Tương đương trong Django MVT", "Vai trò chính"],
+        "rows": [
+          ["Model", "Model (`models.py`)", "Định nghĩa schema bảng & truy vấn dữ liệu qua ORM"],
+          ["View", "Template (`*.html`) / Serializer", "Hiển thị giao diện HTML hoặc chuyển dữ liệu sang JSON"],
+          ["Controller", "Django URLconf + View (`views.py`)", "Nhận request, điều phối logic nghiệp vụ và trả response"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "URL routing ánh xạ vào View gọn gàng",
+        "code": "# urls.py\nfrom django.urls import path\nfrom . import views\n\nurlpatterns = [\n    path(\"orders/<int:order_id>/\", views.order_detail, name=\"order-detail\"),\n]"
+      },
+      "pitfalls": [
+        "Nhầm lẫn \"View\" trong Django với \"View\" của MVC truyền thống — trong Django, View chứa **business logic**, không phải file HTML.",
+        "Nhồi toàn bộ nghiệp vụ vào `views.py` (Fat Views) khiến code khó test và khó tái sử dụng → nên tách logic phức tạp sang tầng `services.py` hoặc Model Manager."
+      ]
+    },
+    {
+      "id": "django-note-orm-nplus1",
+      "topicId": "orm-queryset-nplus1",
+      "title": "Django ORM: QuerySet Lazy Evaluation & Xử lý N+1 Query",
+      "summary": "**QuerySet** trong Django là **lazy** — khi bạn viết `Order.objects.filter(status='PAID')`, chưa có câu SQL nào được gửi tới DB. Truy vấn chỉ thực sự chạy khi bạn **đánh giá (evaluate)** QuerySet (duyệt `for`, gọi `list()`, `len()`, `bool()`, hoặc slicing có step). Hiểu rõ **`select_related`** và **`prefetch_related`** là kỹ năng bắt buộc khi phỏng vấn Django.",
+      "keyPoints": [
+        "**`select_related()`**: dùng SQL **`INNER/LEFT JOIN`** lấy dữ liệu trong **1 câu SQL duy nhất** — áp dụng cho quan hệ đơn chiều **ForeignKey** và **OneToOneField**.",
+        "**`prefetch_related()`**: chạy **1 câu SQL phụ riêng** (`WHERE id IN (...)`) rồi ghép nối trong bộ nhớ Python — áp dụng cho **ManyToManyField** và **Reverse ForeignKey**.",
+        "Dùng **`Q()`** để viết điều kiện `OR` / `NOT` phức tạp; dùng **`F()`** để tính toán trực tiếp ở tầng DB (tránh race condition khi tăng bộ đếm `views = F('views') + 1`).",
+        "Dùng `.exists()` thay vì `if queryset:` (chỉ kiểm tra có bản ghi không mà không tải dữ liệu), và `.count()` thay vì `len(queryset)`."
+      ],
+      "comparisonTable": {
+        "headers": ["Kỹ thuật", "Loại quan hệ", "Cơ chế SQL", "Số câu SQL"],
+        "rows": [
+          ["`select_related`", "Forward `ForeignKey`, `OneToOne`", "SQL `JOIN` trực tiếp", "1 câu SQL"],
+          ["`prefetch_related`", "`ManyToMany`, Reverse `ForeignKey`", "Truy vấn `IN (...)` rồi join bằng Python", "2 câu SQL (cho 1 quan hệ)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Tối ưu N+1 và cập nhật atomic bằng F()",
+        "code": "from django.db.models import F, Q\n\n# Tránh N+1: 1 JOIN cho customer + 1 prefetch cho items\norders = (\n    Order.objects\n    .select_related(\"customer\")\n    .prefetch_related(\"items__product\")\n    .filter(Q(status=\"PAID\") | Q(priority=True))\n)\n\n# Tăng bộ đếm trực tiếp ở DB (tránh race condition)\nProduct.objects.filter(id=1).update(stock=F(\"stock\") - 1)"
+      },
+      "pitfalls": [
+        "Dùng `len(Order.objects.all())` để đếm số dòng → tải TOÀN BỘ bảng lên RAM chỉ để đếm! Luôn dùng `Order.objects.count()`.",
+        "Dùng `prefetch_related('items')` rồi trong vòng lặp lại gọi `order.items.filter(active=True)` → `.filter()` tạo QuerySet mới, **phá vỡ cache prefetch** và gây lại N+1! Phải dùng đối tượng `Prefetch()`."
+      ]
+    },
+    {
+      "id": "django-note-migrations-middleware-signals",
+      "topicId": "migrations-middleware-signals",
+      "title": "Migrations, Middleware (Onion Model) & Signals",
+      "summary": "**Migrations** quản lý phiên bản schema DB bằng code Python; **Middleware** là chuỗi hook bao bọc toàn bộ chu kỳ Request/Response theo mô hình củ hành (**Onion Model**); còn **Signals** (`post_save`, `pre_delete`) cho phép các app tách rời lắng nghe sự kiện model — nhưng cần dùng rất cẩn trọng.",
+      "keyPoints": [
+        "`makemigrations` tạo file kế hoạch thay đổi schema từ `models.py`; `migrate` thực thi SQL xuống DB và ghi lịch sử vào bảng `django_migrations`.",
+        "**Middleware** chạy từ trên xuống dưới ở chiều Request và **từ dưới lên trên** ở chiều Response — thứ tự trong `MIDDLEWARE` (ví dụ `SessionMiddleware` trước `AuthenticationMiddleware`) rất quan trọng.",
+        "**Signals** chạy đồng bộ trong cùng luồng gọi `.save()` (KHÔNG chạy ngầm như Celery!) và **KHÔNG kích hoạt** khi gọi `QuerySet.update()` hay `bulk_create()`."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Viết Custom Middleware đo thời gian xử lý Request",
+        "code": "import time\n\nclass TimingMiddleware:\n    def __init__(self, get_response):\n        self.get_response = get_response\n\n    def __call__(self, request):\n        start = time.perf_counter()\n        response = self.get_response(request)\n        elapsed_ms = (time.perf_counter() - start) * 1000\n        response[\"X-Process-Time-Ms\"] = f\"{elapsed_ms:.1f}\"\n        return response"
+      },
+      "pitfalls": [
+        "Tin rằng Django Signals chạy bất đồng bộ (async) → thực tế Signal chạy đồng bộ và nếu có lỗi chưa bắt sẽ làm lỗi cả request gọi `.save()`.",
+        "Quên chạy `python manage.py migrate` hoặc commit thiếu file migration khiến môi trường staging/production lệch schema."
+      ]
+    },
+    {
+      "id": "django-note-drf",
+      "topicId": "drf-serializers-views",
+      "title": "Django REST Framework: Serializers, Validation & ViewSets",
+      "summary": "**Django REST Framework (DRF)** mở rộng Django để xây dựng RESTful API chuyên nghiệp. **Serializer** chuyển đổi hai chiều giữa Model/QuerySet và JSON đồng thời thực hiện validation 3 tầng; **ViewSet + Router** giúp tự động sinh đầy đủ các endpoint CRUD chỉ trong vài dòng code.",
+      "keyPoints": [
+        "`ModelSerializer` tự sinh field và phương thức `create()`/`update()` từ Django Model; `Serializer` thuần dùng khi dữ liệu không gắn trực tiếp với 1 model (ví dụ form đăng nhập, báo cáo tổng hợp).",
+        "Thứ tự Validation trong DRF: **Field validators** → **`validate_<field>()`** → **`validate(attrs)`** (kiểm tra chéo nhiều trường).",
+        "Cấp độ trừu tượng View trong DRF: **`APIView`** (linh hoạt tối đa) → **`GenericAPIView` + Mixins** → **`ModelViewSet`** (đủ CRUD, ghép với `DefaultRouter`)."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "ModelSerializer với Field-level & Object-level Validation",
+        "code": "from rest_framework import serializers\nfrom .models import Event\n\nclass EventSerializer(serializers.ModelSerializer):\n    class Meta:\n        model = Event\n        fields = [\"id\", \"title\", \"start_at\", \"end_at\"]\n\n    def validate_title(self, value):\n        if len(value.strip()) < 3:\n            raise serializers.ValidationError(\"Tiêu đề tối thiểu 3 ký tự.\")\n        return value\n\n    def validate(self, attrs):\n        if attrs[\"end_at\"] <= attrs[\"start_at\"]:\n            raise serializers.ValidationError(\"end_at phải sau start_at.\")\n        return attrs"
+      },
+      "pitfalls": [
+        "Dùng `fields = '__all__'` trong `ModelSerializer` → dễ vô tình lộ trường nội bộ hoặc cho phép client ghi đè trường nhạy cảm (`is_staff`, `balance`) nếu quên đặt `read_only_fields`.",
+        "Quên tối ưu `queryset` trên `ModelViewSet` (thiếu `select_related`/`prefetch_related`) khi dùng Nested Serializer → nổ N+1 query cực nặng!"
+      ]
+    },
+    {
+      "id": "django-note-security-transactions",
+      "topicId": "django-security-transactions",
+      "title": "Transactions (`atomic`) & Cơ chế Bảo mật Tích hợp trong Django",
+      "summary": "Django nổi tiếng với triết lý **secure-by-default** (chống SQL Injection, XSS, CSRF, Clickjacking sẵn ngay khi tạo project) và cung cấp API giao dịch rõ ràng qua `transaction.atomic()` cùng `select_for_update()` để xử lý đồng thời an toàn.",
+      "keyPoints": [
+        "Mặc định Django chạy chế độ **autocommit** (mỗi câu SQL là 1 transaction). Bọc nhiều thao tác ghi liên kết trong `with transaction.atomic():` để đảm bảo **All-or-Nothing**.",
+        "Kết hợp **`select_for_update()`** bên trong `transaction.atomic()` để khóa dòng DB (**Pessimistic Locking**) khi trừ tiền/tồn kho đồng thời.",
+        "Django ORM tự dùng **Parameterized Queries** để chống SQL Injection; Django Template tự **auto-escape HTML** chống XSS; `CsrfViewMiddleware` bảo vệ form khỏi CSRF."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Trừ tồn kho an toàn đa luồng với atomic + select_for_update",
+        "code": "from django.db import transaction\n\ndef reserve_stock(product_id: int, qty: int):\n    with transaction.atomic():\n        product = Product.objects.select_for_update().get(id=product_id)\n        if product.stock < qty:\n            raise ValueError(\"Hết hàng\")\n        product.stock -= qty\n        product.save(update_fields=[\"stock\"])"
+      },
+      "pitfalls": [
+        "Gọi tác vụ gửi email/Celery task (`send_email.delay(order.id)`) ngay bên trong `transaction.atomic()` → worker chạy trước khi DB kịp commit sẽ không thấy bản ghi! Phải bọc trong `transaction.on_commit(...)`.",
+        "Nối chuỗi trực tiếp vào `Model.objects.raw(f\"SELECT ... WHERE name = '{x}'\")` làm mất hoàn toàn lớp bảo vệ SQL Injection của Django ORM."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "django-q-01",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Kiến trúc MVT trong Django là gì và khác gì với MVC truyền thống?",
+      "difficulty": "Cơ bản",
+      "tags": ["MVT", "Architecture"],
+      "quickAnswer": "**MVT** gồm **Model** (dữ liệu/ORM), **View** (logic nghiệp vụ nhận request và trả response), và **Template** (tầng hiển thị HTML). Khác biệt chính so với MVC là trong Django, **View** thực hiện vai trò của *Controller* truyền thống, **Template** đóng vai trò của *View*, còn bản thân Django Framework (URL dispatcher) đảm nhiệm việc định tuyến.",
+      "deepDive": "Với các dự án dùng Django REST Framework (DRF) làm backend API cho React/Mobile, tầng **Template** được thay thế bằng **DRF Serializer** (chuyển Model thành JSON), còn mô hình tổ chức Model – View/Service – Serializer vẫn giữ nguyên tinh thần phân tách trách nhiệm rõ ràng của MVT.",
+      "followUps": [
+        "Trong Django, **Project** và **App** khác nhau như thế nào?"
+      ],
+      "source": {
+        "label": "Django Official FAQ — Django appears to be a MVC framework, but you call the Controller the 'view'",
+        "url": "https://docs.djangoproject.com/en/stable/faq/general/#django-appears-to-be-a-mvc-framework-but-you-call-the-controller-the-view-and-the-view-the-template"
+      }
+    },
+    {
+      "id": "django-q-02",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Mô tả vòng đời (Request/Response Lifecycle) của một HTTP Request trong Django?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Lifecycle", "Middleware", "Routing"],
+      "quickAnswer": "Request đi vào **WSGI/ASGI Server** (Gunicorn/Uvicorn) → qua chuỗi **Middleware** (chiều vào, từ trên xuống dưới) → **URL Resolver** (`urls.py`) tìm View tương ứng → **View** xử lý logic & gọi ORM → trả về `HttpResponse` → đi ngược qua **Middleware** (chiều ra, từ dưới lên trên) → gửi về Client.",
+      "deepDive": "Nếu bất kỳ Middleware nào ở chiều vào trả về một `HttpResponse` sớm (ví dụ `CsrfViewMiddleware` trả 403 hoặc Cache Middleware trả trang cache), các Middleware bên dưới và View sẽ bị bỏ qua hoàn toàn, và response đi ngược trở ra qua các Middleware phía trên.",
+      "followUps": [
+        "WSGI và ASGI khác nhau ở điểm nào? Khi nào dự án Django cần ASGI? (WebSockets, async views, long-polling)."
+      ],
+      "source": {
+        "label": "Django Official Docs — How Django processes a request",
+        "url": "https://docs.djangoproject.com/en/stable/topics/http/urls/#how-django-processes-a-request"
+      }
+    },
+    {
+      "id": "django-q-03",
+      "topicId": "mvt-request-lifecycle",
+      "question": "So sánh Function-Based Views (FBV) và Class-Based Views (CBV) trong Django?",
+      "difficulty": "Cơ bản",
+      "tags": ["Views", "CBV", "FBV"],
+      "quickAnswer": "**FBV** viết bằng hàm Python thông thường — luồng xử lý rõ ràng từ trên xuống dưới, dễ đọc và dễ tùy biến cho nghiệp vụ đặc thù. **CBV** dùng lớp kế thừa (`View`, `ListView`, DRF `ModelViewSet`) — giúp tái sử dụng code mạnh nhờ Mixins và phân tách gọn theo HTTP method (`get()`, `post()`), nhưng khó theo dõi hơn nếu kế thừa quá sâu.",
+      "deepDive": "Trong dự án thực tế với DRF, đội ngũ thường dùng `ModelViewSet` cho các resource CRUD chuẩn và dùng `APIView` hoặc `@api_view` (FBV) cho các endpoint nghiệp vụ đặc thù (ví dụ `/api/checkout/` hoặc webhook thanh toán).",
+      "followUps": [
+        "Làm sao để gắn một decorator như `@login_required` vào một Class-Based View? (`LoginRequiredMixin` hoặc `@method_decorator`)."
+      ],
+      "source": {
+        "label": "Django Official Docs — Class-based views",
+        "url": "https://docs.djangoproject.com/en/stable/topics/class-based-views/"
+      }
+    },
+    {
+      "id": "django-q-04",
+      "topicId": "orm-queryset-nplus1",
+      "question": "Bài toán N+1 Query trong Django ORM là gì? Phân biệt `select_related` và `prefetch_related`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["ORM", "N+1", "Performance"],
+      "quickAnswer": "**N+1** xảy ra khi lấy N bản ghi (1 query) rồi trong vòng lặp truy cập quan hệ của từng bản ghi khiến Django bắn thêm N câu SQL. **`select_related()`** dùng SQL `JOIN` (1 query) cho **ForeignKey / OneToOne**; **`prefetch_related()`** chạy câu SQL phụ `IN (...)` rồi ghép trong Python (2 queries) cho **ManyToMany / Reverse ForeignKey**.",
+      "deepDive": "Lý do `prefetch_related` không dùng 1 câu `JOIN` cho Many-to-Many là vì `JOIN` giữa bảng nhiều-nhiều tạo ra tích Đề-các (Cartesian product) lặp lại hàng loạt dữ liệu cha cực nặng đường truyền. Do đó tách thành 2 câu query gọn rồi map theo ID trong Python lại nhanh và tiết kiệm băng thông hơn nhiều.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "select_related vs prefetch_related",
+        "code": "# Forward ForeignKey -> 1 SQL JOIN\nbooks = Book.objects.select_related(\"author\").all()\n\n# Reverse ForeignKey / ManyToMany -> 2 SQL queries\nauthors = Author.objects.prefetch_related(\"books\").all()"
+      },
+      "followUps": [
+        "Nếu muốn lọc dữ liệu con ngay trong `prefetch_related` mà không làm mất cache prefetch thì dùng lớp nào? (`Prefetch(lookup, queryset=...)`)."
+      ],
+      "source": {
+        "label": "Django Official Docs — select_related and prefetch_related",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/querysets/#select-related"
+      }
+    },
+    {
+      "id": "django-q-05",
+      "topicId": "orm-queryset-nplus1",
+      "question": "QuerySet trong Django có tính Lazy Evaluation và Caching như thế nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["ORM", "QuerySet", "Caching"],
+      "quickAnswer": "**Lazy Evaluation** nghĩa là nối nhiều `.filter()`, `.exclude()`, `.order_by()` không chạm DB ngay — SQL chỉ chạy khi QuerySet bị đánh giá (`for`, `list()`, `len()`, `bool()`). Khi đã đánh giá xong, QuerySet **cache kết quả** trong chính biến đó để các lần duyệt lại không bắn SQL nữa.",
+      "deepDive": "Cẩn thận bẫy caching: nếu bạn viết `qs = Book.objects.all(); print(qs[0]); print(qs[1])`, mỗi lần slicing trên QuerySet **chưa được evaluate toàn bộ** sẽ bắn 1 câu SQL mới! Ngược lại nếu duyệt `[b for b in qs]` trước thì cache được điền đầy, các lần truy cập `qs[0]` sau sẽ đọc từ RAM. Ngoài ra `.iterator()` giúp tắt cache khi cần duyệt hàng trăm nghìn dòng để tránh tràn RAM.",
+      "followUps": [
+        "Tại sao nên dùng `qs.exists()` thay vì `if qs:` khi chỉ cần kiểm tra có tồn tại bản ghi hay không?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Caching and QuerySets",
+        "url": "https://docs.djangoproject.com/en/stable/topics/db/queries/#caching-and-querysets"
+      }
+    },
+    {
+      "id": "django-q-06",
+      "topicId": "orm-queryset-nplus1",
+      "question": "`F()` và `Q()` objects trong Django ORM dùng để làm gì? Phân biệt `only()` và `defer()`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["ORM", "Query Optimization"],
+      "quickAnswer": "**`Q()`** cho phép ghép điều kiện truy vấn phức tạp bằng toán tử logic `|` (OR), `&` (AND), `~` (NOT). **`F()`** tham chiếu trực tiếp tới giá trị cột trong DB để so sánh giữa các cột hoặc cập nhật atomic ở tầng SQL (tránh race condition). **`only()`** chỉ tải các cột được chỉ định; **`defer()`** bỏ qua các cột nặng (như `TextField`) cho đến khi truy cập.",
+      "deepDive": "Ví dụ khi 2 request cùng tăng lượt xem bài viết: nếu đọc `post.views += 1; post.save()` bằng Python sẽ dễ bị **lost update** (race condition). Dùng `Post.objects.filter(id=pk).update(views=F('views') + 1)` đẩy phép cộng xuống thẳng DB (`SET views = views + 1`), vừa an toàn đồng thời vừa không cần kéo bản ghi lên Python.",
+      "followUps": [
+        "Dùng `only()` rồi vô tình truy cập một cột không nằm trong `only()` trong vòng lặp sẽ gây ra hậu quả gì? (Gây N+1 query!)."
+      ],
+      "source": {
+        "label": "Django Official Docs — F() expressions and Q() objects",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/expressions/#f-expressions"
+      }
+    },
+    {
+      "id": "django-q-07",
+      "topicId": "migrations-middleware-signals",
+      "question": "Django Migrations hoạt động như thế nào? Phân biệt `makemigrations` và `migrate`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Migrations", "Database"],
+      "quickAnswer": "**`makemigrations`** so sánh `models.py` hiện tại với lịch sử migration trước đó để sinh ra file Python mô tả các thay đổi schema. **`migrate`** đọc các file migration chưa chạy, dịch sang câu lệnh DDL (`CREATE/ALTER TABLE`), thực thi xuống DB và lưu dấu vết vào bảng `django_migrations`.",
+      "deepDive": "Khi làm việc nhóm, nếu 2 nhánh cùng tạo migration trên cùng một app sẽ xảy ra **migration conflict** (2 leaf nodes) — xử lý bằng `python manage.py makemigrations --merge`. Để xem trước câu SQL thật mà một migration sẽ chạy trước khi lên production, dùng `python manage.py sqlmigrate <app> <number>`.",
+      "followUps": [
+        "Làm sao để thêm một cột `NOT NULL` mới vào bảng đã có sẵn dữ liệu trên production mà không bị lỗi migration?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Migrations",
+        "url": "https://docs.djangoproject.com/en/stable/topics/migrations/"
+      }
+    },
+    {
+      "id": "django-q-08",
+      "topicId": "migrations-middleware-signals",
+      "question": "Django Middleware là gì? Thứ tự khai báo trong `settings.MIDDLEWARE` ảnh hưởng ra sao?",
+      "difficulty": "Cơ bản",
+      "tags": ["Middleware", "Request Lifecycle"],
+      "quickAnswer": "**Middleware** là lớp plugin nhẹ móc vào toàn bộ chu trình Request/Response toàn cục (xác thực, session, CSRF, CORS, logging). Thứ tự trong `MIDDLEWARE` cực kỳ quan trọng vì chiều Request chạy **từ trên xuống dưới**, chiều Response chạy **từ dưới lên trên** — middleware sau có thể phụ thuộc dữ liệu do middleware trước gắn vào `request`.",
+      "deepDive": "Ví dụ kinh điển: `AuthenticationMiddleware` (gắn `request.user`) bắt buộc phải nằm **sau** `SessionMiddleware` (gắn `request.session`), vì nó đọc user ID từ session. Tương tự `CorsMiddleware` thường phải đặt trên cùng (trước `CommonMiddleware`) để xử lý sớm các preflight request `OPTIONS`.",
+      "followUps": [
+        "Middleware khác gì với Decorator gắn trên từng View?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Middleware",
+        "url": "https://docs.djangoproject.com/en/stable/topics/http/middleware/"
+      }
+    },
+    {
+      "id": "django-q-09",
+      "topicId": "migrations-middleware-signals",
+      "question": "Django Signals là gì và tại sao nhiều senior khuyên HẠN CHẾ dùng Signals cho business logic?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Signals", "Architecture", "Best Practices"],
+      "quickAnswer": "**Signals** (`post_save`, `pre_delete`...) là cơ chế phát-lắng nghe sự kiện giúp các app tách rời phản ứng khi model thay đổi. Tuy nhiên nên hạn chế dùng cho core business logic vì nó chạy **ẩn (implicit)** làm luồng code khó trace/debug, chạy **đồng bộ** trong cùng request, và **bị bỏ qua** khi dùng `QuerySet.update()` hay `bulk_create()`.",
+      "deepDive": "Thay vì nhét logic quan trọng (như trừ kho, gửi hóa đơn) vào `post_save` signal rồi tự hỏi \"tại sao gọi `order.save()` lại tự gửi email\", cách thiết kế sạch và dễ test hơn nhiều là gọi tường minh các bước đó trong một hàm service (`order_service.create_order(...)`). Signals chỉ nên dùng cho các tác vụ thật sự tách biệt như xóa cache hoặc tích hợp thư viện bên thứ 3.",
+      "followUps": [
+        "Lệnh `User.objects.filter(active=False).update(role='GUEST')` có kích hoạt signal `post_save` không? (Không!)."
+      ],
+      "source": {
+        "label": "Django Official Docs — Signals",
+        "url": "https://docs.djangoproject.com/en/stable/topics/signals/"
+      }
+    },
+    {
+      "id": "django-q-10",
+      "topicId": "drf-serializers-views",
+      "question": "Phân biệt `Serializer` và `ModelSerializer` trong DRF? Validation trong Serializer có những cách nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["DRF", "Serializers", "Validation"],
+      "quickAnswer": "`Serializer` yêu cầu tự khai báo từng field và tự viết `create()`/`update()` (linh hoạt cho dữ liệu không gắn 1 model); `ModelSerializer` tự động sinh fields và `create()`/`update()` từ Django Model. Validation gồm 3 cấp: **validators** trên field, **`validate_<field_name>()`** cho từng trường, và **`validate(attrs)`** để kiểm tra chéo nhiều trường.",
+      "deepDive": "Khi gọi `serializer.is_valid(raise_exception=True)`, DRF chạy lần lượt kiểm tra kiểu dữ liệu & validators từng field → gọi `validate_<field>` → gọi `validate(attrs)`. Nếu có lỗi, DRF tự động trả HTTP `400 Bad Request` kèm JSON chi tiết lỗi theo từng field mà bạn không cần viết tay `if/else`.",
+      "followUps": [
+        "Sự khác nhau giữa `serializer.data` và `serializer.validated_data` là gì?"
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — Serializers & Validation",
+        "url": "https://www.django-rest-framework.org/api-guide/serializers/#validation"
+      }
+    },
+    {
+      "id": "django-q-11",
+      "topicId": "drf-serializers-views",
+      "question": "Phân biệt `APIView`, `GenericAPIView` và `ModelViewSet` trong Django REST Framework?",
+      "difficulty": "Cơ bản",
+      "tags": ["DRF", "ViewSets", "REST API"],
+      "quickAnswer": "**`APIView`** là lớp cơ bản nhất, bạn tự viết tay `get()`, `post()`, `put()`, `delete()` cho logic tùy biến. **`GenericAPIView`** bổ sung `queryset`, `serializer_class`, pagination/filtering để ghép với Mixins. **`ModelViewSet`** gom sẵn toàn bộ 6 hành động CRUD (`list`, `retrieve`, `create`, `update`, `partial_update`, `destroy`) và tự sinh URL qua `Router`.",
+      "deepDive": "Khi cần thêm endpoint phụ trên một `ModelViewSet` (ví dụ `POST /orders/{id}/cancel/`), bạn chỉ cần gắn decorator `@action(detail=True, methods=['post'])`. Còn khi nghiệp vụ không khớp mô hình CRUD (như dashboard thống kê, đăng nhập OAuth), dùng `APIView` sẽ rõ ràng hơn nhiều.",
+      "followUps": [
+        "Trong `ModelViewSet`, làm sao để dùng 2 Serializer khác nhau cho thao tác đọc (`GET`) và ghi (`POST`/`PUT`)? (Override `get_serializer_class()`)."
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — ViewSets",
+        "url": "https://www.django-rest-framework.org/api-guide/viewsets/"
+      }
+    },
+    {
+      "id": "django-q-12",
+      "topicId": "drf-serializers-views",
+      "question": "Authentication và Permission trong DRF khác nhau thế nào? Làm sao kiểm tra quyền sở hữu đối tượng (Object-level Permission)?",
+      "difficulty": "Hay hỏi",
+      "tags": ["DRF", "Security", "Permissions"],
+      "quickAnswer": "**Authentication** chạy trước để xác định `request.user` (qua Session, Token, hoặc JWT như `SimpleJWT`). **Permission** chạy sau để quyết định user đó có được phép thực hiện hành động hay không (`IsAuthenticated`, `IsAdminUser`, hoặc custom `BasePermission`). Để kiểm tra quyền sở hữu (chỉ chủ bài viết mới được sửa), ta override **`has_object_permission(self, request, view, obj)`**.",
+      "deepDive": "Lưu ý cực hay bị hỏi xoáy: `has_object_permission` chỉ tự động chạy khi View gọi `self.get_object()` (trong `GenericAPIView`/`ModelViewSet`). Nếu bạn viết `APIView` thuần và tự query bằng `Post.objects.get(pk=pk)`, bạn phải gọi thủ công `self.check_object_permissions(request, obj)` thì hàm quyền cấp object mới chạy!",
+      "followUps": [
+        "Khi người dùng chưa đăng nhập truy cập endpoint yêu cầu quyền, DRF trả về `401 Unauthorized` hay `403 Forbidden`? (Phụ thuộc `Authentication` class có trả về header `WWW-Authenticate` hay không)."
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — Permissions",
+        "url": "https://www.django-rest-framework.org/api-guide/permissions/"
+      }
+    },
+    {
+      "id": "django-q-13",
+      "topicId": "django-security-transactions",
+      "question": "`transaction.atomic()` và `select_for_update()` dùng để giải quyết vấn đề gì trong Django?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Transactions", "Concurrency", "Database"],
+      "quickAnswer": "`transaction.atomic()` gom nhiều câu lệnh DB vào **1 transaction duy nhất** (All-or-Nothing: nếu có lỗi sẽ rollback toàn bộ). `select_for_update()` khóa dòng dữ liệu ở mức DB (`SELECT ... FOR UPDATE`) cho đến khi transaction kết thúc, giúp chống **race condition** khi nhiều request cùng sửa số dư hoặc tồn kho.",
+      "deepDive": "Một bẫy rất thực tế: nếu bạn cần bắn Celery task hoặc gửi email sau khi tạo đơn hàng trong `transaction.atomic()`, hãy dùng **`transaction.on_commit(lambda: send_order_email.delay(order.id))`** để đảm bảo worker chỉ chạy SAU KHI DB đã commit thành công.",
+      "followUps": [
+        "Điều gì xảy ra nếu bạn đặt `try ... except IntegrityError:` bên trong một khối `transaction.atomic()` mà không dùng khối `atomic` lồng nhau (savepoint)?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Database Transactions",
+        "url": "https://docs.djangoproject.com/en/stable/topics/db/transactions/"
+      }
+    },
+    {
+      "id": "django-q-14",
+      "topicId": "django-security-transactions",
+      "question": "Django tự động bảo vệ ứng dụng khỏi SQL Injection, XSS và CSRF bằng cách nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Security", "CSRF", "XSS", "SQLi"],
+      "quickAnswer": "**SQL Injection**: Django ORM dùng **parameterized queries** (tách tham số khỏi câu SQL). **XSS**: Django Template tự động escape các ký tự HTML đặc biệt (`<`, `>`, `&`). **CSRF**: `CsrfViewMiddleware` kiểm tra CSRF token hợp lệ trên mọi request thay đổi dữ liệu (`POST`, `PUT`, `DELETE`).",
+      "deepDive": "Lỗ hổng vẫn có thể xuất hiện nếu lập trình viên tự vô hiệu hóa lớp bảo vệ mặc định: ví dụ dùng `|safe` hoặc `mark_safe()` lên dữ liệu do user nhập (gây XSS), nối chuỗi f-string vào `.raw()` / `cursor.execute()` (gây SQLi), hoặc gắn `@csrf_exempt` bừa bãi trên endpoint dùng Session Cookie.",
+      "followUps": [
+        "Khi dùng Django ORM `.extra()` hoặc `cursor.execute()`, làm sao truyền tham số an toàn chống SQL Injection?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Security in Django",
+        "url": "https://docs.djangoproject.com/en/stable/topics/security/"
+      }
+    },
+    {
+      "id": "django-q-15",
+      "topicId": "django-security-transactions",
+      "question": "Khi nào nên dùng `null=True` và `blank=True` trên Django Model Field? Tại sao với `CharField` thường không dùng `null=True`?",
+      "difficulty": "Đào sâu",
+      "tags": ["Models", "Database", "Validation"],
+      "quickAnswer": "`null=True` là quy định ở **tầng Database** (cho phép cột lưu `NULL`), còn `blank=True` là quy định ở **tầng Validation** (Form/DRF/Admin cho phép bỏ trống). Với chuỗi (`CharField`/`TextField`), quy ước Django là chỉ dùng `blank=True, default=''` (không dùng `null=True`) để tránh có tới **2 cách biểu diễn \"rỗng\"** (`NULL` và `''`).",
+      "deepDive": "Ngoại lệ duy nhất cho `CharField` là khi bạn cần đặt **`unique=True`** đồng thời cho phép bỏ trống (ví dụ cột `phone_number` tùy chọn nhưng không được trùng): khi đó phải dùng `unique=True, blank=True, null=True` (vì trong SQL nhiều dòng `NULL` không vi phạm `UNIQUE`, còn nhiều dòng `''` sẽ bị lỗi trùng!).",
+      "followUps": [
+        "`on_delete=models.CASCADE`, `PROTECT`, và `SET_NULL` trên `ForeignKey` khác nhau như thế nào?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Model field options (null vs blank)",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/fields/#null"
+      }
+    }
+  ]
+}

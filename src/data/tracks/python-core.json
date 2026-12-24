@@ -1,0 +1,415 @@
+{
+  "id": "python-core",
+  "order": 3,
+  "title": "Python Core",
+  "shortTitle": "Python",
+  "subtitle": "Mutable/Immutable, Decorators, Generators, GIL & Concurrency, OOP & Dunder Methods",
+  "accent": "sky",
+  "topics": [
+    {
+      "id": "data-model-mutability",
+      "title": "Data Model & Mutability",
+      "description": "Mutable vs Immutable, is vs ==, Shallow vs Deep Copy và List/Tuple/Dict/Set"
+    },
+    {
+      "id": "functions-decorators",
+      "title": "Functions, Closures & Decorators",
+      "description": "LEGB scope, *args/**kwargs, bẫy Mutable Default Arguments và viết Decorator chuẩn"
+    },
+    {
+      "id": "iterators-generators",
+      "title": "Iterators & Generators",
+      "description": "Giao thức Iterator, từ khóa yield, Lazy Evaluation và Comprehension vs Generator Expression"
+    },
+    {
+      "id": "memory-gil-concurrency",
+      "title": "Memory, GIL & Concurrency",
+      "description": "Reference Counting, Garbage Collector, GIL và chọn threading vs multiprocessing vs asyncio"
+    },
+    {
+      "id": "oop-dunder-context",
+      "title": "OOP, Dunder & Context Manager",
+      "description": "@classmethod vs @staticmethod, MRO, __str__/__repr__ và Context Manager (with)"
+    }
+  ],
+  "studyNotes": [
+    {
+      "id": "py-note-mutability-copy",
+      "topicId": "data-model-mutability",
+      "title": "Mutable vs Immutable, Toán tử is vs == & Shallow vs Deep Copy",
+      "summary": "Trong Python, mọi thứ đều là **Object** và biến chỉ là **tên (reference)** trỏ tới object đó. Hiểu rõ kiểu dữ liệu nào sửa được tại chỗ (**mutable**) và kiểu nào luôn tạo object mới (**immutable**) là nền tảng để tránh gần như mọi bug kỳ lạ về tham chiếu trong Python.",
+      "keyPoints": [
+        "**Immutable**: `int`, `float`, `bool`, `str`, `tuple`, `frozenset` — an toàn làm key của `dict` hoặc phần tử của `set` vì hash không đổi.",
+        "**Mutable**: `list`, `dict`, `set`, `bytearray` — thay đổi nội dung giữ nguyên `id()` (địa chỉ bộ nhớ).",
+        "`==` so sánh **giá trị** (gọi `__eq__`), còn `is` so sánh **danh tính object** (`id(a) == id(b)` — chỉ nên dùng `is` cho `None`, `True`, `False`).",
+        "**Shallow Copy** (`copy.copy`, `list.copy()`, `[:]`) chỉ sao chép lớp ngoài cùng, phần tử lồng nhau vẫn dùng chung tham chiếu; **Deep Copy** (`copy.deepcopy`) sao chép đệ quy hoàn toàn độc lập."
+      ],
+      "comparisonTable": {
+        "headers": ["Cấu trúc", "Thứ tự", "Trùng lặp", "Mutable", "Tra cứu trung bình"],
+        "rows": [
+          ["`list`", "Có", "Có", "Có", "O(n) tìm kiếm, O(1) theo index"],
+          ["`tuple`", "Có", "Có", "Không", "O(n) tìm kiếm, O(1) theo index"],
+          ["`set`", "Không", "Không", "Có", "O(1) (hash table)"],
+          ["`dict`", "Giữ thứ tự chèn (3.7+)", "Key duy nhất", "Có", "O(1) theo key (hash table)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Shallow Copy vs Deep Copy với nested list",
+        "code": "import copy\n\noriginal = [[1, 2], [3, 4]]\nshallow = copy.copy(original)\ndeep = copy.deepcopy(original)\n\noriginal[0].append(99)\nprint(shallow)  # [[1, 2, 99], [3, 4]] -> bị ảnh hưởng!\nprint(deep)     # [[1, 2], [3, 4]]     -> hoàn toàn độc lập"
+      },
+      "pitfalls": [
+        "Dùng `is` để so sánh số nguyên hoặc chuỗi: CPython chỉ cache số nhỏ từ `-5` đến `256` nên `a = 256; b = 256; a is b` là `True`, nhưng với `257` lại có thể ra `False`!",
+        "Tạo ma trận bằng `grid = [[0] * 3] * 3`: cả 3 hàng đều trỏ tới CÙNG 1 list → sửa `grid[0][0] = 1` làm đổi cả 3 hàng! Phải viết `[[0] * 3 for _ in range(3)]`."
+      ]
+    },
+    {
+      "id": "py-note-functions-decorators",
+      "topicId": "functions-decorators",
+      "title": "Functions, *args/**kwargs, Closures & Decorators",
+      "summary": "Hàm trong Python là **first-class object** (có thể gán cho biến, truyền làm tham số, và trả về từ hàm khác). Nhờ đó Python hỗ trợ **Closure** và **Decorator** (`@decorator`) để mở rộng hành vi hàm (logging, auth, caching, retry) cực kỳ gọn gàng mà không sửa code bên trong hàm gốc.",
+      "keyPoints": [
+        "Quy tắc tìm tên biến **LEGB**: **Local** → **Enclosing** (closure) → **Global** → **Built-in**.",
+        "`*args` gom tham số vị trí dư thành `tuple`; `**kwargs` gom tham số đặt tên dư thành `dict`.",
+        "Luôn dùng `@functools.wraps(func)` khi viết Decorator để giữ nguyên `__name__` và `__doc__` của hàm gốc.",
+        "Giá trị mặc định của tham số hàm chỉ được đánh giá **1 lần duy nhất lúc `def`**, KHÔNG phải mỗi lần gọi hàm."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Viết Decorator chuẩn với functools.wraps",
+        "code": "import functools\nimport time\n\ndef log_time(func):\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        start = time.perf_counter()\n        result = func(*args, **kwargs)\n        elapsed = (time.perf_counter() - start) * 1000\n        print(f\"{func.__name__} took {elapsed:.2f}ms\")\n        return result\n    return wrapper\n\n@log_time\ndef fetch_data(limit=10):\n    return list(range(limit))"
+      },
+      "pitfalls": [
+        "Khai báo `def add_item(item, bucket=[]):` khiến mọi lần gọi không truyền `bucket` dùng chung 1 list duy nhất → luôn dùng `bucket=None` rồi khởi tạo bên trong hàm.",
+        "Quên `@functools.wraps(func)` làm mất metadata của view function (gây lỗi khi dùng với Flask/Django routing hoặc Sphinx docs)."
+      ]
+    },
+    {
+      "id": "py-note-iterators-generators",
+      "topicId": "iterators-generators",
+      "title": "Iterators, Generators (yield) & Lazy Evaluation",
+      "summary": "**Iterable** là đối tượng duyệt được (cài `__iter__`), còn **Iterator** là đối tượng giữ trạng thái duyệt hiện tại và trả từng phần tử qua `__next__`. **Generator** là cách viết Iterator siêu gọn bằng từ khóa `yield`, giúp sinh dữ liệu theo kiểu **lazy (từng phần tử một)** với bộ nhớ chỉ O(1).",
+      "keyPoints": [
+        "`return` kết thúc hàm và xóa toàn bộ local state; `yield` tạm dừng hàm, trả giá trị ra ngoài và **giữ nguyên trạng thái** cho lần gọi `next()` tiếp theo.",
+        "List Comprehension `[x*x for x in range(10**6)]` cấp phát toàn bộ mảng trong RAM ngay lập tức; Generator Expression `(x*x for x in range(10**6))` gần như không tốn RAM.",
+        "Mọi Generator đều là Iterator, nhưng một Generator chỉ duyệt được **1 lần duy nhất** (sau khi chạm `StopIteration` sẽ cạn)."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "List Comprehension `[...]`", "Generator Expression `(...)`"],
+        "rows": [
+          ["Đánh giá", "Eager (tính hết ngay lập tức)", "Lazy (tính khi gọi `next()`)"],
+          ["Bộ nhớ", "O(n) — lưu toàn bộ kết quả", "O(1) — chỉ lưu trạng thái hiện tại"],
+          ["Tái sử dụng", "Duyệt nhiều lần, lấy `len()`, indexing", "Chỉ duyệt được 1 lần, không hỗ trợ indexing"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Đọc file log hàng GB bằng Generator không tràn RAM",
+        "code": "def read_error_lines(filepath):\n    with open(filepath, encoding=\"utf-8\") as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()\n\nfor err in read_error_lines(\"server.log\"):\n    print(err)"
+      },
+      "pitfalls": [
+        "Duyệt cùng một biến generator 2 lần (ví dụ `sum(gen)` rồi `max(gen)`) → lần thứ 2 trả về rỗng vì generator đã cạn!"
+      ]
+    },
+    {
+      "id": "py-note-memory-gil",
+      "topicId": "memory-gil-concurrency",
+      "title": "Quản lý bộ nhớ, GIL & Chọn mô hình Concurrency trong Python",
+      "summary": "CPython quản lý bộ nhớ bằng **Reference Counting** kết hợp **Generational Garbage Collector** (dọn vòng tham chiếu). Để bảo vệ bộ đếm tham chiếu khỏi race condition mà không cần lock chi tiết từng object, CPython dùng **GIL (Global Interpreter Lock)** — chỉ cho phép **1 thread thực thi Python bytecode tại một thời điểm**.",
+      "keyPoints": [
+        "**CPU-bound** (tính toán nặng, xử lý ảnh, nén dữ liệu): dùng **`multiprocessing`** (nhiều process, mỗi process có GIL & nhân CPU riêng) hoặc thư viện C/NumPy nhả GIL.",
+        "**I/O-bound** (gọi HTTP API, đọc DB, đọc file): dùng **`asyncio`** (single-thread event loop, cực nhẹ cho hàng nghìn kết nối) hoặc **`threading`** (thread tự nhả GIL khi chờ I/O).",
+        "Reference Counting giải phóng ngay khi `refcount == 0`, nhưng không tự dọn được **circular reference** (`a.ref = b; b.ref = a`) → đó là lý do cần thêm Cyclic GC."
+      ],
+      "comparisonTable": {
+        "headers": ["Mô hình", "Song song đa nhân CPU?", "Phù hợp nhất cho", "Chi phí bộ nhớ"],
+        "rows": [
+          ["`threading`", "Không (bị GIL chặn)", "I/O-bound với thư viện đồng bộ (blocking)", "Trung bình (OS threads)"],
+          ["`asyncio`", "Không (1 thread Event Loop)", "I/O-bound tải cao (FastAPI, crawler, WebSocket)", "Rất thấp (coroutines)"],
+          ["`multiprocessing`", "Có (nhiều process riêng GIL)", "CPU-bound (tính toán nặng, ML preprocessing)", "Cao (nhân bản bộ nhớ process)"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Chạy nhiều tác vụ I/O đồng thời với asyncio.gather",
+        "code": "import asyncio\n\nasync def fetch_user(user_id: int):\n    await asyncio.sleep(0.5)  # Mô phỏng gọi DB / HTTP\n    return {\"id\": user_id}\n\nasync def main():\n    users = await asyncio.gather(fetch_user(1), fetch_user(2), fetch_user(3))\n    print(users)  # Hoàn thành sau ~0.5s thay vì 1.5s"
+      },
+      "pitfalls": [
+        "Gọi hàm blocking (`time.sleep()`, `requests.get()`) bên trong `async def` sẽ đóng băng toàn bộ Event Loop → phải dùng `await asyncio.sleep()` hoặc `httpx.AsyncClient`.",
+        "Dùng `threading` để tăng tốc vòng lặp tính toán thuần Python → đôi khi còn **chậm hơn** chạy 1 luồng do chi phí tranh chấp GIL."
+      ]
+    },
+    {
+      "id": "py-note-oop-dunder",
+      "topicId": "oop-dunder-context",
+      "title": "OOP, @classmethod vs @staticmethod, Dunder Methods & Context Manager",
+      "summary": "Python hỗ trợ đa kế thừa theo thứ tự phân giải **MRO (C3 Linearization)**, tùy biến hành vi object bằng **Dunder/Magic Methods** (`__init__`, `__str__`, `__repr__`, `__eq__`), và quản lý tài nguyên an toàn nhờ **Context Manager** (`with`).",
+      "keyPoints": [
+        "**Instance method** nhận `self` (truy cập state của object); **`@classmethod`** nhận `cls` (thường dùng làm **alternative constructor**); **`@staticmethod`** không nhận `self`/`cls` (hàm tiện ích gom trong namespace của class).",
+        "`__repr__` hướng tới developer (rõ ràng, để debug); `__str__` hướng tới người dùng cuối (dễ đọc khi gọi `print()`).",
+        "`__new__` thực sự **tạo** instance mới, còn `__init__` chỉ **khởi tạo** thuộc tính cho instance vừa tạo.",
+        "**Context Manager** (`with ... as ...`) đảm bảo `__exit__` luôn chạy để đóng file/kết nối DB ngay cả khi xảy ra exception."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Alternative Constructor với @classmethod và Context Manager",
+        "code": "from contextlib import contextmanager\n\nclass User:\n    def __init__(self, name: str, role: str = \"intern\"):\n        self.name = name\n        self.role = role\n\n    @classmethod\n    def from_csv(cls, line: str):\n        name, role = line.split(\",\")\n        return cls(name.strip(), role.strip())\n\n@contextmanager\ndef open_resource(name: str):\n    print(f\"Acquire {name}\")\n    try:\n        yield name\n    finally:\n        print(f\"Release {name}\")"
+      },
+      "pitfalls": [
+        "Khai báo mutable object (`tags = []`) ở mức **class attribute** thay vì trong `__init__` (`self.tags = []`) → mọi instance dùng chung 1 list!"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "py-q-01",
+      "topicId": "data-model-mutability",
+      "question": "Phân biệt kiểu Mutable và Immutable trong Python? Một Tuple có thể chứa List bên trong và sửa List đó được không?",
+      "difficulty": "Cơ bản",
+      "tags": ["Data Model", "Mutability", "Tuple"],
+      "quickAnswer": "**Mutable** (`list`, `dict`, `set`) có thể thay đổi nội dung tại chỗ mà không đổi địa chỉ bộ nhớ; **Immutable** (`int`, `str`, `tuple`, `bool`) không thể sửa — mọi phép biến đổi đều tạo object mới. Một `tuple` **CÓ THỂ** chứa `list` và sửa nội dung `list` đó được, vì tính bất biến của `tuple` chỉ khóa danh sách các tham chiếu nó giữ, không khóa object mà tham chiếu trỏ tới.",
+      "deepDive": "Ví dụ `t = ([1, 2], 3)`: bạn không thể gán `t[0] = [9]` (ném `TypeError`), nhưng `t[0].append(4)` chạy bình thường vì `t[0]` vẫn trỏ tới đúng object `list` ban đầu. Tuy nhiên, một `tuple` chứa `list` sẽ trở nên **unhashable** (không thể dùng làm key của `dict` hay phần tử của `set`).",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Tuple chứa mutable list",
+        "code": "t = ([1, 2], \"ok\")\nt[0].append(3)\nprint(t)  # ([1, 2, 3], 'ok')"
+      },
+      "followUps": [
+        "Tại sao `list` không thể làm key trong `dict` còn `tuple` (chỉ chứa phần tử immutable) thì được?"
+      ],
+      "source": {
+        "label": "Real Python — Python's Mutable vs Immutable Types",
+        "url": "https://realpython.com/python-mutable-vs-immutable-types/"
+      }
+    },
+    {
+      "id": "py-q-02",
+      "topicId": "data-model-mutability",
+      "question": "Phân biệt toán tử `is` và `==` trong Python? Tại sao không nên dùng `is` để so sánh số hoặc chuỗi?",
+      "difficulty": "Cơ bản",
+      "tags": ["Operators", "Memory"],
+      "quickAnswer": "`==` so sánh **giá trị** giữa hai object (gọi `__eq__`), còn `is` kiểm tra hai biến có trỏ tới **cùng một object duy nhất trong bộ nhớ** (`id(a) == id(b)`). Không nên dùng `is` cho số/chuỗi vì CPython chỉ cache/intern một số giá trị nhất định (như số nguyên `-5..256`), gây kết quả lúc `True` lúc `False` khó lường.",
+      "deepDive": "Theo chuẩn PEP 8, toán tử `is` và `is not` chỉ nên dùng khi so sánh với các singleton như `None` (`if user is None:`), `True`, `False`. Với giá trị số, chuỗi hay cấu trúc dữ liệu, luôn dùng `==`.",
+      "followUps": [
+        "Tại sao PEP 8 khuyên viết `if x is None:` thay vì `if x == None:`?"
+      ],
+      "source": {
+        "label": "Real Python — Python '!=' Is Not 'is not'",
+        "url": "https://realpython.com/python-is-identity-vs-equality/"
+      }
+    },
+    {
+      "id": "py-q-03",
+      "topicId": "data-model-mutability",
+      "question": "Phân biệt Shallow Copy (`copy.copy`) và Deep Copy (`copy.deepcopy`) trong Python?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Copy", "Memory", "References"],
+      "quickAnswer": "**Shallow Copy** tạo object mới ở lớp ngoài cùng nhưng vẫn giữ nguyên **tham chiếu** tới các object con bên trong — sửa phần tử lồng nhau sẽ ảnh hưởng cả bản gốc lẫn bản sao. **Deep Copy** sao chép đệ quy toàn bộ object con ở mọi cấp, đảm bảo hai bản hoàn toàn độc lập.",
+      "deepDive": "Lưu ý rằng các cách copy quen thuộc như `new_list = old_list[:]`, `old_list.copy()`, `list(old_list)`, hay `dict(old_dict)` đều là **Shallow Copy**. Chỉ khi cần sao chép cấu trúc lồng nhau nhiều tầng (list chứa dict/list) và có chỉnh sửa bên trong, ta mới cần `copy.deepcopy()` (vì `deepcopy` tốn CPU và bộ nhớ hơn đáng kể).",
+      "followUps": [
+        "Gán `b = a` khác gì với `b = a.copy()`?"
+      ],
+      "source": {
+        "label": "Python Official Docs — copy (Shallow and deep copy operations)",
+        "url": "https://docs.python.org/3/library/copy.html"
+      }
+    },
+    {
+      "id": "py-q-04",
+      "topicId": "functions-decorators",
+      "question": "Tại sao KHÔNG NÊN dùng Mutable Default Argument như `def append_item(x, items=[]):` trong Python?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Functions", "Pitfalls", "Mutability"],
+      "quickAnswer": "Vì giá trị mặc định của tham số trong Python chỉ được khởi tạo **1 lần duy nhất tại thời điểm định nghĩa hàm (`def`)**, không phải mỗi lần gọi hàm. Mọi lần gọi không truyền `items` sẽ dùng chung đúng một object `list` duy nhất và tích lũy dữ liệu ngoài ý muốn. Cách viết chuẩn là đặt mặc định `items=None` rồi tạo list mới bên trong hàm.",
+      "deepDive": "Giá trị mặc định được lưu trực tiếp trong thuộc tính `func.__defaults__` của function object. Nếu giá trị đó là mutable (`[]`, `{}`), mọi thay đổi in-place bên trong hàm sẽ tồn tại vĩnh viễn cho các lần gọi tiếp theo — đây là một trong những bug phổ biến nhất khi mới học Python.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Cách tránh bẫy Mutable Default Argument",
+        "code": "def add_tag(tag: str, tags: list[str] | None = None) -> list[str]:\n    if tags is None:\n        tags = []\n    tags.append(tag)\n    return tags"
+      },
+      "followUps": [
+        "Trong Python `@dataclass`, làm sao để khai báo field mặc định là một list rỗng mà không dính lỗi tương tự? (`field(default_factory=list)`)."
+      ],
+      "source": {
+        "label": "Python Official FAQ — Why are default values shared between objects?",
+        "url": "https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects"
+      }
+    },
+    {
+      "id": "py-q-05",
+      "topicId": "functions-decorators",
+      "question": "Decorator trong Python là gì và hoạt động dựa trên cơ chế nào? Tại sao cần `@functools.wraps`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Decorators", "Closures", "Functions"],
+      "quickAnswer": "**Decorator** là một hàm (hoặc callable) nhận vào một hàm khác, bọc thêm logic trước/sau (nhờ cơ chế **Closure**) và trả về hàm mới mà không sửa mã nguồn hàm gốc. Cú pháp `@dec` trên `def f()` tương đương `f = dec(f)`. Cần `@functools.wraps(func)` để sao chép metadata (`__name__`, `__doc__`, signature) từ hàm gốc sang hàm wrapper.",
+      "deepDive": "Trong thực tế Django/FastAPI, decorator xuất hiện ở khắp nơi: `@login_required`, `@require_POST`, `@cache_page`, `@lru_cache`. Nếu không có `@functools.wraps`, `f.__name__` sẽ biến thành `'wrapper'`, gây khó khăn khi debug, log lỗi, hoặc làm hỏng cơ chế inspect của framework.",
+      "followUps": [
+        "Làm sao viết một Decorator có thể nhận tham số riêng, ví dụ `@retry(times=3)`?"
+      ],
+      "source": {
+        "label": "Real Python — Primer on Python Decorators",
+        "url": "https://realpython.com/primer-on-python-decorators/"
+      }
+    },
+    {
+      "id": "py-q-06",
+      "topicId": "functions-decorators",
+      "question": "`*args` và `**kwargs` dùng để làm gì? Quy tắc tìm kiếm biến LEGB trong Python hoạt động ra sao?",
+      "difficulty": "Cơ bản",
+      "tags": ["Functions", "Scope", "Syntax"],
+      "quickAnswer": "`*args` gom số lượng bất kỳ tham số vị trí (positional) thành `tuple`; `**kwargs` gom số lượng bất kỳ tham số từ khóa (keyword) thành `dict`. **LEGB** là thứ tự Python tìm tên biến: **Local** (trong hàm) → **Enclosing** (hàm bao ngoài) → **Global** (module) → **Built-in** (`len`, `print`).",
+      "deepDive": "Thứ tự khai báo chuẩn trong chữ ký hàm là: `(regular_args, *args, keyword_only_args, **kwargs)`. Ngoài việc nhận tham số, dấu `*` và `**` còn dùng để **unpack** list/tuple/dict khi gọi hàm hoặc gộp dict (`merged = {**d1, **d2}` hoặc `d1 | d2` từ Python 3.9+).",
+      "followUps": [
+        "Từ khóa `nonlocal` khác gì với `global` trong Python?"
+      ],
+      "source": {
+        "label": "Real Python — Python args and kwargs: Demystified",
+        "url": "https://realpython.com/python-kwargs-and-args/"
+      }
+    },
+    {
+      "id": "py-q-07",
+      "topicId": "iterators-generators",
+      "question": "Generator là gì? Dùng `yield` có lợi ích gì so với `return` một list?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Generators", "Memory", "Lazy Evaluation"],
+      "quickAnswer": "**Generator** là hàm sử dụng `yield` để trả về từng giá trị một theo yêu cầu (lazy evaluation) thay vì tính và lưu toàn bộ kết quả trong RAM như `return list`. Lợi ích lớn nhất là tiết kiệm bộ nhớ cực mạnh (**O(1)** memory), rất phù hợp để xử lý file log lớn, streaming dữ liệu, hoặc dãy vô hạn.",
+      "deepDive": "Khi gọi một generator function, thân hàm chưa chạy ngay mà trả về một **generator object** (tuân thủ giao thức Iterator). Mỗi lần gọi `next(gen)` (hoặc chạy 1 vòng `for`), hàm chạy tới câu lệnh `yield` tiếp theo, tạm dừng và giữ nguyên toàn bộ biến cục bộ + con trỏ lệnh. Khi hết hàm, Python ném `StopIteration` để báo kết thúc vòng lặp.",
+      "followUps": [
+        "Có thể lấy `len(gen)` hoặc truy cập `gen[0]` trên một Generator không? Tại sao?"
+      ],
+      "source": {
+        "label": "Real Python — How to Use Generators and yield in Python",
+        "url": "https://realpython.com/introduction-to-python-generators/"
+      }
+    },
+    {
+      "id": "py-q-08",
+      "topicId": "iterators-generators",
+      "question": "Phân biệt Iterable và Iterator trong Python? Vòng lặp `for` bên dưới chạy như thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Iterators", "Protocols"],
+      "quickAnswer": "**Iterable** là bất kỳ object nào có thể duyệt được (cài `__iter__()` trả về Iterator, ví dụ `list`, `str`, `dict`). **Iterator** là object thực hiện việc duyệt từng bước (cài cả `__iter__()` trả về `self` và `__next__()` trả phần tử kế tiếp hoặc ném `StopIteration`).",
+      "deepDive": "Khi bạn viết `for x in data:`, Python tự gọi `it = iter(data)` một lần duy nhất, sau đó lặp vô hạn gọi `next(it)` để gán vào `x` cho đến khi bắt được ngoại lệ `StopIteration` thì dừng vòng lặp một cách êm đẹp. Hiểu cơ chế này giải thích vì sao `list` duyệt được nhiều lần (mỗi lần `iter(list)` tạo iterator mới) còn generator chỉ duyệt được 1 lần.",
+      "followUps": [
+        "Một `Iterator` có luôn là một `Iterable` không? (Có, vì `__iter__` của nó trả về `self`)."
+      ],
+      "source": {
+        "label": "Real Python — Iterators and Iterables in Python",
+        "url": "https://realpython.com/python-iterators-iterables/"
+      }
+    },
+    {
+      "id": "py-q-09",
+      "topicId": "iterators-generators",
+      "question": "List Comprehension khác gì Generator Expression? Khi nào nên chọn cái nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Comprehension", "Performance"],
+      "quickAnswer": "**List Comprehension** (`[...]`) tạo ngay toàn bộ danh sách trong bộ nhớ (O(n) RAM) — phù hợp khi dữ liệu nhỏ hoặc cần tái sử dụng nhiều lần, lấy `len()`, slicing. **Generator Expression** (`(...)`) sinh từng phần tử khi cần (O(1) RAM) — tối ưu khi chỉ cần duyệt 1 lượt như truyền vào `sum()`, `any()`, `all()` trên tập dữ liệu lớn.",
+      "deepDive": "Ví dụ viết `any(u.is_admin for u in users)` (generator expression) vừa không tạo list trung gian, vừa dừng ngay lập tức ở user admin đầu tiên (**short-circuit**). Ngược lại `any([u.is_admin for u in users])` phải duyệt hết 100% danh sách để dựng list rồi mới kiểm tra.",
+      "followUps": [
+        "Tại sao List Comprehension thường nhanh hơn vòng `for` gọi `list.append()`?"
+      ],
+      "source": {
+        "label": "GeeksforGeeks — List Comprehension vs Generator Expression",
+        "url": "https://www.geeksforgeeks.org/python-list-comprehension-vs-generator-expression/"
+      }
+    },
+    {
+      "id": "py-q-10",
+      "topicId": "memory-gil-concurrency",
+      "question": "GIL (Global Interpreter Lock) là gì? Tại sao CPython có GIL và nó ảnh hưởng thế nào đến đa luồng?",
+      "difficulty": "Hay hỏi",
+      "tags": ["GIL", "Concurrency", "CPython"],
+      "quickAnswer": "**GIL** là một khóa mutex trong CPython đảm bảo **chỉ một thread được chạy Python bytecode tại một thời điểm**. Nó tồn tại để bảo vệ cơ chế **Reference Counting** của CPython khỏi race condition. Hệ quả: `threading` **không** tận dụng được nhiều nhân CPU cho tác vụ **CPU-bound**, nhưng vẫn hiệu quả cho **I/O-bound** vì thread nhả GIL khi chờ I/O.",
+      "deepDive": "Để chạy song song thật sự trên nhiều nhân CPU cho bài toán CPU-bound, ta dùng **`multiprocessing`** (mỗi process có interpreter và GIL riêng) hoặc các thư viện C như NumPy/Cython (tự nhả GIL trong đoạn tính toán C). Với web backend chủ yếu chờ DB/HTTP (I/O-bound), `threading` hoặc `asyncio` vẫn xử lý đồng thời rất tốt.",
+      "followUps": [
+        "Python 3.13+ đang phát triển thử nghiệm gì liên quan đến GIL? (Free-threaded Python / PEP 703 — cho phép tắt GIL)."
+      ],
+      "source": {
+        "label": "Real Python — What Is the Python Global Interpreter Lock (GIL)?",
+        "url": "https://realpython.com/python-gil/"
+      }
+    },
+    {
+      "id": "py-q-11",
+      "topicId": "memory-gil-concurrency",
+      "question": "Khi nào chọn `threading`, `multiprocessing`, hay `asyncio` trong Python?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Concurrency", "Asyncio", "Multiprocessing"],
+      "quickAnswer": "Chọn **`multiprocessing`** cho tác vụ **CPU-bound** (tính toán nặng, xử lý ảnh/video). Chọn **`asyncio`** cho **I/O-bound** cần đồng thời hàng nghìn kết nối (API server, WebSocket, crawler) với thư viện hỗ trợ async. Chọn **`threading`** cho **I/O-bound** số lượng vừa phải khi phải dùng thư viện đồng bộ (blocking) không hỗ trợ async.",
+      "deepDive": "`asyncio` dùng lập lịch hợp tác (**cooperative multitasking**) trên 1 thread duy nhất — coroutine tự nhường quyền điều khiển tại từ khóa `await`, nhờ đó tránh được hầu hết lỗi race condition phức tạp của đa luồng và tốn rất ít RAM. Ngược lại `threading` dùng lập lịch cưỡng bức (preemptive) do OS chuyển ngữ cảnh.",
+      "followUps": [
+        "Điều gì xảy ra nếu bạn gọi `requests.get()` (thư viện đồng bộ) bên trong một `async def` endpoint?"
+      ],
+      "source": {
+        "label": "Real Python — Speed Up Your Python Program With Concurrency",
+        "url": "https://realpython.com/python-concurrency/"
+      }
+    },
+    {
+      "id": "py-q-12",
+      "topicId": "memory-gil-concurrency",
+      "question": "Python quản lý bộ nhớ và dọn rác (Garbage Collection) như thế nào?",
+      "difficulty": "Đào sâu",
+      "tags": ["Memory", "Garbage Collection", "CPython"],
+      "quickAnswer": "CPython kết hợp 2 cơ chế: (1) **Reference Counting** — mỗi object đếm số tham chiếu trỏ tới nó và giải phóng ngay khi bộ đếm về 0; (2) **Generational Cyclic Garbage Collector** — định kỳ tìm và dọn các nhóm object tham chiếu vòng lẫn nhau (`a -> b -> a`) mà Reference Counting không tự thu hồi được.",
+      "deepDive": "Cyclic GC chia object thành 3 thế hệ (**Generation 0, 1, 2**): object mới tạo ở Gen 0 được quét thường xuyên nhất; object sống sót qua đợt quét sẽ thăng cấp lên Gen 1 và Gen 2 (quét ít hơn). Thiết kế này giúp giảm tối đa thời gian tạm dừng chương trình khi dọn rác.",
+      "followUps": [
+        "Reference Counting gặp vấn đề gì với Circular Reference? Cho ví dụ cụ thể."
+      ],
+      "source": {
+        "label": "Real Python — Memory Management in Python",
+        "url": "https://realpython.com/python-memory-management/"
+      }
+    },
+    {
+      "id": "py-q-13",
+      "topicId": "oop-dunder-context",
+      "question": "Phân biệt Instance Method, `@classmethod` và `@staticmethod` trong Python?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Methods", "Decorators"],
+      "quickAnswer": "**Instance method** nhận `self` để đọc/sửa trạng thái của từng object cụ thể. **`@classmethod`** nhận `cls` (lớp hiện tại), thường dùng để viết **factory method / alternative constructor** (ví dụ `User.from_json(data)`) và hoạt động đúng với kế thừa. **`@staticmethod`** không nhận `self` hay `cls` — chỉ là hàm tiện ích đặt trong class cho gọn ngữ cảnh.",
+      "deepDive": "Điểm mạnh của `@classmethod` so với `@staticmethod` khi làm factory method là tính đa hình: nếu `AdminUser` kế thừa `User`, gọi `AdminUser.from_json(data)` sẽ truyền `cls = AdminUser` và trả về đúng instance `AdminUser` thay vì cứng nhắc trả về `User`.",
+      "followUps": [
+        "Khi nào bạn nên viết một hàm ở mức module thay vì đặt `@staticmethod` trong class?"
+      ],
+      "source": {
+        "label": "Real Python — Instance, Class, and Static Methods Demystified",
+        "url": "https://realpython.com/instance-class-and-static-methods-demystified/"
+      }
+    },
+    {
+      "id": "py-q-14",
+      "topicId": "oop-dunder-context",
+      "question": "Context Manager (`with` statement) hoạt động như thế nào? Làm sao tự tạo một Context Manager?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Context Manager", "Dunder Methods", "Resource Management"],
+      "quickAnswer": "Context Manager đảm bảo tài nguyên (file, DB connection, lock) luôn được thiết lập ở đầu và **dọn dẹp an toàn** ở cuối khối `with` kể cả khi xảy ra exception. Ta tự tạo bằng cách định nghĩa class có 2 dunder method **`__enter__`** và **`__exit__`**, hoặc dùng decorator **`@contextlib.contextmanager`** với `try / yield / finally`.",
+      "deepDive": "Khi vào `with expr as var:`, Python gọi `__enter__()` và gán giá trị trả về cho `var`. Khi thoát khối `with` (bình thường hoặc có lỗi), Python luôn gọi `__exit__(exc_type, exc_val, exc_tb)`. Nếu `__exit__` trả về `True`, exception sẽ bị nuốt (suppressed); trả về `False`/`None` (mặc định) thì exception tiếp tục lan ra ngoài.",
+      "followUps": [
+        "Trong Django, ví dụ quen thuộc nhất sử dụng Context Manager là gì? (`with transaction.atomic():`)."
+      ],
+      "source": {
+        "label": "Real Python — Context Managers and Python's with Statement",
+        "url": "https://realpython.com/python-with-statement/"
+      }
+    },
+    {
+      "id": "py-q-15",
+      "topicId": "oop-dunder-context",
+      "question": "Phân biệt `__str__` vs `__repr__`, và `__new__` vs `__init__` trong Python?",
+      "difficulty": "Đào sâu",
+      "tags": ["OOP", "Dunder Methods"],
+      "quickAnswer": "`__str__` trả chuỗi thân thiện cho người dùng cuối (dùng bởi `print()`, `str()`); `__repr__` trả chuỗi rõ ràng cho developer để debug (dùng bởi `repr()`, console, list). Còn `__new__` là static method **tạo và trả về instance mới** (chạy trước), còn `__init__` chỉ **khởi tạo thuộc tính** cho instance đó (chạy sau, trả về `None`).",
+      "deepDive": "Nếu bạn chỉ cài `__repr__` mà không cài `__str__`, Python sẽ tự fallback dùng `__repr__` cho `print()` — nên quy tắc thực tế là **luôn cài `__repr__` trước**. Còn `__new__` hiếm khi cần override trừ khi kế thừa kiểu immutable (`str`, `tuple`, `int`) hoặc cài đặt Singleton pattern.",
+      "followUps": [
+        "MRO (Method Resolution Order) trong đa kế thừa Python hoạt động theo thuật toán nào? (C3 Linearization — xem qua `ClassName.__mro__`)."
+      ],
+      "source": {
+        "label": "Real Python — Python __repr__ vs __str__",
+        "url": "https://realpython.com/python-repr-vs-str/"
+      }
+    }
+  ]
+}
