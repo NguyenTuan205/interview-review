@@ -25,7 +25,6 @@ import { QuestionsPanel } from './components/QuestionsPanel';
 import { TopicSidebar } from './components/TopicSidebar';
 import { ProgressMenu } from './components/ProgressMenu';
 import {
-  ALL_TOPICS_ID,
   formatHash,
   parseHash,
   resolveTopicId,
@@ -84,23 +83,6 @@ export default function App({ tracks = getTracks() }: AppProps) {
     () => calculateProgress(activeTrack?.questions ?? [], masteryMap),
     [activeTrack, masteryMap]
   );
-
-  const topicTitleMap = useMemo(() => {
-    const map = new Map<string, string>();
-    if (activeTrack) {
-      for (const topic of activeTrack.topics) {
-        map.set(topic.id, topic.title);
-      }
-    }
-    return map;
-  }, [activeTrack]);
-
-  const visibleQuestions = useMemo(() => {
-    if (!activeTrack) return [];
-    return route.topicId === ALL_TOPICS_ID
-      ? activeTrack.questions
-      : activeTrack.questions.filter((q) => q.topicId === route.topicId);
-  }, [activeTrack, route.topicId]);
 
   function updateMastery(questionId: string, status: MasteryStatus) {
     setMasteryMap((prev) => setQuestionMastery(prev, questionId, status));
@@ -328,9 +310,9 @@ export default function App({ tracks = getTracks() }: AppProps) {
               />
             ) : (
               <QuestionsPanel
-                questions={visibleQuestions}
-                deckKey={`${activeTrack.id}:${route.topicId}`}
-                topicTitleMap={topicTitleMap}
+                tracks={tracks}
+                activeTrackId={activeTrack.id}
+                activeTopicId={route.topicId}
                 masteryMap={masteryMap}
                 onUpdateMastery={updateMastery}
               />

@@ -1,42 +1,73 @@
-import { useState } from 'react';
-import { Layers2, List } from 'lucide-react';
-import type { InterviewQuestion, MasteryMap, MasteryStatus } from '../domain/types';
+import { useMemo, useState } from 'react';
+import { Layers2, List, RotateCcw } from 'lucide-react';
+import {
+  DEFAULT_FILTER_CRITERIA,
+  filterQuestions,
+  hasActiveFilters,
+  type QuestionFilterCriteria,
+} from '../domain/questionFilter';
 import { getQuestionMastery } from '../domain/masteryStorage';
+import type { MasteryMap, MasteryStatus, Track } from '../domain/types';
 import { FlashcardDeck } from './FlashcardDeck';
 import { QuestionCard } from './QuestionCard';
+import { QuestionFilterBar } from './QuestionFilterBar';
 
 type QuestionDisplayMode = 'flashcard' | 'list';
 
 interface QuestionsPanelProps {
-  questions: InterviewQuestion[];
-  deckKey: string;
-  topicTitleMap: Map<string, string>;
+  tracks: Track[];
+  activeTrackId: string;
+  activeTopicId: string;
   masteryMap: MasteryMap;
   onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
 }
 
 export function QuestionsPanel({
-  questions,
-  deckKey,
-  topicTitleMap,
+  tracks,
+  activeTrackId,
+  activeTopicId,
   masteryMap,
   onUpdateMastery,
 }: QuestionsPanelProps) {
   const [displayMode, setDisplayMode] = useState<QuestionDisplayMode>('flashcard');
+  const [criteria, setCriteria] = useState<QuestionFilterCriteria>(
+    DEFAULT_FILTER_CRITERIA
+  );
 
-  if (questions.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-[#2a2f36] dark:text-[#8b949e]">
-        Chủ đề này chưa có câu hỏi phỏng vấn nào.
-      </p>
-    );
+  const filteredEntries = useMemo(
+    () =>
+      filterQuestions(
+        tracks,
+        activeTrackId,
+        activeTopicId,
+        masteryMap,
+        criteria
+      ),
+    [tracks, activeTrackId, activeTopicId, masteryMap, criteria]
+  );
+
+  const isFiltered = hasActiveFilters(criteria);
+  const showTrackLabel = criteria.scope === 'all';
+  const deckSignature = `${activeTrackId}:${activeTopicId}:${criteria.scope}:${filteredEntries
+    .map((e) => e.question.id)
+    .join('|')}`;
+
+  function resetFilters() {
+    setCriteria(DEFAULT_FILTER_CRITERIA);
   }
 
   return (
     <div className="space-y-5">
+      <QuestionFilterBar
+        criteria={criteria}
+        onChange={setCriteria}
+        onReset={resetFilters}
+      />
+
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
-          {questions.length} câu hỏi phỏng vấn
+          {filteredEntries.length} câu hỏi phỏng vấn
+          {criteria.scope === 'all' ? ' (trên tất cả Tracks)' : ''}
         </p>
 
         <div
@@ -72,23 +103,45 @@ export function QuestionsPanel({
         </div>
       </div>
 
-      {displayMode === 'flashcard' ? (
+      {filteredEntries.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center dark:border-[#2a2f36]">
+          <p className="text-sm text-neutral-500 dark:text-[#8b949e]">
+            {isFiltered
+              ? 'Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.'
+              : 'Chủ đề này chưa có câu hỏi phỏng vấn nào.'}
+          </p>
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Xóa bộ lọc</span>
+            </button>
+          )}
+        </div>
+      ) : displayMode === 'flashcard' ? (
         <FlashcardDeck
-          key={deckKey}
-          questions={questions}
-          topicTitleMap={topicTitleMap}
+          key={deckSignature}
+          entries={filteredEntries}
+          showTrackLabel={showTrackLabel}
           masteryMap={masteryMap}
           onUpdateMastery={onUpdateMastery}
         />
       ) : (
         <div className="space-y-4">
-          {questions.map((question, idx) => (
+          {filteredEntries.map((entry, idx) => (
             <QuestionCard
-              key={question.id}
-              question={question}
-              topicTitle={topicTitleMap.get(question.topicId)}
+              key={entry.question.id}
+              question={entry.question}
+              topicTitle={
+                showTrackLabel
+                  ? `${entry.trackTitle} • ${entry.topicTitle}`
+                  : entry.topicTitle
+              }
               index={idx}
-              masteryStatus={getQuestionMastery(masteryMap, question.id)}
+              masteryStatus={getQuestionMastery(masteryMap, entry.question.id)}
               onUpdateMastery={onUpdateMastery}
             />
           ))}

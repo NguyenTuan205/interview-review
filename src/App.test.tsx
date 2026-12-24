@@ -328,7 +328,8 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
 
     // Flip card 1 and mark "Đã nắm"
     await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
-    await user.click(screen.getByRole('button', { name: 'Đã nắm' }));
+    const masteryGroup = screen.getByRole('group', { name: /đánh dấu mức độ nắm vững/i });
+    await user.click(within(masteryGroup).getByRole('button', { name: 'Đã nắm' }));
 
     expect(screen.getByRole('button', { name: /tiến độ.*1\/3/i })).toBeInTheDocument();
     expect(screen.getByText(/Đã nắm 1 \/ 2 câu/i)).toBeInTheDocument();
@@ -340,8 +341,8 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
 
     // Also works directly from List View
     await user.click(screen.getByRole('button', { name: /danh sách/i }));
-    const masteredButtons = screen.getAllByRole('button', { name: 'Đã nắm' });
-    await user.click(masteredButtons[1]);
+    const masteryGroups = screen.getAllByRole('group', { name: /đánh dấu mức độ nắm vững/i });
+    await user.click(within(masteryGroups[1]).getByRole('button', { name: 'Đã nắm' }));
     expect(screen.getByText(/Đã nắm 2 \/ 2 câu/i)).toBeInTheDocument();
 
     // Reload preserves mastery progress
@@ -388,5 +389,39 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     await user.click(screen.getByRole('button', { name: /reset tiến độ/i }));
     await user.click(screen.getByRole('button', { name: /xác nhận xóa/i }));
     expect(screen.getByRole('button', { name: /tiến độ.*0\/3/i })).toBeInTheDocument();
+  });
+
+  it('supports diacritic-insensitive search, global cross-Track search, unmastered flashcard filter, and reset filters', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    // Mark first Java question as Đã nắm
+    await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
+    const masteryGroup = screen.getByRole('group', { name: /đánh dấu mức độ nắm vững/i });
+    await user.click(within(masteryGroup).getByRole('button', { name: 'Đã nắm' }));
+
+    // Filter to unmastered ("Chưa thuộc") -> only HashMap card remains (1 / 1)
+    await user.click(screen.getByRole('button', { name: /^chưa thuộc$/i }));
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByText('HashMap hoạt động thế nào?')).toBeInTheDocument();
+
+    // Clear filters -> back to 2 questions
+    await user.click(screen.getByRole('button', { name: /xóa bộ lọc/i }));
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    // Search "gil" in current Java Track -> empty state
+    const searchInput = screen.getByRole('searchbox', { name: /tìm kiếm câu hỏi/i });
+    await user.type(searchInput, 'gil');
+    expect(screen.getByText(/không tìm thấy câu hỏi phù hợp/i)).toBeInTheDocument();
+
+    // Toggle global scope ("Tất cả Tracks") -> finds Python GIL question with Track label
+    await user.click(screen.getByRole('button', { name: /tất cả tracks/i }));
+    expect(screen.getByText('GIL là gì?')).toBeInTheDocument();
+    expect(screen.getByText(/Python Core • GIL & Concurrency/i)).toBeInTheDocument();
+
+    // Diacritic-insensitive search for "phan biet"
+    await user.clear(searchInput);
+    await user.type(searchInput, 'phan biet');
+    expect(screen.getByText('Phân biệt == và .equals()?')).toBeInTheDocument();
   });
 });

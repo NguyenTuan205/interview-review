@@ -7,7 +7,8 @@ import {
   RotateCcw,
   Shuffle,
 } from 'lucide-react';
-import type { InterviewQuestion, MasteryMap, MasteryStatus } from '../domain/types';
+import type { FilteredQuestionEntry } from '../domain/questionFilter';
+import type { MasteryMap, MasteryStatus } from '../domain/types';
 import { getQuestionMastery } from '../domain/masteryStorage';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
 import { MASTERY_BADGE_STYLES, MasterySelector } from './MasterySelector';
@@ -22,25 +23,25 @@ function shuffleList<T>(items: T[]): T[] {
 }
 
 interface FlashcardDeckProps {
-  questions: InterviewQuestion[];
-  topicTitleMap: Map<string, string>;
+  entries: FilteredQuestionEntry[];
+  showTrackLabel: boolean;
   masteryMap: MasteryMap;
   onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
 }
 
 export function FlashcardDeck({
-  questions,
-  topicTitleMap,
+  entries,
+  showTrackLabel,
   masteryMap,
   onUpdateMastery,
 }: FlashcardDeckProps) {
-  const [deck, setDeck] = useState<InterviewQuestion[]>(questions);
+  const [deck, setDeck] = useState<FilteredQuestionEntry[]>(entries);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isShuffled, setIsShuffled] = useState(false);
 
   const total = deck.length;
-  const currentQuestion = deck[currentIndex];
+  const currentEntry = deck[currentIndex];
 
   const goPrev = useCallback(() => {
     if (currentIndex <= 0) return;
@@ -85,17 +86,20 @@ export function FlashcardDeck({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [total, goNext, goPrev]);
 
-  if (!currentQuestion) {
+  if (!currentEntry) {
     return null;
   }
 
-  const topicTitle = topicTitleMap.get(currentQuestion.topicId);
+  const currentQuestion = currentEntry.question;
+  const contextLabel = showTrackLabel
+    ? `${currentEntry.trackTitle} • ${currentEntry.topicTitle}`
+    : currentEntry.topicTitle;
   const currentMastery = getQuestionMastery(masteryMap, currentQuestion.id);
   const progressPercent = ((currentIndex + 1) / total) * 100;
 
   function handleShuffle(event: React.MouseEvent<HTMLButtonElement>) {
     event.currentTarget.blur();
-    setDeck(shuffleList(questions));
+    setDeck(shuffleList(entries));
     setCurrentIndex(0);
     setIsFlipped(false);
     setIsShuffled(true);
@@ -103,7 +107,7 @@ export function FlashcardDeck({
 
   function handleResetOrder(event: React.MouseEvent<HTMLButtonElement>) {
     event.currentTarget.blur();
-    setDeck(questions);
+    setDeck(entries);
     setCurrentIndex(0);
     setIsFlipped(false);
     setIsShuffled(false);
@@ -163,9 +167,9 @@ export function FlashcardDeck({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {topicTitle && (
+              {contextLabel && (
                 <span className="rounded-md bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                  {topicTitle}
+                  {contextLabel}
                 </span>
               )}
               <span
