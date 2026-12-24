@@ -108,7 +108,7 @@
         "code": "def read_error_lines(filepath):\n    with open(filepath, encoding=\"utf-8\") as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()\n\nfor err in read_error_lines(\"server.log\"):\n    print(err)"
       },
       "pitfalls": [
-        "Duyệt cùng một biến generator 2 lần (ví dụ `sum(gen)` rồi `max(gen)`) → lần thứ 2 trả về rỗng vì generator đã cạn!"
+        "Duyệt cùng một biến generator 2 lần (ví dụ `sum(gen)` rồi `list(gen)` hoặc `max(gen)`) → lần thứ 2 trả về rỗng (hoặc ném `ValueError` với `max()`) vì generator đã cạn!"
       ]
     },
     {

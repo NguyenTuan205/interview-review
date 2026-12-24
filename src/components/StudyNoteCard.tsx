@@ -12,7 +12,7 @@ export function StudyNoteCard({ note }: StudyNoteCardProps) {
     <article className="space-y-6 border-b border-neutral-200/80 pb-10 last:border-b-0 last:pb-0 dark:border-[#262b32]">
       <div>
         <h3 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-[#f3f5f7]">
-          {note.title}
+          <InlineFormattedText text={note.title} />
         </h3>
         <p className="mt-3 text-[15px] leading-7 text-neutral-600 dark:text-[#b4bcc8]">
           <InlineFormattedText text={note.summary} />
@@ -50,7 +50,7 @@ export function StudyNoteCard({ note }: StudyNoteCardProps) {
                     key={header}
                     className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-[#9aa4b2]"
                   >
-                    {header}
+                    <InlineFormattedText text={header} />
                   </th>
                 ))}
               </tr>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { InterviewQuestion, MasteryStatus } from '../domain/types';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
+import { InlineFormattedText } from './InlineFormattedText';
 import { MasterySelector } from './MasterySelector';
 
 interface QuestionCardProps {
@@ -41,7 +42,7 @@ export function QuestionCard({
         </div>
 
         <h3 className="mt-3 text-base font-semibold leading-snug text-neutral-900 dark:text-[#f3f5f7]">
-          {question.question}
+          <InlineFormattedText text={question.question} />
         </h3>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

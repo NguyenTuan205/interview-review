@@ -82,7 +82,7 @@
       "codeSnippet": {
         "language": "python",
         "title": "Tối ưu N+1 và cập nhật atomic bằng F()",
-        "code": "from django.db.models import F, Q\n\n# Tránh N+1: 1 JOIN cho customer + 1 prefetch cho items\norders = (\n    Order.objects\n    .select_related(\"customer\")\n    .prefetch_related(\"items__product\")\n    .filter(Q(status=\"PAID\") | Q(priority=True))\n)\n\n# Tăng bộ đếm trực tiếp ở DB (tránh race condition)\nProduct.objects.filter(id=1).update(stock=F(\"stock\") - 1)"
+        "code": "from django.db.models import F, Q\n\n# Tránh N+1: 1 JOIN cho customer + prefetch cho items và product\norders = (\n    Order.objects\n    .select_related(\"customer\")\n    .prefetch_related(\"items__product\")\n    .filter(Q(status=\"PAID\") | Q(priority=True))\n)\n\n# Tăng bộ đếm trực tiếp ở DB (tránh race condition)\nProduct.objects.filter(id=1).update(stock=F(\"stock\") - 1)"
       },
       "pitfalls": [
         "Dùng `len(Order.objects.all())` để đếm số dòng → tải TOÀN BỘ bảng lên RAM chỉ để đếm! Luôn dùng `Order.objects.count()`.",
@@ -157,7 +157,7 @@
       "question": "Kiến trúc MVT trong Django là gì và khác gì với MVC truyền thống?",
       "difficulty": "Cơ bản",
       "tags": ["MVT", "Architecture"],
-      "quickAnswer": "**MVT** gồm **Model** (dữ liệu/ORM), **View** (logic nghiệp vụ nhận request và trả response), và **Template** (tầng hiển thị HTML). Khác biệt chính so với MVC là trong Django, **View** thực hiện vai trò của *Controller* truyền thống, **Template** đóng vai trò của *View*, còn bản thân Django Framework (URL dispatcher) đảm nhiệm việc định tuyến.",
+      "quickAnswer": "**MVT** gồm **Model** (dữ liệu/ORM), **View** (logic nghiệp vụ nhận request và trả response), và **Template** (tầng hiển thị HTML). Khác biệt chính so với MVC là trong Django, **View** thực hiện vai trò của **Controller** truyền thống, **Template** đóng vai trò của **View**, còn bản thân Django Framework (URL dispatcher) đảm nhiệm việc định tuyến.",
       "deepDive": "Với các dự án dùng Django REST Framework (DRF) làm backend API cho React/Mobile, tầng **Template** được thay thế bằng **DRF Serializer** (chuyển Model thành JSON), còn mô hình tổ chức Model – View/Service – Serializer vẫn giữ nguyên tinh thần phân tách trách nhiệm rõ ràng của MVT.",
       "followUps": [
         "Trong Django, **Project** và **App** khác nhau như thế nào?"

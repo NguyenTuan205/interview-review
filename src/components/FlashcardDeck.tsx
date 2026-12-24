@@ -14,6 +14,7 @@ import {
 import type { MasteryMap, MasteryStatus } from '../domain/types';
 import { getQuestionMastery } from '../domain/masteryStorage';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
+import { InlineFormattedText } from './InlineFormattedText';
 import { MASTERY_BADGE_STYLES, MasterySelector } from './MasterySelector';
 
 function shuffleList<T>(items: T[]): T[] {
@@ -212,7 +213,7 @@ export function FlashcardDeck({
           </div>
 
           <h3 className="mt-6 text-xl font-semibold leading-snug tracking-tight text-neutral-900 sm:text-2xl dark:text-[#f3f5f7]">
-            {currentQuestion.question}
+            <InlineFormattedText text={currentQuestion.question} />
           </h3>
 
           {!isFlipped && (
