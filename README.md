@@ -24,7 +24,7 @@ Website hiện tổng hợp **8 Tracks** với **40 Chủ đề (Topics)**, **40
 - **Câu hỏi phỏng vấn dạng Flashcard & Danh sách**:
   - Mặc định mở ở chế độ **Flashcard** (ẩn đáp án để bạn tự nhớ lại trước).
   - Click trực tiếp lên thẻ hoặc nhấn `Space` để lật xem **Trả lời nhanh (30s)**, **Giải thích chi tiết**, code minh họa, **Câu hỏi đào sâu (Follow-up)** và **link tài liệu gốc**.
-  - Dùng phím `←` / `→` để chuyển câu, nút **Xáo trộn (Shuffle)** để luyện ngẫu nhiên, hoặc chuyển sang **Danh sách** khi muốn đọc lướt.
+  - Dùng phím `←` / `→` để chuyển câu, nút **Xáo bài** để luyện ngẫu nhiên, hoặc chuyển sang **Danh sách** khi muốn đọc lướt.
 - **Tìm kiếm không dấu & Bộ lọc đa chiều**:
   - Tìm kiếm hỗ trợ **tiếng Việt không dấu** (ví dụ gõ `dong bo`, `chi muc`, `khoa ngoai`).
   - Chuyển phạm vi sang **Tất cả Tracks** để tra cứu xuyên suốt toàn bộ 8 Tracks.
@@ -32,7 +32,7 @@ Website hiện tổng hợp **8 Tracks** với **40 Chủ đề (Topics)**, **40
 - **Theo dõi tiến độ cá nhân hóa & Sao lưu JSON**:
   - Đánh dấu từng câu hỏi (`Chưa biết`, `Đang ôn`, `Đã nắm`) để cập nhật thanh tiến độ theo từng Topic, từng Track và tổng thể.
   - Toàn bộ tiến độ được lưu riêng trên trình duyệt của bạn (`localStorage`), không cần đăng nhập và không ảnh hưởng tới người dùng khác.
-  - Bấm nút **Tiến độ** ở góc trên bên phải để **Xuất JSON** sao lưu, **Nhập JSON** khôi phục trên máy khác, hoặc **Reset tiến độ** (có bước xác nhận).
+  - Bấm nút hiển thị tiến độ (`0/118 0%`) ở góc trên bên phải để **Export JSON** sao lưu, **Import JSON** khôi phục trên máy khác, hoặc **Reset tiến độ** (có bước xác nhận).
 - **Hướng dẫn trực tiếp & Dark/Light Mode**: Bấm nút **Hướng dẫn** trên thanh header bất kỳ lúc nào để xem nhanh lộ trình ôn tập và phím tắt; chuyển đổi giao diện sáng/tối theo sở thích.
 
 ## Cách chạy trên máy cá nhân (Local)

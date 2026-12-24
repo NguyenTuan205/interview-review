@@ -144,7 +144,7 @@ export function UserGuideModal({
             </div>
             <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-[#8b949e]">
               <Keyboard className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-              Mẹo: Dùng nút <strong className="font-medium">Xáo trộn</strong> kết hợp bộ lọc{' '}
+              Mẹo: Dùng nút <strong className="font-medium">Xáo bài</strong> kết hợp bộ lọc{' '}
               <strong className="font-medium">Chưa thuộc</strong> để chỉ ôn lại những câu bạn chưa
               nắm vững.
             </p>
@@ -217,9 +217,9 @@ export function UserGuideModal({
               <li className="flex items-start gap-2">
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                 <span>
-                  Bấm nút <strong className="font-medium">Tiến độ</strong> ở góc trên bên phải để{' '}
-                  <strong className="font-medium">Xuất JSON</strong> sao lưu hoặc{' '}
-                  <strong className="font-medium">Nhập JSON</strong> khi chuyển máy/trình duyệt.
+                  Bấm nút hiển thị tiến độ ở góc trên bên phải để{' '}
+                  <strong className="font-medium">Export JSON</strong> sao lưu hoặc{' '}
+                  <strong className="font-medium">Import JSON</strong> khi chuyển máy/trình duyệt.
                 </span>
               </li>
             </ul>
