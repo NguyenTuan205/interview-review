@@ -158,6 +158,111 @@
       "pitfalls": [
         "Khai báo mutable object (`tags = []`) ở mức **class attribute** thay vì trong `__init__` (`self.tags = []`) → mọi instance dùng chung 1 list!"
       ]
+    },
+    {
+      "id": "py-note-slicing-strings-dict",
+      "topicId": "data-model-mutability",
+      "title": "Slicing, String Formatting (f-strings) & Thao tác Dict/Set hiệu quả",
+      "summary": "Nắm vững **Slicing**, **f-strings** và các tiện ích chuẩn của `dict` (`get`, `setdefault`, `defaultdict`, `Counter`) giúp code Python vừa ngắn gọn, Pythonic vừa đạt hiệu năng tra cứu `O(1)`.",
+      "keyPoints": [
+        "**Slicing `seq[start:stop:step]`** luôn trả về một bản sao nông (**shallow copy**), không báo `IndexError` khi vượt biên và hỗ trợ chỉ số âm (`seq[-1]`, `seq[::-1]` để đảo ngược).",
+        "**f-strings** (`f\"User {name}: {score:.2f}\"`) nhanh và dễ đọc nhất trong Python 3.6+; từ Python 3.8+ hỗ trợ debug nhanh `f\"{x=}\"`.",
+        "Dùng **`d.get(key, default)`** thay vì `d[key]` để tránh `KeyError`; dùng **`collections.defaultdict`** để gom nhóm và **`collections.Counter`** để đếm tần suất trong 1 dòng.",
+        "Kiểm tra tồn tại `x in my_set` / `x in my_dict` tốn **`O(1)`** nhờ bảng băm, nhanh hơn rất nhiều so với `x in my_list` (**`O(n)`**)."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Gom nhóm bằng defaultdict và đếm tần suất bằng Counter",
+        "code": "from collections import Counter, defaultdict\n\nwords = [\"java\", \"python\", \"java\", \"sql\", \"python\", \"python\"]\nfreq = Counter(words)  # Counter({'python': 3, 'java': 2, 'sql': 1})\n\ngrouped = defaultdict(list)\nfor w in words:\n    grouped[w[0]].append(w)"
+      },
+      "pitfalls": [
+        "Nối chuỗi bằng `result += s` bên trong vòng lặp lớn tạo nhiều chuỗi trung gian — hãy gom vào list rồi dùng `\"\".join(parts)`.",
+        "Kiểm tra `if item in huge_list:` bên trong một vòng lặp khác tạo độ phức tạp `O(n^2)` — hãy chuyển `huge_list` thành `set` trước!"
+      ]
+    },
+    {
+      "id": "py-note-exceptions-scope-lambda",
+      "topicId": "functions-decorators",
+      "title": "Xử lý Exception (try/except/else/finally), Scope & Lambda",
+      "summary": "Python có nhánh **`else`** đặc biệt trong khối `try/except` (chỉ chạy khi không có lỗi) và phân biệt rõ từ khóa **`global`** vs **`nonlocal`** khi gán biến ngoài phạm vi hàm hiện tại.",
+      "keyPoints": [
+        "`try` (chạy code có thể lỗi) → `except SpecificError` (xử lý khi có lỗi) → **`else`** (chạy **chỉ khi `try` không ném lỗi**) → **`finally`** (luôn chạy để dọn dẹp).",
+        "Gán giá trị cho một biến trùng tên biến ngoài trong hàm sẽ làm Python coi đó là biến cục bộ → đọc nó trước khi gán sẽ gây **`UnboundLocalError`** (cần khai báo `global` hoặc `nonlocal`).",
+        "**`lambda args: expr`** là hàm ẩn danh 1 biểu thức duy nhất — lý tưởng cho callback ngắn như `key=lambda u: u['age']` trong `sorted()`, `min()`, `max()`.",
+        "Luôn bắt exception cụ thể (`except ValueError:`) thay vì `except:` trần (vì `except:` bắt cả `KeyboardInterrupt` và `SystemExit`!)."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Cấu trúc đầy đủ try / except / else / finally",
+        "code": "def parse_port(raw: str) -> int:\n    try:\n        port = int(raw)\n    except ValueError:\n        return 8000\n    else:\n        return port if 1 <= port <= 65535 else 8000\n    finally:\n        pass  # Luôn chạy để giải phóng tài nguyên nếu có"
+      },
+      "pitfalls": [
+        "Dùng `except:` không chỉ định lớp lỗi (bare except) vô tình nuốt luôn `Ctrl+C` (`KeyboardInterrupt`) và giấu lỗi lập trình.",
+        "Viết `lambda` dài phức tạp rồi gán tên `f = lambda x: ...` — theo PEP 8 nên dùng `def` bình thường để có tên rõ ràng trong traceback."
+      ]
+    },
+    {
+      "id": "py-note-builtin-itertools",
+      "topicId": "iterators-generators",
+      "title": "Built-in Functions Pythonic: enumerate, zip, sorted & Comprehensions",
+      "summary": "Viết code Python sạch (**Pythonic**) dựa nhiều vào các hàm dựng sẵn như **`enumerate`**, **`zip`**, **`sorted`**, **`any`/`all`** cùng Dict/Set Comprehension thay vì vòng lặp chỉ số kiểu C/Java.",
+      "keyPoints": [
+        "**`enumerate(items, start=0)`** trả về cặp `(index, value)` rõ ràng hơn nhiều so với `for i in range(len(items))`.",
+        "**`zip(a, b)`** ghép song song từng cặp phần tử từ nhiều iterable (dừng ở iterable ngắn nhất; Python 3.10+ thêm `strict=True` để báo lỗi nếu lệch độ dài).",
+        "**`list.sort()`** sắp xếp **tại chỗ (in-place)** và trả về `None`; **`sorted(iterable)`** luôn trả về một **`list` mới** và dùng được cho mọi iterable (`tuple`, `dict`, `set`).",
+        "**Dict Comprehension** `{k: v for k, v in pairs}` và **Set Comprehension** `{x.lower() for x in tags}` giúp biến đổi dữ liệu gọn và nhanh."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng enumerate, zip và sorted với key",
+        "code": "names = [\"An\", \"Binh\", \"Chi\"]\nscores = [85, 92, 78]\n\nfor rank, (name, score) in enumerate(zip(names, scores, strict=True), start=1):\n    print(f\"{rank}. {name}: {score}\")\n\ntop_students = sorted(zip(names, scores), key=lambda item: item[1], reverse=True)"
+      },
+      "pitfalls": [
+        "Viết `result = my_list.sort()` rồi dùng `result` → `result` là **`None`** vì `.sort()` sửa trực tiếp trên `my_list`!",
+        "Tạo list mới chỉ để truyền vào `any([...])` hay `sum([...])` thay vì dùng generator expression `any(...)` tiết kiệm RAM."
+      ]
+    },
+    {
+      "id": "py-note-venv-typing-modules",
+      "topicId": "memory-gil-concurrency",
+      "title": "Virtual Environment (venv), Modules & Type Hints trong Python",
+      "summary": "Quản lý môi trường cô lập bằng **`venv`**, tổ chức module sạch với **`if __name__ == \"__main__\":`** và chú thích kiểu bằng **Type Hints** là kỹ năng thực hành cơ bản mọi Intern Python/Django cần nắm.",
+      "keyPoints": [
+        "**`venv`** tạo thư mục Python và `site-packages` tách biệt cho từng dự án, tránh xung đột phiên bản thư viện (ví dụ dự án A dùng Django 4.2, dự án B dùng Django 5.1).",
+        "**`if __name__ == \"__main__\":`**: khi file chạy trực tiếp (`python app.py`), `__name__` là `\"__main__\"`; khi file được `import` từ module khác, `__name__` là tên module — giúp code chạy thử không tự kích hoạt khi import.",
+        "**Type Hints** (`def get_user(id: int) -> dict | None:`) **không ép kiểm tra lúc runtime** ở Python chuẩn, nhưng giúp IDE gợi ý chính xác, tài liệu hóa code và cho phép công cụ như `mypy` / `pyright` bắt lỗi trước khi chạy (và Pydantic/FastAPI đọc để validate).",
+        "Dùng `pip freeze > requirements.txt` (hoặc `pyproject.toml` với `uv`/`Poetry`) để cố định phiên bản thư viện cho cả team."
+      ],
+      "codeSnippet": {
+        "language": "bash",
+        "title": "Khởi tạo và kích hoạt môi trường ảo venv chuẩn",
+        "code": "python -m venv .venv\n# Windows PowerShell:\n.venv\\Scripts\\Activate.ps1\n# Linux / macOS:\nsource .venv/bin/activate\npip install -r requirements.txt"
+      },
+      "pitfalls": [
+        "Cài toàn bộ thư viện vào Python global của máy rồi quên lưu `requirements.txt` → đồng đội clone repo về không chạy được.",
+        "Commit cả thư mục `.venv/` lên Git — luôn thêm `.venv/` vào `.gitignore`."
+      ]
+    },
+    {
+      "id": "py-note-oop-inheritance-dataclass",
+      "topicId": "oop-dunder-context",
+      "title": "OOP Nâng cao nhẹ: Quy ước Private, @property, @dataclass & MRO",
+      "summary": "Python không có từ khóa `private` cứng như Java mà dùng quy ước `_protected` và `__private` (**Name Mangling**). Cùng với `@property` và **`@dataclass`**, OOP trong Python cực kỳ gọn nhẹ và ít boilerplate.",
+      "keyPoints": [
+        "`_name` (1 gạch dưới): quy ước nội bộ (internal/protected), vẫn truy cập được nhưng báo hiệu không nên chạm từ ngoài. `__name` (2 gạch dưới): Python tự đổi tên thành `_ClassName__name` (**Name Mangling**) để tránh đụng tên ở lớp con.",
+        "**`@property`** cho phép đọc/validate thuộc tính như field thường (`user.age = 20`) thay vì phải viết `get_age()` / `set_age()` kiểu Java.",
+        "**`@dataclass`** (Python 3.7+) tự động sinh `__init__`, `__repr__`, `__eq__` — thêm `frozen=True` để tạo object bất biến (immutable).",
+        "**MRO (Method Resolution Order)** dùng thuật toán **C3 Linearization** để xác định thứ tự tìm method trong đa kế thừa (`ClassName.__mro__`), và **`super()`** gọi lớp tiếp theo theo đúng chuỗi MRO đó."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng @dataclass và @property gọn sạch",
+        "code": "from dataclasses import dataclass, field\n\n@dataclass\nclass Product:\n    name: str\n    price: int\n    tags: list[str] = field(default_factory=list)\n\n    @property\n    def price_with_vat(self) -> float:\n        return self.price * 1.1"
+      },
+      "pitfalls": [
+        "Khai báo `tags: list[str] = []` trực tiếp trong `@dataclass` → Python ném ngay `ValueError` (phải dùng `field(default_factory=list)`).",
+        "Gọi thẳng `Parent.__init__(self)` thay vì `super().__init__()` trong đa kế thừa (Diamond Problem) làm `__init__` của lớp gốc bị gọi 2 lần."
+      ]
     }
   ],
   "questions": [
@@ -409,6 +514,264 @@
       "source": {
         "label": "Real Python — Python __repr__ vs __str__",
         "url": "https://realpython.com/python-repr-vs-str/"
+      }
+    },
+    {
+      "id": "py-q-16",
+      "topicId": "data-model-mutability",
+      "question": "Phân biệt `list`, `tuple`, `set` và `dict` trong Python? Tại sao kiểm tra `x in my_set` nhanh hơn rất nhiều so với `x in my_list`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Data Structures", "Hash Table", "Performance"],
+      "quickAnswer": "`list` có thứ tự, mutable, cho trùng lặp; `tuple` có thứ tự, **immutable**, nhẹ hơn list; `set` không trùng lặp, không thứ tự; `dict` lưu cặp `key: value` (giữ thứ tự chèn từ Python 3.7+). `x in my_set` nhanh hơn rất nhiều vì `set` (và `dict`) dùng **Hash Table** nên tra cứu trung bình **`O(1)`**, còn `list` phải duyệt tuần tự **`O(n)`**.",
+      "deepDive": "Ứng dụng thực tế cực hay gặp khi phỏng vấn hoặc xử lý dữ liệu:\n- Nếu bạn có danh sách 50.000 `banned_ids` và cần kiểm tra từng user có nằm trong đó không, hãy đổi sang `banned_set = set(banned_ids)` trước khi kiểm tra để hạ độ phức tạp từ `O(n * m)` xuống `O(n + m)`.\n- Vì `set` và key của `dict` dùng bảng băm, phần tử bỏ vào bắt buộc phải **hashable** (thường là kiểu immutable như `int`, `str`, `tuple` chỉ chứa phần tử immutable).",
+      "followUps": [
+        "Từ phiên bản Python nào `dict` chính thức đảm bảo giữ nguyên thứ tự chèn (insertion order)? (Python 3.7).",
+        "Cách nhanh nhất để loại bỏ phần tử trùng lặp khỏi một `list` mà vẫn **giữ nguyên thứ tự ban đầu** là gì? (`list(dict.fromkeys(items))`)."
+      ],
+      "source": {
+        "label": "Python Official Docs — Data Structures",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html"
+      }
+    },
+    {
+      "id": "py-q-17",
+      "topicId": "data-model-mutability",
+      "question": "Slicing (`seq[start:stop:step]`) trong Python hoạt động thế nào? `a[::-1]` sửa tại chỗ hay tạo bản sao mới?",
+      "difficulty": "Cơ bản",
+      "tags": ["Slicing", "List", "String"],
+      "quickAnswer": "Slicing lấy các phần tử từ `start` (bao gồm) đến `stop` (không bao gồm) với bước nhảy `step`, luôn **trả về một bản sao nông (shallow copy) mới** và không báo lỗi `IndexError` nếu `stop` vượt quá độ dài. Do đó `a[::-1]` tạo một **bản sao mới đảo ngược**, không làm thay đổi `a` gốc.",
+      "deepDive": "So sánh 3 cách đảo ngược danh sách:\n- `a[::-1]`: tạo list mới đảo ngược (dùng được cho cả `str`, `tuple`, `list`).\n- `a.reverse()`: đảo ngược **tại chỗ (in-place)** trên `list`, không tốn RAM phụ, trả về `None`.\n- `reversed(a)`: trả về một **iterator** duyệt ngược với bộ nhớ `O(1)` — tối ưu nhất khi chỉ cần lặp qua `for x in reversed(a):`.",
+      "followUps": [
+        "Kết quả của `nums = [1, 2, 3]; nums[1:100]` có ném `IndexError` không? (Không, trả về `[2, 3]`).",
+        "Chỉ số âm `nums[-1]` và `nums[-3:]` có ý nghĩa gì?"
+      ],
+      "source": {
+        "label": "Real Python — Indexing and Slicing in Python",
+        "url": "https://realpython.com/lessons/indexing-and-slicing/"
+      }
+    },
+    {
+      "id": "py-q-18",
+      "topicId": "data-model-mutability",
+      "question": "Phân biệt `d[key]` và `d.get(key, default)`? Khi nào nên dùng `collections.defaultdict` hoặc `Counter`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Dict", "Collections", "Standard Library"],
+      "quickAnswer": "`d[key]` sẽ ném **`KeyError`** nếu `key` không tồn tại; còn `d.get(key, default)` trả về `default` (mặc định là `None`) một cách an toàn mà không thêm key vào dict. Dùng **`defaultdict(list)`** khi cần gom nhóm dữ liệu theo key mà không phải `if key not in d`, và dùng **`Counter`** để đếm tần suất xuất hiện cực gọn.",
+      "deepDive": "Ví dụ so sánh độ gọn sạch:\n- Đếm từ thủ công phải viết 4 dòng `if/else`, trong khi `Counter(words).most_common(3)` chỉ cần 1 dòng và chạy bằng C bên dưới.\n- Ngoài ra còn có `d.setdefault(key, default)`: nếu `key` chưa có thì **gán `default` vào dict luôn** rồi trả về giá trị đó (khác `get()` không sửa dict).",
+      "followUps": [
+        "`d.get(key, [])` và `d.setdefault(key, [])` khác nhau như thế nào?",
+        "Cách gộp 2 dictionary trong Python 3.9+ ngắn gọn nhất là gì? (`d1 | d2`)."
+      ],
+      "source": {
+        "label": "Python Official Docs — collections (Container datatypes)",
+        "url": "https://docs.python.org/3/library/collections.html"
+      }
+    },
+    {
+      "id": "py-q-19",
+      "topicId": "functions-decorators",
+      "question": "Khối `try / except / else / finally` trong Python hoạt động như thế nào? Nhánh `else` chạy khi nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Exceptions", "Control Flow"],
+      "quickAnswer": "Code trong `try` chạy trước; nếu xảy ra lỗi khớp kiểu thì vào `except`; nhánh **`else`** chỉ chạy **khi khối `try` thành công hoàn toàn (không có exception)**; còn nhánh **`finally`** **luôn luôn chạy** sau cùng (dù có lỗi hay có lệnh `return`) để dọn dẹp tài nguyên.",
+      "deepDive": "Tại sao nên dùng nhánh `else` thay vì nhét hết code vào `try`?\n- Giữ khối `try` thật nhỏ, chỉ bọc đúng dòng code có khả năng phát sinh lỗi (ví dụ `f = open(path)` hoặc `int(raw)`).\n- Phần xử lý tiếp theo đặt ở `else` để tránh việc khối `except` vô tình bắt nhầm lỗi phát sinh từ đoạn code xử lý phía sau.\n- Luôn bắt đúng loại exception (`except (ValueError, TypeError) as e:`), không dùng `except:` trần.",
+      "followUps": [
+        "Tại sao dùng `except:` trần (bare except) bị coi là anti-pattern trong Python?",
+        "Nếu cả khối `try` và khối `finally` đều có lệnh `return`, giá trị nào được trả về?"
+      ],
+      "source": {
+        "label": "Python Official Docs — Errors and Exceptions",
+        "url": "https://docs.python.org/3/tutorial/errors.html"
+      }
+    },
+    {
+      "id": "py-q-20",
+      "topicId": "functions-decorators",
+      "question": "Hàm `lambda` trong Python là gì? Hạn chế của `lambda` và khi nào nên dùng `def` thay vì `lambda`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Functions", "Lambda", "PEP 8"],
+      "quickAnswer": "**`lambda`** là hàm ẩn danh viết gọn trên 1 dòng theo cú pháp `lambda tham_so: bieu_thuc`. Nó chỉ chứa được **1 biểu thức duy nhất** (không chứa câu lệnh nhiều dòng, không có `return`, không có docstring). Nên dùng `lambda` cho callback ngắn dùng 1 lần (như `key=` trong `sorted()`), còn nếu hàm có tên hoặc tái sử dụng thì luôn dùng `def`.",
+      "deepDive": "Theo chuẩn **PEP 8**, gán `square = lambda x: x * x` là không khuyến khích vì khi xảy ra lỗi trong traceback, hàm chỉ hiện tên `<lambda>` rất khó debug so với tên hàm thật của `def square(x):`.",
+      "followUps": [
+        "Trong `sorted(users, key=lambda u: u.age)`, tham số `key` nhận vào kiểu gì và chạy bao nhiêu lần?",
+        "Thay vì `map(lambda x: x*2, nums)` và `filter(lambda x: x>0, nums)`, cộng đồng Python thường ưu tiên cú pháp nào hơn? (List Comprehension / Generator Expression)."
+      ],
+      "source": {
+        "label": "Real Python — How to Use Python Lambda Functions",
+        "url": "https://realpython.com/python-lambda/"
+      }
+    },
+    {
+      "id": "py-q-21",
+      "topicId": "functions-decorators",
+      "question": "Phân biệt từ khóa `global` và `nonlocal` trong Python? Tại sao đôi khi đọc biến ngoài trong hàm lại bị `UnboundLocalError`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["Scope", "LEGB", "Closures"],
+      "quickAnswer": "`global` cho phép gán lại một biến nằm ở phạm vi **module (Global)** từ bên trong hàm. `nonlocal` cho phép gán lại một biến nằm ở **hàm bao ngoài gần nhất (Enclosing — trong Closure)** nhưng không phải Global. **`UnboundLocalError`** xảy ra khi bạn vừa đọc vừa gán (`count += 1`) một biến bên ngoài trong hàm mà không khai báo `global`/`nonlocal`, khiến Python xác định biến đó là local nhưng chưa có giá trị lúc đọc.",
+      "deepDive": "Python xác định phạm vi biến (local hay không) **tại thời điểm biên dịch hàm**, không phải lúc chạy dòng lệnh:\n- Nếu trong thân hàm có bất kỳ lệnh gán `x = ...` hoặc `x += 1` nào, Python đánh dấu `x` là **biến local** của cả hàm đó.\n- Khi chạy tới `x += 1`, Python cố đọc biến local `x` trước khi nó từng được gán → ném `UnboundLocalError: cannot access local variable 'x'`.\n- Lưu ý: nếu chỉ **đọc** biến ngoài hoặc gọi method mutate (như `my_list.append(1)`) mà không gán lại tên biến thì không cần `global`/`nonlocal`.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng nonlocal để cập nhật biến đếm trong Closure",
+        "code": "def make_counter():\n    count = 0\n    def inc():\n        nonlocal count\n        count += 1\n        return count\n    return inc"
+      },
+      "followUps": [
+        "Tại sao trong dự án lớn nên hạn chế dùng biến `global` có thể thay đổi (mutable global state)?",
+        "Nếu chỉ gọi `global_list.append(1)` trong hàm mà không gán lại `global_list = ...` thì có cần từ khóa `global` không?"
+      ],
+      "source": {
+        "label": "Real Python — Python Scope & the LEGB Rule",
+        "url": "https://realpython.com/python-scope-legb-rule/"
+      }
+    },
+    {
+      "id": "py-q-22",
+      "topicId": "iterators-generators",
+      "question": "`enumerate()` và `zip()` dùng để làm gì? Tại sao nên dùng `enumerate()` thay vì `for i in range(len(items))`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Built-ins", "Iterators", "Pythonic"],
+      "quickAnswer": "`enumerate(iterable, start=0)` trả về iterator sinh ra từng cặp `(index, item)` giúp duyệt đồng thời cả chỉ số lẫn giá trị một cách sạch sẽ, tránh lỗi off-by-one và chạy được trên mọi iterable (kể cả generator không có `len()`). `zip(a, b)` ghép các phần tử cùng vị trí từ nhiều iterable thành từng tuple.",
+      "deepDive": "2 điểm nhỏ nhưng hay được hỏi:\n- Mặc định `zip(a, b)` **dừng ở iterable ngắn hơn** và âm thầm bỏ phần dư. Từ Python 3.10+, truyền `zip(a, b, strict=True)` để ném `ValueError` ngay nếu 2 danh sách lệch độ dài.\n- Muốn giữ phần dư khi độ dài khác nhau, dùng `itertools.zip_longest(a, b, fillvalue=None)`.",
+      "followUps": [
+        "Làm sao để \"unzip\" một danh sách cặp `pairs = [(1, 'a'), (2, 'b')]` thành 2 tuple riêng biệt? (`nums, chars = zip(*pairs)`).",
+        "Tại sao `range(10**9)` trong Python 3 gần như không tốn bộ nhớ?"
+      ],
+      "source": {
+        "label": "Real Python — Python enumerate(): Simplify Looping With Counters",
+        "url": "https://realpython.com/python-enumerate/"
+      }
+    },
+    {
+      "id": "py-q-23",
+      "topicId": "iterators-generators",
+      "question": "Phân biệt `list.sort()` và `sorted()` trong Python? Thuật toán sắp xếp của Python là gì và có ổn định (stable) không?",
+      "difficulty": "Cơ bản",
+      "tags": ["Sorting", "Algorithms", "Built-ins"],
+      "quickAnswer": "`list.sort()` chỉ có trên `list`, sắp xếp **tại chỗ (in-place)** và trả về `None`. `sorted(iterable)` nhận **mọi iterable** (`tuple`, `set`, `dict`, generator) và luôn trả về một **`list` mới**, giữ nguyên dữ liệu gốc. Cả hai đều dùng thuật toán **Timsort** (`O(n log n)` worst-case, `O(n)` khi gần như đã sắp xếp) và **đảm bảo tính ổn định (stable)**.",
+      "deepDive": "Tính **ổn định (stable sort)** nghĩa là hai phần tử có cùng khóa sắp xếp sẽ giữ nguyên thứ tự tương đối ban đầu — rất hữu ích khi cần sắp xếp nhiều tiêu chí (ví dụ `sorted(users, key=lambda u: (u['role'], -u['score']))`).",
+      "followUps": [
+        "Nếu bạn viết `a = [3, 1, 2]; b = a.sort()`, giá trị của `b` là gì? (`None`).",
+        "Tham số `key` trong `sorted()` dùng như thế nào để sắp xếp danh sách chuỗi không phân biệt hoa thường? (`key=str.lower`)."
+      ],
+      "source": {
+        "label": "Python Official Docs — Sorting HOW TO",
+        "url": "https://docs.python.org/3/howto/sorting.html"
+      }
+    },
+    {
+      "id": "py-q-24",
+      "topicId": "iterators-generators",
+      "question": "Tại sao nối nhiều chuỗi bằng `\"\".join(parts)` lại tốt hơn dùng toán tử `+` bên trong vòng lặp?",
+      "difficulty": "Hay hỏi",
+      "tags": ["String", "Performance", "Immutability"],
+      "quickAnswer": "Vì `str` trong Python là **immutable**: mỗi lần `s = s + part` trong vòng lặp phải cấp phát vùng nhớ mới và copy lại toàn bộ chuỗi cũ, đẩy độ phức tạp lên **`O(n^2)`** với `n` chuỗi lớn. Ngược lại, `\"\".join(parts)` tính trước tổng độ dài, cấp phát bộ nhớ **1 lần duy nhất** và copy từng phần tử vào với độ phức tạp **`O(n)`**.",
+      "deepDive": "Lưu ý: CPython có tối ưu cục bộ cho `s += part` trong một số trường hợp đơn giản khi reference count bằng 1, nhưng tối ưu này **không được đảm bảo** trên mọi cài đặt Python (PyPy, Jython) hay khi có tham chiếu khác. Vì vậy gom vào list rồi dùng `\"\".join(...)` luôn là chuẩn mực an toàn và nhanh nhất.",
+      "followUps": [
+        "Nếu `parts` chứa số nguyên `[1, 2, 3]`, gọi `\",\".join(parts)` sẽ báo lỗi gì và sửa thế nào? (`TypeError` → `\",\".join(map(str, parts))`).",
+        "So sánh hiệu năng và độ dễ đọc giữa `f-string`, `.format()` và toán tử `%`?"
+      ],
+      "source": {
+        "label": "Real Python — Python String Concatenation",
+        "url": "https://realpython.com/python-string-concatenation/"
+      }
+    },
+    {
+      "id": "py-q-25",
+      "topicId": "memory-gil-concurrency",
+      "question": "Virtual Environment (`venv`) là gì và tại sao mỗi dự án Python nên dùng môi trường ảo riêng?",
+      "difficulty": "Cơ bản",
+      "tags": ["Tooling", "venv", "Dependencies"],
+      "quickAnswer": "**Virtual Environment (`venv`)** tạo một không gian Python và thư mục cài thư viện (`site-packages`) độc lập cho từng dự án. Nó ngăn xung đột phiên bản giữa các dự án trên cùng một máy (ví dụ dự án cũ dùng Django 4.2, dự án mới dùng Django 5.1) và giúp xuất danh sách `requirements.txt` gọn sạch, đúng những gói dự án thực sự cần.",
+      "deepDive": "Quy trình thực tế khi làm việc nhóm:\n1. Tạo môi trường ảo: `python -m venv .venv` và thêm `.venv/` vào `.gitignore`.\n2. Kích hoạt `.venv` rồi cài thư viện từ `requirements.txt` (`pip install -r requirements.txt`).\n3. Hiện đại hơn có thể dùng **`uv`** hoặc **`Poetry`** để quản lý lockfile (`uv.lock` / `poetry.lock`) đảm bảo 100% thành viên và CI/CD cài đúng phiên bản sub-dependency giống hệt nhau.",
+      "followUps": [
+        "Sự khác nhau giữa `requirements.txt` viết tay và một lockfile (như `poetry.lock` / `uv.lock`) là gì?",
+        "Có nên commit thư mục `.venv/` lên GitHub không? Tại sao?"
+      ],
+      "source": {
+        "label": "Python Official Docs — venv (Creation of virtual environments)",
+        "url": "https://docs.python.org/3/library/venv.html"
+      }
+    },
+    {
+      "id": "py-q-26",
+      "topicId": "memory-gil-concurrency",
+      "question": "Ý nghĩa của `if __name__ == \"__main__\":` trong Python là gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Modules", "Fundamentals"],
+      "quickAnswer": "Mỗi file Python khi nạp đều có biến đặc biệt `__name__`. Nếu file được **chạy trực tiếp** (`python script.py`), Python gán `__name__ == \"__main__\"`. Nếu file được **`import`** từ file khác, `__name__` sẽ là tên của module đó. Bọc code thực thi trong `if __name__ == \"__main__\":` giúp file vừa chạy được như script độc lập, vừa `import` lại các hàm mà **không vô tình chạy code chính**.",
+      "deepDive": "Điều này đặc biệt quan trọng khi viết Unit Test (`pytest` sẽ import file của bạn để test từng hàm) hoặc dùng `multiprocessing` trên Windows (process con sẽ import lại module chính — nếu không bọc trong `if __name__ == \"__main__\":` sẽ gây vòng lặp spawn process vô hạn!).",
+      "followUps": [
+        "Một file `__init__.py` trong thư mục Python có vai trò gì?",
+        "Phân biệt **module** và **package** trong Python?"
+      ],
+      "source": {
+        "label": "Real Python — What Does if __name__ == '__main__' Do in Python?",
+        "url": "https://realpython.com/if-name-main-python/"
+      }
+    },
+    {
+      "id": "py-q-27",
+      "topicId": "memory-gil-concurrency",
+      "question": "Type Hints trong Python có kiểm tra kiểu lúc chạy (runtime) không? Tại sao vẫn nên viết Type Hints?",
+      "difficulty": "Cơ bản",
+      "tags": ["Typing", "Best Practices"],
+      "quickAnswer": "Python vẫn là ngôn ngữ **dynamically typed**: trình thông dịch Python **không tự kiểm tra hay báo lỗi** nếu bạn truyền sai kiểu so với Type Hints lúc runtime. Tuy nhiên, Type Hints mang lại 3 lợi ích lớn: (1) IDE autocomplete & phát hiện bug ngay lúc gõ; (2) công cụ kiểm tra tĩnh như **`mypy` / `pyright`** bắt lỗi trong CI; (3) các thư viện như **Pydantic / FastAPI** đọc Type Hints để validate dữ liệu runtime.",
+      "deepDive": "Cú pháp Type Hints hiện đại (Python 3.10+): bạn có thể viết trực tiếp `list[str]`, `dict[str, int]`, và union `User | None` thay vì phải import `List`, `Dict`, `Optional` từ module `typing` như Python 3.8 trở về trước.",
+      "followUps": [
+        "Phân biệt **Dynamic Typing** vs **Static Typing**, và **Strong Typing** vs **Weak Typing** — Python thuộc nhóm nào? (Dynamic + Strong typing)."
+      ],
+      "source": {
+        "label": "Python Official Docs — Support for type hints",
+        "url": "https://docs.python.org/3/library/typing.html"
+      }
+    },
+    {
+      "id": "py-q-28",
+      "topicId": "oop-dunder-context",
+      "question": "Quy ước `_single_underscore` và `__double_underscore` trong class Python khác nhau như thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["OOP", "Encapsulation", "Conventions"],
+      "quickAnswer": "`_attr` (1 gạch dưới) chỉ là **quy ước** báo hiệu thuộc tính nội bộ/protected — Python không chặn truy cập từ bên ngoài. `__attr` (2 gạch dưới ở đầu, không ở cuối) kích hoạt cơ chế **Name Mangling**: Python tự đổi tên thành `_ClassName__attr` để tránh vô tình bị lớp con ghi đè trùng tên.",
+      "deepDive": "Lưu ý Python theo triết lý \"we are all consenting adults\": ngay cả `__attr` vẫn có thể truy cập qua `obj._ClassName__attr` nếu cố tình, nên Name Mangling chủ yếu dùng để tránh xung đột tên trong kế thừa chứ không phải cơ chế bảo mật tuyệt đối. Còn tên có 2 gạch dưới ở cả 2 đầu (`__init__`, `__len__`) là **dunder/magic methods** dành riêng cho Python — không nên tự đặt tên mới theo kiểu này.",
+      "followUps": [
+        "Dấu gạch dưới đơn `_` đứng một mình (ví dụ `for _ in range(5):`) thường dùng với ý nghĩa gì?"
+      ],
+      "source": {
+        "label": "Real Python — Single and Double Underscore Naming Conventions in Python",
+        "url": "https://realpython.com/python-double-underscore/"
+      }
+    },
+    {
+      "id": "py-q-29",
+      "topicId": "oop-dunder-context",
+      "question": "`@property` và `@dataclass` trong Python dùng để làm gì? Tại sao nên dùng thay vì viết getter/setter kiểu Java?",
+      "difficulty": "Hay hỏi",
+      "tags": ["OOP", "Decorators", "Dataclass"],
+      "quickAnswer": "**`@property`** cho phép truy cập method như một thuộc tính thông thường (`obj.age`) đồng thời chèn logic validate ở `@age.setter` mà không phá vỡ API cũ khi chuyển từ public field sang getter/setter. **`@dataclass`** tự động sinh `__init__`, `__repr__`, `__eq__` (và hỗ trợ `frozen=True` để tạo object bất biến), giảm tối đa code lặp cho các lớp chứa dữ liệu.",
+      "deepDive": "Lợi ích thiết kế của `@property`: ở Python bạn cứ bắt đầu bằng public attribute `self.price = price` cho gọn; sau này nếu cần kiểm tra `price >= 0`, bạn chỉ cần chuyển sang `@property` + `@price.setter` mà mọi chỗ gọi `product.price` bên ngoài vẫn hoạt động nguyên vẹn không cần sửa thành `product.get_price()`.",
+      "followUps": [
+        "Trong `@dataclass`, truyền `frozen=True` có tác dụng gì? (Làm instance bất biến và tự sinh `__hash__` để dùng làm key `dict`/`set`).",
+        "Tại sao `@dataclass` không cho phép gán mặc định `items: list = []` mà bắt buộc dùng `field(default_factory=list)`?"
+      ],
+      "source": {
+        "label": "Python Official Docs — dataclasses",
+        "url": "https://docs.python.org/3/library/dataclasses.html"
+      }
+    },
+    {
+      "id": "py-q-30",
+      "topicId": "oop-dunder-context",
+      "question": "MRO (Method Resolution Order) trong đa kế thừa Python là gì và `super()` hoạt động theo MRO như thế nào?",
+      "difficulty": "Đào sâu",
+      "tags": ["OOP", "Inheritance", "MRO"],
+      "quickAnswer": "**MRO** là thứ tự tuyến tính mà Python duyệt qua các lớp cha để tìm method/attribute trong đa kế thừa (tính bằng thuật toán **C3 Linearization**, xem qua `ClassName.__mro__`), đảm bảo lớp con luôn đứng trước lớp cha và giữ nguyên thứ tự khai báo từ trái sang phải. **`super()`** không nhất thiết gọi lớp cha trực tiếp mà gọi **lớp kế tiếp trong chuỗi MRO** của instance thực tế.",
+      "deepDive": "Nhờ `super()` đi theo chuỗi MRO (cooperative multiple inheritance), trong bài toán hình thoi (**Diamond Problem**: `D` kế thừa `(B, C)` và cả hai cùng kế thừa `A`), chuỗi MRO là `D -> B -> C -> A -> object`. Khi mỗi lớp đều gọi `super().__init__()`, `A.__init__()` chỉ được gọi **đúng 1 lần duy nhất** thay vì bị gọi lặp 2 lần như khi gọi trực tiếp `A.__init__(self)`. Đây cũng là nền tảng để hệ thống **Mixins** trong Django Class-Based Views hoạt động mượt mà.",
+      "followUps": [
+        "Làm sao kiểm tra nhanh chuỗi MRO của một Class trong Python? (`MyClass.__mro__` hoặc `MyClass.mro()`).",
+        "Tại sao trong Django CBV như `class MyView(LoginRequiredMixin, DetailView):`, `LoginRequiredMixin` phải đặt **bên trái** `DetailView`?"
+      ],
+      "source": {
+        "label": "Real Python — Supercharge Your Classes With Python super()",
+        "url": "https://realpython.com/python-super/"
       }
     }
   ]

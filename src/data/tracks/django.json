@@ -148,6 +148,127 @@
         "Gọi tác vụ gửi email/Celery task (`send_email.delay(order.id)`) ngay bên trong `transaction.atomic()` → worker chạy trước khi DB kịp commit sẽ không thấy bản ghi! Phải bọc trong `transaction.on_commit(...)`.",
         "Nối chuỗi trực tiếp vào `Model.objects.raw(f\"SELECT ... WHERE name = '{x}'\")` làm mất hoàn toàn lớp bảo vệ SQL Injection của Django ORM."
       ]
+    },
+    {
+      "id": "django-note-project-apps-settings",
+      "topicId": "mvt-request-lifecycle",
+      "title": "Cấu trúc Project vs App, Static/Media Files & WSGI vs ASGI",
+      "summary": "Một Django **Project** là toàn bộ cấu hình ứng dụng web (`settings.py`, root `urls.py`), chứa bên trong nhiều **App** nhỏ tách theo từng chức năng (`users`, `orders`, `payments`). Hiểu rõ cách tổ chức file tĩnh và máy chủ **WSGI/ASGI** là kiến thức nền tảng khi triển khai Django.",
+      "keyPoints": [
+        "**Project vs App**: 1 Project chứa nhiều App; mỗi App đóng gói trọn vẹn `models.py`, `views.py`, `urls.py`, `serializers.py`, `tests.py` cho một miền nghiệp vụ duy nhất.",
+        "**Static files** (CSS, JS, logo của code): cấu hình `STATICFILES_DIRS` (dev) và gom bằng `python manage.py collectstatic` vào `STATIC_ROOT` để Nginx/CDN/WhiteNoise phục vụ trên Production.",
+        "**Media files** (ảnh avatar, PDF do **user upload**): lưu ở `MEDIA_ROOT` (hoặc S3/Cloud Storage trên Production), không bao giờ lưu chung vào thư mục code.",
+        "**WSGI** (Gunicorn) xử lý request đồng bộ (sync); **ASGI** (Uvicorn/Daphne) hỗ trợ thêm `async def` views, WebSockets (Django Channels) và HTTP/2."
+      ],
+      "comparisonTable": {
+        "headers": ["Loại file / Giao thức", "Mục đích", "Phục vụ trên Production"],
+        "rows": [
+          ["**Static Files**", "CSS, JS, ảnh giao diện thuộc mã nguồn", "Nginx / WhiteNoise / CDN (sau `collectstatic`)"],
+          ["**Media Files**", "Tệp tin do người dùng tải lên (avatar, hóa đơn)", "AWS S3 / GCS / Cloudflare R2 + CDN"],
+          ["**WSGI**", "Giao diện chuẩn chạy Django đồng bộ", "Gunicorn / uWSGI"],
+          ["**ASGI**", "Hỗ trợ async views, WebSocket, SSE", "Uvicorn / Daphne"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Tách URL theo từng App bằng include() và namespace",
+        "code": "# config/urls.py\nfrom django.urls import include, path\n\nurlpatterns = [\n    path(\"api/v1/orders/\", include((\"orders.urls\", \"orders\"), namespace=\"orders\")),\n]"
+      },
+      "pitfalls": [
+        "Để `DEBUG = True` trên Production — sẽ lộ toàn bộ `settings.py`, đường dẫn nội bộ và stack trace khi có lỗi!",
+        "Quên thêm tên miền vào `ALLOWED_HOSTS` khi tắt `DEBUG = False` → Django trả về lỗi `400 Bad Request`."
+      ]
+    },
+    {
+      "id": "django-note-models-fields-aggregation",
+      "topicId": "orm-queryset-nplus1",
+      "title": "Models, ForeignKey (on_delete / related_name) & aggregate() vs annotate()",
+      "summary": "Thiết kế Django Model sạch xoay quanh việc chọn đúng `on_delete`, đặt `related_name` rõ nghĩa, và tận dụng **`aggregate()`** / **`annotate()`** để tính toán thống kê trực tiếp trên Database thay vì kéo hết bản ghi về Python.",
+      "keyPoints": [
+        "**`on_delete`** trên `ForeignKey`: `CASCADE` (xóa con khi xóa cha), `PROTECT` (chặn xóa cha nếu còn con — an toàn nhất cho dữ liệu quan trọng), `SET_NULL` (gán FK về `NULL`, cần `null=True`).",
+        "**`related_name`** đặt tên cho thuộc tính truy vấn ngược từ bảng cha sang bảng con (ví dụ `user.orders.all()` thay vì `user.order_set.all()` mặc định).",
+        "**`aggregate()`** tính toán trên **toàn bộ QuerySet** và trả về **1 `dict` duy nhất** (ví dụ tổng doanh thu cả tháng).",
+        "**`annotate()`** tính toán cho **từng bản ghi** (tương đương SQL `GROUP BY`) và gắn thêm thuộc tính ảo vào mỗi object trong QuerySet trả về (ví dụ số đơn hàng của từng khách hàng)."
+      ],
+      "comparisonTable": {
+        "headers": ["Hàm ORM", "Kiểu trả về", "Tương đương SQL", "Ví dụ"],
+        "rows": [
+          ["`aggregate()`", "1 `dict` duy nhất", "`SELECT SUM(...) FROM ...`", "Tổng doanh thu tất cả đơn hàng"],
+          ["`annotate()`", "`QuerySet` (có thêm field tính toán)", "`SELECT ..., COUNT(...) GROUP BY ...`", "Mỗi khách hàng kèm tổng số đơn hàng"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng aggregate() và annotate() trực tiếp ở tầng Database",
+        "code": "from django.db.models import Count, Sum\n\n# 1 dict tổng hợp toàn bộ\nsummary = Order.objects.filter(status=\"PAID\").aggregate(total_revenue=Sum(\"amount\"))\n\n# QuerySet từng khách hàng kèm số đơn hàng\ncustomers = Customer.objects.annotate(order_count=Count(\"orders\")).filter(order_count__gte=3)"
+      },
+      "pitfalls": [
+        "Dùng `Model.objects.get()` mà không bắt `DoesNotExist` / `MultipleObjectsReturned` → dễ văng lỗi `500` thay vì `404` (trong View hãy dùng `get_object_or_404`).",
+        "Quên `update_fields=[\"status\"]` khi gọi `.save()` trên model lớn — mặc định `.save()` ghi đè toàn bộ các cột, dễ gây lost update khi 2 request sửa 2 cột khác nhau."
+      ]
+    },
+    {
+      "id": "django-note-admin-caching-celery",
+      "topicId": "migrations-middleware-signals",
+      "title": "Django Admin, Caching Framework (Redis) & Background Tasks (Celery)",
+      "summary": "Django tích hợp sẵn trang quản trị **Django Admin**, hệ thống **Cache Framework** (gắn Redis dễ dàng) và thường kết hợp **Celery** để đẩy các tác vụ chậm (gửi email, xuất báo cáo) ra xử lý bất đồng bộ.",
+      "keyPoints": [
+        "**Django Admin** sinh sẵn giao diện CRUD từ `models.py`; tùy biến `list_display`, `list_filter`, `search_fields` và `list_select_related` (để tránh N+1 trong trang Admin!).",
+        "**Django Cache** (`django.core.cache.cache`): hỗ trợ cache thấp cấp (`cache.get`/`cache.set`), cache theo View (`@cache_page(60 * 5)`), và nên dùng **Redis** trên Production thay vì `LocMemCache`.",
+        "**Celery** dùng Broker (Redis / RabbitMQ) để tách tác vụ nặng khỏi vòng đời HTTP Request, giúp API phản hồi nhanh và có cơ chế tự retry khi lỗi mạng.",
+        "**Bulk Operations** (`bulk_create`, `bulk_update`, `QuerySet.update`) giảm hàng nghìn câu SQL thành 1 câu duy nhất, nhưng **không gọi `.save()` và không bắn Signals**."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Tối ưu Django Admin tránh N+1 bằng list_select_related",
+        "code": "from django.contrib import admin\nfrom .models import Order\n\n@admin.register(Order)\nclass OrderAdmin(admin.ModelAdmin):\n    list_display = (\"id\", \"customer\", \"status\", \"total_amount\", \"created_at\")\n    list_filter = (\"status\",)\n    search_fields = (\"customer__email\",)\n    list_select_related = (\"customer\",)  # Tránh N+1 khi render danh sách"
+      },
+      "pitfalls": [
+        "Dùng `LocMemCache` (cache trong RAM từng process) khi chạy Gunicorn nhiều worker → mỗi worker giữ một bộ cache lệch nhau!",
+        "Quên `list_select_related` trong `ModelAdmin` khi hiển thị cột `ForeignKey` → mở trang Admin 100 dòng bắn 101 câu SQL."
+      ]
+    },
+    {
+      "id": "django-note-drf-pagination-filtering",
+      "topicId": "drf-serializers-views",
+      "title": "DRF Pagination, Filtering, Throttling & Serializer Read/Write",
+      "summary": "Xây dựng API thực tế bằng **Django REST Framework** không chỉ dừng ở CRUD mà cần cấu hình **Pagination**, **Filtering/Ordering**, **Throttling (Rate Limiting)** và tách biệt trường `read_only` / `write_only` trên Serializer.",
+      "keyPoints": [
+        "**`write_only=True`** dùng cho trường chỉ nhận vào không bao giờ trả ra (như `password`); **`read_only=True`** dùng cho trường server tự sinh không cho client sửa (`id`, `created_at`, `owner`).",
+        "3 kiểu **DRF Pagination**: `PageNumberPagination` (`?page=2`), `LimitOffsetPagination` (`?limit=20&offset=40`), và **`CursorPagination`** (nhanh ổn định cho dữ liệu lớn, không bị nhảy dòng khi có bản ghi mới).",
+        "**Filtering & Search**: dùng `django-filter` (`DjangoFilterBackend`) cho lọc chính xác theo field, `SearchFilter` cho tìm kiếm từ khóa và `OrderingFilter` cho sắp xếp.",
+        "**Throttling** (`AnonRateThrottle`, `UserRateThrottle`) giới hạn số request/phút và tự trả về `429 Too Many Requests`."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng write_only cho password và read_only cho trường hệ thống",
+        "code": "class RegisterSerializer(serializers.ModelSerializer):\n    password = serializers.CharField(write_only=True, min_length=8)\n\n    class Meta:\n        model = User\n        fields = [\"id\", \"email\", \"password\", \"date_joined\"]\n        read_only_fields = [\"id\", \"date_joined\"]\n\n    def create(self, validated_data):\n        return User.objects.create_user(**validated_data)"
+      },
+      "pitfalls": [
+        "Lưu mật khẩu bằng `User.objects.create(**validated_data)` thay vì `create_user(...)` hoặc `set_password(...)` → mật khẩu bị lưu dạng plain-text và user không đăng nhập được!",
+        "Bật `PageNumberPagination` nhưng không giới hạn `max_page_size` khiến client truyền `?page_size=100000` gây quá tải DB."
+      ]
+    },
+    {
+      "id": "django-note-auth-testing",
+      "topicId": "django-security-transactions",
+      "title": "Custom User Model (AUTH_USER_MODEL) & Testing trong Django/DRF",
+      "summary": "Tạo **Custom User Model** (`AbstractUser`) ngay từ migration đầu tiên giúp mở rộng thông tin người dùng (email làm username, phone, role) dễ dàng về sau. Song song đó, Django tích hợp sẵn **`TestCase`** và DRF **`APITestCase`** tự động tạo/xóa test database riêng biệt.",
+      "keyPoints": [
+        "Khai báo `class User(AbstractUser): ...` và đặt `AUTH_USER_MODEL = \"users.User\"` trong `settings.py` **trước khi chạy `migrate` lần đầu tiên**.",
+        "Khi tham chiếu User trong `ForeignKey`, luôn dùng `settings.AUTH_USER_MODEL` (trong `models.py`) và `get_user_model()` (trong views/tests) thay vì import cứng `django.contrib.auth.models.User`.",
+        "**`TestCase`** (Django) bọc mỗi test method trong một **database transaction rồi rollback** sau khi chạy xong → test độc lập và chạy rất nhanh.",
+        "**`APITestCase` + `APIClient`** (DRF) hỗ trợ `self.client.force_authenticate(user=...)`, `self.client.post(..., format=\"json\")` để test đầy đủ HTTP status, validation và permission."
+      ],
+      "codeSnippet": {
+        "language": "python",
+        "title": "Viết API Test chuẩn với DRF APITestCase",
+        "code": "from rest_framework import status\nfrom rest_framework.test import APITestCase\n\nclass OrderApiTests(APITestCase):\n    def test_unauthenticated_cannot_create_order(self):\n        res = self.client.post(\"/api/v1/orders/\", {\"product_id\": 1}, format=\"json\")\n        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)"
+      },
+      "pitfalls": [
+        "Dùng `User` mặc định ban đầu rồi giữa dự án mới muốn đổi sang `Custom User Model` → cực kỳ đau đầu vì phải sửa lại toàn bộ lịch sử migrations và bảng khóa ngoại.",
+        "Chạy test chạm trực tiếp vào API bên thứ 3 (cổng thanh toán, gửi mail thật) thay vì mock bằng `unittest.mock.patch`."
+      ]
     }
   ],
   "questions": [
@@ -394,6 +515,267 @@
       "source": {
         "label": "Django Official Docs — Model field options (null vs blank)",
         "url": "https://docs.djangoproject.com/en/stable/ref/models/fields/#null"
+      }
+    },
+    {
+      "id": "django-q-16",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Trong Django, **Project** và **App** khác nhau như thế nào? Tại sao nên chia dự án thành nhiều App?",
+      "difficulty": "Cơ bản",
+      "tags": ["Architecture", "Fundamentals"],
+      "quickAnswer": "**Project** là toàn bộ hệ thống web kèm cấu hình chung (`settings.py`, root `urls.py`, WSGI/ASGI). **App** là một module chức năng độc lập bên trong Project (như `users`, `products`, `orders`), tự chứa `models.py`, `views.py`, `urls.py`, `tests.py`. Chia thành nhiều App giúp code có tổ chức rõ ràng, dễ bảo trì theo miền nghiệp vụ và có thể tái sử dụng.",
+      "deepDive": "Nguyên tắc thiết kế App tốt: mỗi App chỉ nên chịu trách nhiệm cho **một nhiệm vụ rõ ràng** (có thể mô tả bằng 1 câu ngắn). Sau khi tạo App bằng `python manage.py startapp orders`, bạn phải đăng ký nó trong `INSTALLED_APPS` của `settings.py` để Django nhận diện Models, Migrations, Templates và Commands của App đó.",
+      "followUps": [
+        "Nếu quên thêm App vào `INSTALLED_APPS`, lệnh `python manage.py makemigrations` có phát hiện được model trong App đó không? (Không).",
+        "Tại sao nên tránh để 2 App import chéo model của nhau (Circular Import)?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Writing your first Django app (Projects vs. apps)",
+        "url": "https://docs.djangoproject.com/en/stable/intro/tutorial01/#creating-the-polls-app"
+      }
+    },
+    {
+      "id": "django-q-17",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Phân biệt **Static Files** và **Media Files** trong Django? Tại sao trên Production không để Django tự phục vụ chúng?",
+      "difficulty": "Cơ bản",
+      "tags": ["Static Files", "Media", "Deployment"],
+      "quickAnswer": "**Static Files** là tài nguyên tĩnh đi kèm mã nguồn (CSS, JS, ảnh giao diện), được gom về `STATIC_ROOT` qua lệnh `collectstatic`. **Media Files** là tệp do **người dùng upload** lúc chạy (avatar, PDF, ảnh sản phẩm), lưu tại `MEDIA_ROOT` hoặc Object Storage (S3). Trên Production không để Django phục vụ vì Python worker tốn RAM/CPU và chậm — nên giao cho **Nginx / CDN / WhiteNoise** và **S3**.",
+      "deepDive": "Khi `DEBUG = True` ở local, Django tự động phục vụ Static Files để tiện phát triển. Khi chuyển sang `DEBUG = False` trên Production, Django **ngừng phục vụ static/media**; bạn phải chạy `python manage.py collectstatic` và cấu hình Nginx hoặc thư viện `WhiteNoise` phục vụ `STATIC_ROOT`, còn Media Files upload nên đẩy thẳng lên AWS S3 / Cloudflare R2 để không bị mất khi container restart.",
+      "followUps": [
+        "Lệnh `python manage.py collectstatic` thực hiện chính xác việc gì?",
+        "Nếu triển khai Django trên 2 server container mà lưu ảnh user upload vào ổ đĩa local (`MEDIA_ROOT`), vấn đề gì sẽ xảy ra?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Managing static files",
+        "url": "https://docs.djangoproject.com/en/stable/howto/static-files/"
+      }
+    },
+    {
+      "id": "django-q-18",
+      "topicId": "mvt-request-lifecycle",
+      "question": "Phân biệt **WSGI** và **ASGI** trong Django? Khi nào dự án cần dùng ASGI?",
+      "difficulty": "Cơ bản",
+      "tags": ["WSGI", "ASGI", "Deployment"],
+      "quickAnswer": "**WSGI** (Web Server Gateway Interface — ví dụ Gunicorn) là chuẩn kết nối truyền thống giữa web server và Django theo mô hình **đồng bộ (1 request / 1 worker thread)**. **ASGI** (Asynchronous Server Gateway Interface — ví dụ Uvicorn, Daphne) là phiên bản kế nhiệm hỗ trợ **bất đồng bộ (`async/await`)**, **WebSockets** (chat realtime, notification) và HTTP/2.",
+      "deepDive": "Khi nào chọn cái nào?\n- Ứng dụng CRUD REST API thông thường dùng Django ORM đồng bộ: **WSGI (Gunicorn)** rất ổn định, dễ tối ưu và phổ biến nhất.\n- Ứng dụng cần chat realtime / thông báo live (**Django Channels** + WebSocket), Server-Sent Events (SSE), hoặc gọi song song nhiều HTTP API ngoài bằng `async def` views: chọn **ASGI (Uvicorn / Gunicorn + UvicornWorker)**.",
+      "followUps": [
+        "Tại sao không nên dùng `python manage.py runserver` để chạy trên môi trường Production?",
+        "Django ORM có hỗ trợ các method async (như `aget()`, `acount()`) từ phiên bản nào? (Django 4.1+)."
+      ],
+      "source": {
+        "label": "Django Official Docs — How to deploy with ASGI",
+        "url": "https://docs.djangoproject.com/en/stable/howto/deployment/asgi/"
+      }
+    },
+    {
+      "id": "django-q-19",
+      "topicId": "orm-queryset-nplus1",
+      "question": "Phân biệt `Model.objects.get()` và `Model.objects.filter()`? `get_object_or_404()` dùng để làm gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["ORM", "QuerySet", "Views"],
+      "quickAnswer": "`get()` trả về **đúng 1 instance Model** — nếu không có bản ghi nào sẽ ném **`DoesNotExist`**, nếu có từ 2 bản ghi trở lên sẽ ném **`MultipleObjectsReturned`**. `filter()` luôn trả về một **`QuerySet`** (có thể 0, 1 hoặc nhiều phần tử, không bao giờ ném 2 lỗi trên). `get_object_or_404()` gọi `get()` và tự chuyển `DoesNotExist` thành HTTP **`404 Not Found`** gọn gàng trong View.",
+      "deepDive": "Mẹo tránh bug thực tế:\n- Khi chỉ cần lấy bản ghi đầu tiên hoặc `None` nếu không có, viết `User.objects.filter(email=email).first()` gọn và an toàn hơn bọc `try/except DoesNotExist` quanh `.get()`.\n- Trong View/DRF, luôn dùng `get_object_or_404(Order, pk=order_id)` (hoặc `self.get_object()` trong DRF Generic Views) thay vì để `DoesNotExist` biến thành lỗi `500 Internal Server Error`.",
+      "followUps": [
+        "Phân biệt `get_or_create()` và `update_or_create()` trong Django ORM?",
+        "Lệnh `qs.first()` có bắn lỗi nếu `QuerySet` rỗng không? (Không, trả về `None`)."
+      ],
+      "source": {
+        "label": "Django Official Docs — Making queries",
+        "url": "https://docs.djangoproject.com/en/stable/topics/db/queries/"
+      }
+    },
+    {
+      "id": "django-q-20",
+      "topicId": "orm-queryset-nplus1",
+      "question": "Các tùy chọn `on_delete` trên `ForeignKey` (`CASCADE`, `PROTECT`, `SET_NULL`, `SET_DEFAULT`) khác nhau thế nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["Models", "ForeignKey", "Database"],
+      "quickAnswer": "Khi bản ghi cha bị xóa: **`CASCADE`** tự động xóa toàn bộ bản ghi con liên kết; **`PROTECT`** chặn không cho xóa cha và ném `ProtectedError` nếu còn con; **`SET_NULL`** giữ lại bản ghi con và gán FK về `NULL` (bắt buộc kèm `null=True`); **`SET_DEFAULT`** gán FK về giá trị `default` đã khai báo.",
+      "deepDive": "Cách chọn đúng trong bài toán thực tế:\n- `OrderItem -> Order`: dùng **`CASCADE`** (xóa đơn hàng thì xóa luôn chi tiết đơn).\n- `Order -> User` hoặc `Product -> Category`: dùng **`PROTECT`** (hoặc Soft Delete) để không bao giờ lỡ tay xóa 1 danh mục hay 1 user làm bay sạch lịch sử hóa đơn tài chính.\n- `Article -> Author`: dùng **`SET_NULL`** (`null=True`) nếu muốn giữ lại bài viết khi tác giả xóa tài khoản.",
+      "followUps": [
+        "Trong Django, `on_delete=models.CASCADE` được thực thi ở tầng Python (Django ORM) hay tầng Database constraint? (Django giả lập ở tầng Python để còn bắn signal `pre_delete`/`post_delete`)."
+      ],
+      "source": {
+        "label": "Django Official Docs — ForeignKey.on_delete",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/fields/#django.db.models.ForeignKey.on_delete"
+      }
+    },
+    {
+      "id": "django-q-21",
+      "topicId": "orm-queryset-nplus1",
+      "question": "Thuộc tính `related_name` trên `ForeignKey` / `ManyToManyField` dùng để làm gì?",
+      "difficulty": "Cơ bản",
+      "tags": ["Models", "ORM", "ForeignKey"],
+      "quickAnswer": "`related_name` đặt tên cho thuộc tính **truy vấn ngược** từ model cha sang model con. Nếu không khai báo, Django tự tạo tên mặc định `<ten_model_con>_set` (như `user.order_set.all()`). Khi đặt `related_name=\"orders\"`, code đọc tự nhiên hơn hẳn: `user.orders.all()` và dùng trực tiếp trong `prefetch_related(\"orders\")`.",
+      "deepDive": "Có 1 trường hợp **bắt buộc** phải đặt `related_name`: khi 1 Model có **2 trường `ForeignKey` trỏ tới cùng 1 Model cha** (ví dụ bảng `Transfer` có cả `sender = ForeignKey(User)` và `receiver = ForeignKey(User)`). Nếu không đặt `related_name` khác nhau (`sent_transfers`, `received_transfers`), Django sẽ báo lỗi xung đột tên ngược `transfer_set` ngay lúc `makemigrations`!",
+      "followUps": [
+        "Đặt `related_name=\"+\"` trên `ForeignKey` có ý nghĩa gì? (Tắt hoàn toàn quan hệ truy vấn ngược)."
+      ],
+      "source": {
+        "label": "Django Official Docs — ForeignKey.related_name",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/fields/#django.db.models.ForeignKey.related_name"
+      }
+    },
+    {
+      "id": "django-q-22",
+      "topicId": "orm-queryset-nplus1",
+      "question": "Phân biệt `aggregate()` và `annotate()` trong Django ORM? Viết ví dụ đếm số đơn hàng của từng khách hàng.",
+      "difficulty": "Hay hỏi",
+      "tags": ["ORM", "Aggregation", "SQL"],
+      "quickAnswer": "**`aggregate()`** tổng hợp trên **toàn bộ QuerySet** thành **1 dictionary duy nhất** (ví dụ `{'total': 5000000}`). **`annotate()`** tính toán cho **từng bản ghi** (dùng SQL `GROUP BY`) và gắn kết quả thành một thuộc tính mới trên từng object trong `QuerySet` trả về, cho phép tiếp tục `.filter()` hoặc `.order_by()` theo thuộc tính đó.",
+      "deepDive": "Lợi ích hiệu năng cực lớn: thay vì kéo toàn bộ khách hàng và gọi `customer.orders.count()` trong vòng lặp (gây N+1 query), chỉ cần 1 dòng `annotate` là DB tự tính `COUNT` trong **1 câu SQL duy nhất**.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Đếm số đơn hàng đã thanh toán của từng khách hàng bằng annotate + filter",
+        "code": "from django.db.models import Count, Q\n\ncustomers = Customer.objects.annotate(\n    paid_orders=Count(\"orders\", filter=Q(orders__status=\"PAID\"))\n).order_by(\"-paid_orders\")"
+      },
+      "followUps": [
+        "Thứ tự gọi `.filter()` trước và sau `.annotate()` ảnh hưởng đến kết quả SQL (`WHERE` vs `HAVING`) như thế nào?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Aggregation",
+        "url": "https://docs.djangoproject.com/en/stable/topics/db/aggregation/"
+      }
+    },
+    {
+      "id": "django-q-23",
+      "topicId": "migrations-middleware-signals",
+      "question": "Django Admin giúp ích gì và những tùy biến cơ bản nào bạn hay dùng trong `admin.py`?",
+      "difficulty": "Cơ bản",
+      "tags": ["Django Admin", "Productivity"],
+      "quickAnswer": "**Django Admin** tự động tạo giao diện quản trị CRUD, phân quyền, tìm kiếm và lịch sử chỉnh sửa cho các Model mà không cần viết frontend riêng — cực kỳ hữu ích cho đội vận hành nội bộ hoặc kiểm tra dữ liệu nhanh. Các tùy biến phổ biến nhất trên `ModelAdmin` là `list_display`, `list_filter`, `search_fields`, `readonly_fields`, và **`list_select_related`**.",
+      "deepDive": "Mẹo ghi điểm về hiệu năng Django Admin: nếu `list_display` hiển thị một trường `ForeignKey` (như `customer`), hãy luôn thêm `list_select_related = (\"customer\",)` để tránh trang Admin bắn N+1 query mỗi lần load. Với trường ForeignKey có hàng chục nghìn bản ghi, dùng `autocomplete_fields` hoặc `raw_id_fields` để tránh render thẻ `<select>` hàng chục nghìn option làm đơ trình duyệt.",
+      "followUps": [
+        "Tại sao trên bảng có 100.000 User, hiển thị dropdown `<select>` mặc định cho `ForeignKey(User)` trong Admin lại làm chậm trang, và khắc phục bằng thuộc tính nào? (`autocomplete_fields` / `raw_id_fields`)."
+      ],
+      "source": {
+        "label": "Django Official Docs — The Django admin site",
+        "url": "https://docs.djangoproject.com/en/stable/ref/contrib/admin/"
+      }
+    },
+    {
+      "id": "django-q-24",
+      "topicId": "migrations-middleware-signals",
+      "question": "Khi nào cần dùng **Celery** cùng Django? Tại sao phải gọi Celery task bên trong `transaction.on_commit()`?",
+      "difficulty": "Đào sâu",
+      "tags": ["Celery", "Async", "Transactions"],
+      "quickAnswer": "Dùng **Celery** (kết hợp Redis/RabbitMQ) cho các tác vụ chậm hoặc gọi dịch vụ ngoài không cần trả ngay trong HTTP Request (gửi email, xuất PDF/Excel, xử lý ảnh, gửi webhook, tác vụ định kỳ qua Celery Beat). Bắt buộc gọi `.delay()` trong **`transaction.on_commit()`** để đảm bảo DB đã `COMMIT` xong trước khi worker đọc bản ghi — tránh race condition worker báo `DoesNotExist` hoặc gửi email cho giao dịch đã rollback.",
+      "deepDive": "Ví dụ bẫy race condition thực tế:\n1. View mở `with transaction.atomic():`, tạo `order = Order.objects.create(...)`.\n2. Nếu gọi ngay `send_invoice_email.delay(order.id)` bên trong khối `atomic`, Celery worker (chạy cực nhanh trong 2ms) có thể query `Order.objects.get(id=order.id)` **trước khi** View kịp commit → lỗi `Order.DoesNotExist`!\n3. Tệ hơn, nếu dòng code tiếp theo trong View gặp lỗi và rollback toàn bộ transaction, email xác nhận đơn hàng vẫn lỡ bị gửi đi.\n\nDùng `transaction.on_commit(lambda: send_invoice_email.delay(order.id))` giải quyết triệt để cả hai vấn đề trên.",
+      "followUps": [
+        "Tại sao nên truyền `order.id` (số nguyên) vào Celery task thay vì truyền trực tiếp object `Order`? (Nhỏ gọn, dễ JSON serialize và luôn đọc dữ liệu mới nhất từ DB)."
+      ],
+      "source": {
+        "label": "Django Official Docs — Performing actions after commit",
+        "url": "https://docs.djangoproject.com/en/stable/topics/db/transactions/#performing-actions-after-commit"
+      }
+    },
+    {
+      "id": "django-q-25",
+      "topicId": "drf-serializers-views",
+      "question": "Phân biệt `serializer.data` và `serializer.validated_data` trong DRF? `read_only` và `write_only` dùng khi nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["DRF", "Serializers"],
+      "quickAnswer": "**`validated_data`** là dictionary dữ liệu đầu vào đã vượt qua kiểm tra `is_valid()` (chỉ dùng cho chiều ghi/deserialization trước khi lưu DB). **`data`** là dữ liệu đã được serialize sẵn sàng trả về JSON cho client (chiều đọc). **`write_only=True`** chỉ cho phép gửi lên và ẩn khỏi response (như `password`); **`read_only=True`** chỉ trả ra và bỏ qua nếu client cố gửi lên (như `id`, `created_at`).",
+      "deepDive": "Lưu ý về thứ tự gọi trong DRF:\n- Bạn chỉ có thể truy cập `serializer.validated_data` **sau khi** gọi `serializer.is_valid()`.\n- Nếu truy cập `serializer.data` sau khi gọi `serializer.save()`, nó sẽ serialize instance vừa lưu; ngược lại truy cập `serializer.data` trước khi `save()` chỉ trả về dữ liệu thô chưa có `id` hay trường tính toán từ DB.",
+      "followUps": [
+        "Khi gọi `serializer.save(owner=request.user)`, tham số `owner` sẽ đi vào đâu trong phương thức `create(self, validated_data)`?"
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — Serializers",
+        "url": "https://www.django-rest-framework.org/api-guide/serializers/"
+      }
+    },
+    {
+      "id": "django-q-26",
+      "topicId": "drf-serializers-views",
+      "question": "Phân biệt 3 lớp Pagination sẵn có trong DRF: `PageNumberPagination`, `LimitOffsetPagination` và `CursorPagination`?",
+      "difficulty": "Cơ bản",
+      "tags": ["DRF", "Pagination", "Performance"],
+      "quickAnswer": "**`PageNumberPagination`** dùng số trang (`?page=2`, quen thuộc cho UI bảng có nút 1, 2, 3). **`LimitOffsetPagination`** dùng `?limit=20&offset=40` (linh hoạt nhảy vị trí). **`CursorPagination`** mã hóa con trỏ vị trí (`?cursor=...`), **nhanh ổn định `O(log n)`** trên bảng lớn và không bị lặp/sót dòng khi có dữ liệu mới chèn vào — tối ưu cho newsfeed / infinite scroll.",
+      "deepDive": "Trade-off cần nhớ khi phỏng vấn:\n- `PageNumber` và `LimitOffset` dùng SQL `OFFSET` nên chậm dần khi trang quá sâu (phải quét bỏ hàng trăm nghìn dòng) và có thể bị trùng/thiếu bản ghi nếu có dòng mới thêm vào trong lúc user đang chuyển trang.\n- `CursorPagination` giải quyết triệt để vấn đề trên nhưng **không cho phép nhảy thẳng tới trang bất kỳ** (chỉ hỗ trợ Next / Previous) và yêu cầu sắp xếp theo một trường duy nhất/cố định (thường là `created_at` hoặc `id`).",
+      "followUps": [
+        "Làm sao để bật Pagination mặc định cho toàn bộ API trong DRF mà không phải khai báo lại ở từng View? (Cấu hình `DEFAULT_PAGINATION_CLASS` trong `REST_FRAMEWORK` ở `settings.py`)."
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — Pagination",
+        "url": "https://www.django-rest-framework.org/api-guide/pagination/"
+      }
+    },
+    {
+      "id": "django-q-27",
+      "topicId": "drf-serializers-views",
+      "question": "Trong DRF `ModelViewSet`, làm sao để dùng 2 Serializer khác nhau cho thao tác đọc (`GET`) và tạo/cập nhật (`POST`/`PUT`)?",
+      "difficulty": "Hay hỏi",
+      "tags": ["DRF", "ViewSets", "Best Practices"],
+      "quickAnswer": "Override phương thức **`get_serializer_class(self)`** trong `ModelViewSet` và kiểm tra **`self.action`** (`'list'`, `'retrieve'`, `'create'`, `'update'`, `'partial_update'`). Ví dụ: dùng `OrderDetailSerializer` (có nested object để hiển thị đẹp) cho `list`/`retrieve`, và `OrderWriteSerializer` (chỉ nhận `product_id`, `quantity` gọn nhẹ) cho `create`/`update`.",
+      "deepDive": "Đây là pattern cực kỳ phổ biến trong dự án DRF thực tế vì dữ liệu client gửi lên khi tạo (`product_id: 5`) hiếm khi giống hệt dữ liệu server trả về (`product: { id: 5, name: 'Laptop', price: 20000000 }`). Tách Serializer đọc/ghi giúp validation rõ ràng, tránh vòng lặp nested write phức tạp và dễ tối ưu `get_queryset()` theo từng `self.action`.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Override get_serializer_class() theo self.action trong ModelViewSet",
+        "code": "class OrderViewSet(viewsets.ModelViewSet):\n    def get_serializer_class(self):\n        if self.action in (\"create\", \"update\", \"partial_update\"):\n            return OrderWriteSerializer\n        return OrderReadSerializer"
+      },
+      "followUps": [
+        "Tương tự, bạn có thể override `get_permissions()` theo `self.action` (ví dụ `list` mở công khai, `create` yêu cầu đăng nhập) như thế nào?"
+      ],
+      "source": {
+        "label": "Django REST Framework Docs — Generic Views (get_serializer_class)",
+        "url": "https://www.django-rest-framework.org/api-guide/generic-views/#get_serializer_classself"
+      }
+    },
+    {
+      "id": "django-q-28",
+      "topicId": "django-security-transactions",
+      "question": "Tại sao tài liệu Django luôn khuyên tạo **Custom User Model** ngay từ đầu dự án thay vì dùng `auth.User` mặc định?",
+      "difficulty": "Cơ bản",
+      "tags": ["Authentication", "Models", "Best Practices"],
+      "quickAnswer": "Vì bảng `User` là trung tâm được rất nhiều bảng khác (kể cả bảng nội bộ của Django như Admin log, Permissions) trỏ khóa ngoại tới. Nếu bạn tạo `class User(AbstractUser): pass` và đặt `AUTH_USER_MODEL` **ngay từ migration đầu tiên**, sau này bạn có thể thêm cột (`phone`, `avatar`) hoặc đổi đăng nhập bằng `email` cực kỳ dễ dàng; còn đổi giữa chừng khi đã có dữ liệu sẽ rất phức tạp và rủi ro.",
+      "deepDive": "2 lớp cha khi tạo Custom User Model:\n- **`AbstractUser`**: giữ nguyên các field sẵn có của Django (`username`, `email`, `first_name`, `is_staff`, `is_active`...) — chỉ cần thêm field mới.\n- **`AbstractBaseUser`**: chỉ giữ tối thiểu `password` và `last_login` — dùng khi bạn muốn tự thiết kế hoàn toàn (ví dụ bỏ `username`, dùng `email` làm định danh chính `USERNAME_FIELD = \"email\"`).",
+      "followUps": [
+        "Khi định nghĩa `ForeignKey` trỏ tới User trong các App khác, tại sao nên dùng `settings.AUTH_USER_MODEL` thay vì import trực tiếp `User`?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Using a custom user model when starting a project",
+        "url": "https://docs.djangoproject.com/en/stable/topics/auth/customizing/#using-a-custom-user-model-when-starting-a-project"
+      }
+    },
+    {
+      "id": "django-q-29",
+      "topicId": "django-security-transactions",
+      "question": "Cách viết test trong Django (`TestCase`) và DRF (`APITestCase`)? Django xử lý Database như thế nào để các test không ảnh hưởng lẫn nhau?",
+      "difficulty": "Cơ bản",
+      "tags": ["Testing", "DRF", "Database"],
+      "quickAnswer": "Khi chạy `python manage.py test`, Django tự tạo một **test database riêng biệt** (không bao giờ chạm vào DB thật), chạy migrations lên đó, và xóa sạch sau khi chạy xong. **`TestCase`** (và `APITestCase`) bọc mỗi test method trong một **database transaction rồi tự `ROLLBACK`** cuối mỗi test, đảm bảo dữ liệu test độc lập hoàn toàn và chạy rất nhanh.",
+      "deepDive": "Các lưu ý cơ bản khi viết test Django/DRF:\n- Dùng `APIClient` trong `APITestCase`: `self.client.force_authenticate(user=self.user)` giúp giả lập đăng nhập nhanh mà không cần gọi lại endpoint login ở mọi test.\n- Dùng `self.assertNumQueries(2)` để viết test tự động **chặn regression N+1 query** cho các endpoint quan trọng!\n- Chỉ dùng `TransactionTestCase` (chậm hơn vì phải `TRUNCATE` bảng) khi cần test hành vi commit/rollback thật như `transaction.on_commit()`.",
+      "followUps": [
+        "`self.assertNumQueries(n)` trong Django `TestCase` dùng để kiểm tra điều gì?",
+        "Phân biệt `setUp()` và `setUpTestData()` trong Django `TestCase` về mặt tốc độ?"
+      ],
+      "source": {
+        "label": "Django Official Docs — Testing in Django",
+        "url": "https://docs.djangoproject.com/en/stable/topics/testing/overview/"
+      }
+    },
+    {
+      "id": "django-q-30",
+      "topicId": "django-security-transactions",
+      "question": "So sánh `bulk_create()` / `QuerySet.update()` với vòng lặp gọi `.save()`? Những lưu ý quan trọng khi dùng bulk operations?",
+      "difficulty": "Đào sâu",
+      "tags": ["ORM", "Performance", "Bulk Operations"],
+      "quickAnswer": "Gọi `.save()` trong vòng lặp 1.000 lần sẽ bắn **1.000 câu SQL** riêng lẻ rất chậm. `bulk_create()` và `QuerySet.update()` gom toàn bộ vào **1 câu SQL duy nhất** (nhanh hơn hàng chục lần), nhưng đánh đổi là chúng **bỏ qua method `.save()` tùy biến của Model**, **không kích hoạt Signals (`pre_save`/`post_save`)**, và `QuerySet.update()` **không tự cập nhật trường `auto_now=True`**.",
+      "deepDive": "Checklist an toàn khi dùng Bulk Operations trong Django:\n1. Luôn truyền **`batch_size=500`** (hoặc `1000`) cho `bulk_create`/`bulk_update` khi chèn hàng chục nghìn dòng để tránh câu SQL quá lớn vượt giới hạn bộ nhớ/packet của DB.\n2. Khi dùng `QuerySet.update(status=\"DONE\")`, nếu bảng có cột `updated_at = DateTimeField(auto_now=True)`, phải cập nhật tường minh `updated_at=timezone.now()`.\n3. Vì Signals không chạy, mọi logic phụ (như xóa cache, ghi audit log) cần được gọi tường minh sau câu lệnh bulk.",
+      "codeSnippet": {
+        "language": "python",
+        "title": "Dùng bulk_create với batch_size và update kèm updated_at",
+        "code": "from django.utils import timezone\n\nOrderItem.objects.bulk_create(items_to_create, batch_size=500)\nOrder.objects.filter(status=\"PENDING\").update(\n    status=\"EXPIRED\",\n    updated_at=timezone.now(),\n)"
+      },
+      "followUps": [
+        "Trên PostgreSQL vs MySQL, `bulk_create()` có tự gán lại khóa chính `id` cho các object trong list sau khi chèn không?",
+        "Tham số `ignore_conflicts=True` trong `bulk_create()` dùng trong trường hợp nào?"
+      ],
+      "source": {
+        "label": "Django Official Docs — QuerySet API (bulk_create & update)",
+        "url": "https://docs.djangoproject.com/en/stable/ref/models/querysets/#bulk-create"
       }
     }
   ]

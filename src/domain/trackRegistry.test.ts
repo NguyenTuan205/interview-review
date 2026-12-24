@@ -5,8 +5,8 @@ import type { Track } from './types';
 const EXPECTED_CURATED_TRACKS = [
   { id: 'java-core', title: 'Java Core', minNotes: 10, minQuestions: 30 },
   { id: 'spring-boot', title: 'Spring Boot', minNotes: 10, minQuestions: 30 },
-  { id: 'python-core', title: 'Python Core', minNotes: 4, minQuestions: 13 },
-  { id: 'django', title: 'Django', minNotes: 4, minQuestions: 13 },
+  { id: 'python-core', title: 'Python Core', minNotes: 10, minQuestions: 30 },
+  { id: 'django', title: 'Django', minNotes: 10, minQuestions: 30 },
   { id: 'frontend-web', title: 'HTML, CSS & JS', minNotes: 4, minQuestions: 13 },
   { id: 'react', title: 'React', minNotes: 4, minQuestions: 13 },
   { id: 'backend-fundamentals', title: 'Backend Fundamentals', minNotes: 4, minQuestions: 13 },
