@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, MessageSquarePlus, Sparkles } from 'lucide-react';
 import type { DifficultyTier, InterviewQuestion } from '../domain/types';
 import { CodeBlock } from './CodeBlock';
+import { InlineFormattedText } from './InlineFormattedText';
 
 const DIFFICULTY_STYLES: Record<DifficultyTier, string> = {
   'Cơ bản':
@@ -78,7 +79,7 @@ export function QuestionCard({ question, index }: QuestionCardProps) {
               Trả lời nhanh (30s)
             </div>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-              {question.quickAnswer}
+              <InlineFormattedText text={question.quickAnswer} />
             </p>
           </div>
 
@@ -87,7 +88,7 @@ export function QuestionCard({ question, index }: QuestionCardProps) {
               Giải thích chi tiết
             </h4>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {question.deepDive}
+              <InlineFormattedText text={question.deepDive} />
             </p>
           </div>
 
@@ -103,7 +104,9 @@ export function QuestionCard({ question, index }: QuestionCardProps) {
                 {question.followUps.map((followUp) => (
                   <li key={followUp} className="flex items-start gap-2">
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-                    <span>{followUp}</span>
+                    <span>
+                      <InlineFormattedText text={followUp} />
+                    </span>
                   </li>
                 ))}
               </ul>

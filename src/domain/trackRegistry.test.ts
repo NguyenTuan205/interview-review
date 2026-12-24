@@ -61,4 +61,21 @@ describe('Track Registry & Content Dataset Integrity', () => {
     expect(errors.some((e) => e.includes('Missing quickAnswer'))).toBe(true);
     expect(errors.some((e) => e.includes('Invalid source URL'))).toBe(true);
   });
+
+  it('reports errors without crashing when a Track JSON omits required arrays or has invalid metadata', () => {
+    const malformed = {
+      id: 'malformed-track',
+      order: 'not-a-number',
+      title: 'Malformed',
+      shortTitle: 'Bad',
+      subtitle: 'Missing arrays',
+      accent: 'neon',
+    } as unknown as Track;
+
+    const errors = validateTracks([malformed]);
+    expect(errors.some((e) => e.includes('missing valid numeric order'))).toBe(true);
+    expect(errors.some((e) => e.includes('invalid accent'))).toBe(true);
+    expect(errors.some((e) => e.includes('missing studyNotes array'))).toBe(true);
+    expect(errors.some((e) => e.includes('missing questions array'))).toBe(true);
+  });
 });

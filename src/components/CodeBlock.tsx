@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import hljs from 'highlight.js/lib/core';
 import java from 'highlight.js/lib/languages/java';
 import python from 'highlight.js/lib/languages/python';
@@ -20,6 +20,15 @@ interface CodeBlockProps {
 
 export function CodeBlock({ snippet }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   const highlightedHtml = useMemo(() => {
     try {
@@ -33,7 +42,13 @@ export function CodeBlock({ snippet }: CodeBlockProps) {
     try {
       await navigator.clipboard.writeText(snippet.code);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, 1800);
     } catch {
       // Clipboard API may be unavailable in insecure contexts
     }

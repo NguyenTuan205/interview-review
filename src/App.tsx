@@ -39,17 +39,18 @@ export default function App({ tracks = getTracks() }: AppProps) {
   const activeTrack =
     tracks.find((track) => track.id === route.trackId) ?? tracks[0];
 
+  function navigateTo(trackId: string, viewMode: TrackViewMode) {
+    window.location.hash = formatHash(trackId, viewMode);
+    setRoute({ trackId, viewMode });
+  }
+
   function selectTrack(trackId: string) {
-    const nextHash = formatHash(trackId, route.viewMode);
-    window.location.hash = nextHash;
-    setRoute({ trackId, viewMode: route.viewMode });
+    navigateTo(trackId, route.viewMode);
   }
 
   function selectViewMode(viewMode: TrackViewMode) {
     if (!activeTrack) return;
-    const nextHash = formatHash(activeTrack.id, viewMode);
-    window.location.hash = nextHash;
-    setRoute({ trackId: activeTrack.id, viewMode });
+    navigateTo(activeTrack.id, viewMode);
   }
 
   function toggleTheme() {
@@ -129,7 +130,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                   <span
                     className={`h-2 w-2 rounded-full ${ACCENT_INDICATOR[track.accent]}`}
                   />
-                  <span>{track.title}</span>
+                  <span className="sm:hidden">{track.shortTitle}</span>
+                  <span className="hidden sm:inline">{track.title}</span>
                   <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                     {track.questions.length}
                   </span>

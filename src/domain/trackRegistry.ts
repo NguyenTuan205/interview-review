@@ -1,4 +1,4 @@
-import { VALID_DIFFICULTY_TIERS, type Track } from './types';
+import { VALID_DIFFICULTY_TIERS, VALID_TRACK_ACCENTS, type Track } from './types';
 
 const trackModules = import.meta.glob<Track>('../data/tracks/*.json', {
   eager: true,
@@ -26,6 +26,24 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function checkUniqueId(
+  id: string | undefined,
+  seen: Set<string>,
+  label: string,
+  errors: string[]
+): boolean {
+  if (!id?.trim()) {
+    errors.push(`${label} missing id`);
+    return false;
+  }
+  if (seen.has(id)) {
+    errors.push(`Duplicate ${label} id: ${id}`);
+    return false;
+  }
+  seen.add(id);
+  return true;
+}
+
 export function validateTracks(tracks: Track[]): string[] {
   const errors: string[] = [];
   const seenTrackIds = new Set<string>();
@@ -33,61 +51,65 @@ export function validateTracks(tracks: Track[]): string[] {
   const seenQuestionIds = new Set<string>();
 
   for (const track of tracks) {
-    if (!track.id?.trim()) {
-      errors.push('Track missing id');
+    if (!checkUniqueId(track?.id, seenTrackIds, 'track', errors)) {
       continue;
     }
 
-    if (seenTrackIds.has(track.id)) {
-      errors.push(`Duplicate track id: ${track.id}`);
+    if (typeof track.order !== 'number' || Number.isNaN(track.order)) {
+      errors.push(`Track "${track.id}" missing valid numeric order`);
     }
-    seenTrackIds.add(track.id);
 
     if (!track.title?.trim()) {
       errors.push(`Track "${track.id}" missing title`);
     }
 
-    for (const note of track.studyNotes) {
-      if (!note.id?.trim()) {
-        errors.push(`StudyNote in "${track.id}" missing id`);
-      } else if (seenNoteIds.has(note.id)) {
-        errors.push(`Duplicate studyNote id: ${note.id}`);
-      } else {
-        seenNoteIds.add(note.id);
-      }
+    if (!VALID_TRACK_ACCENTS.includes(track.accent)) {
+      errors.push(`Track "${track.id}" has invalid accent "${String(track.accent)}"`);
+    }
 
-      if (!note.title?.trim() || !note.summary?.trim()) {
-        errors.push(`StudyNote "${note.id}" in "${track.id}" missing title or summary`);
+    if (!Array.isArray(track.studyNotes)) {
+      errors.push(`Track "${track.id}" missing studyNotes array`);
+    } else {
+      for (const note of track.studyNotes) {
+        checkUniqueId(note?.id, seenNoteIds, 'studyNote', errors);
+        if (!note?.title?.trim() || !note?.summary?.trim()) {
+          errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" missing title or summary`);
+        }
+        if (!Array.isArray(note?.keyPoints) || !Array.isArray(note?.pitfalls)) {
+          errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" missing keyPoints or pitfalls array`);
+        }
       }
     }
 
-    for (const q of track.questions) {
-      if (!q.id?.trim()) {
-        errors.push(`Question in "${track.id}" missing id`);
-      } else if (seenQuestionIds.has(q.id)) {
-        errors.push(`Duplicate question id: ${q.id}`);
-      } else {
-        seenQuestionIds.add(q.id);
-      }
+    if (!Array.isArray(track.questions)) {
+      errors.push(`Track "${track.id}" missing questions array`);
+    } else {
+      for (const q of track.questions) {
+        checkUniqueId(q?.id, seenQuestionIds, 'question', errors);
 
-      if (!q.question?.trim()) {
-        errors.push(`Question "${q.id}" missing question prompt`);
-      }
+        if (!q?.question?.trim()) {
+          errors.push(`Question "${q?.id ?? 'unknown'}" missing question prompt`);
+        }
 
-      if (!VALID_DIFFICULTY_TIERS.includes(q.difficulty)) {
-        errors.push(`Invalid difficulty tier "${String(q.difficulty)}" on question "${q.id}"`);
-      }
+        if (!VALID_DIFFICULTY_TIERS.includes(q?.difficulty)) {
+          errors.push(`Invalid difficulty tier "${String(q?.difficulty)}" on question "${q?.id ?? 'unknown'}"`);
+        }
 
-      if (!q.quickAnswer?.trim()) {
-        errors.push(`Missing quickAnswer on question "${q.id}"`);
-      }
+        if (!q?.quickAnswer?.trim()) {
+          errors.push(`Missing quickAnswer on question "${q?.id ?? 'unknown'}"`);
+        }
 
-      if (!q.deepDive?.trim()) {
-        errors.push(`Missing deepDive on question "${q.id}"`);
-      }
+        if (!q?.deepDive?.trim()) {
+          errors.push(`Missing deepDive on question "${q?.id ?? 'unknown'}"`);
+        }
 
-      if (!q.source?.label?.trim() || !isValidHttpUrl(q.source?.url ?? '')) {
-        errors.push(`Invalid source URL on question "${q.id}"`);
+        if (!Array.isArray(q?.tags) || !Array.isArray(q?.followUps)) {
+          errors.push(`Question "${q?.id ?? 'unknown'}" missing tags or followUps array`);
+        }
+
+        if (!q?.source?.label?.trim() || !isValidHttpUrl(q?.source?.url ?? '')) {
+          errors.push(`Invalid source URL on question "${q?.id ?? 'unknown'}"`);
+        }
       }
     }
   }

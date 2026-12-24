@@ -106,7 +106,7 @@ describe('App Shell & First Track End-to-End', () => {
     );
   });
 
-  it('switches Tracks and Study Notes / Interview Q&A views while syncing URL hash across reloads', async () => {
+  it('switches Tracks and Study Notes / Interview Question views while syncing URL hash across reloads', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App tracks={mockTracks} />);
 
@@ -136,11 +136,24 @@ describe('App Shell & First Track End-to-End', () => {
     await user.click(screen.getByRole('tab', { name: /Kiến thức trọng tâm/i }));
 
     expect(screen.getByText('Example.java')).toBeInTheDocument();
+    expect(document.querySelector('code.hljs .hljs-string')).not.toBeNull();
     const copyButton = screen.getByRole('button', { name: /copy code/i });
     await user.click(copyButton);
 
     expect(writeText).toHaveBeenCalledWith('String a = "hi";');
     expect(screen.getByText(/đã copy/i)).toBeInTheDocument();
+  });
+
+  it('mounts against the real Java Core Track registry and formats inline bold/code text cleanly', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Java Core' })).toBeInTheDocument();
+    const expandButtons = screen.getAllByRole('button', { name: /xem đáp án/i });
+    await user.click(expandButtons[0]);
+
+    expect(screen.getByText('this == obj').tagName).toBe('CODE');
+    expect(screen.queryByText(/`this == obj`/)).not.toBeInTheDocument();
   });
 
   it('defaults to Dark Mode and toggles to Light Mode with localStorage persistence', async () => {
