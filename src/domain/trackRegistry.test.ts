@@ -9,6 +9,8 @@ const EXPECTED_CURATED_TRACKS = [
   { id: 'django', title: 'Django' },
   { id: 'frontend-web', title: 'HTML, CSS & JS' },
   { id: 'react', title: 'React' },
+  { id: 'backend-fundamentals', title: 'Backend Fundamentals' },
+  { id: 'database-sql', title: 'Database & SQL' },
 ];
 
 const MIN_TOPICS_PER_TRACK = 4;

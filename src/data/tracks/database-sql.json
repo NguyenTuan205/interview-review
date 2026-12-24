@@ -1,0 +1,478 @@
+{
+  "id": "database-sql",
+  "order": 8,
+  "title": "Database & SQL",
+  "shortTitle": "Database",
+  "subtitle": "SQL Queries & JOINs, B-Tree Indexes & EXPLAIN, ACID & Isolation Levels, Normalization và SQL vs NoSQL",
+  "accent": "rose",
+  "topics": [
+    {
+      "id": "sql-queries-joins",
+      "title": "SQL Queries, JOIN & Aggregation",
+      "description": "Thứ tự thực thi câu lệnh SQL, các loại JOIN, WHERE vs HAVING, GROUP BY, CTE và Window Functions."
+    },
+    {
+      "id": "indexes-query-optimization",
+      "title": "Indexes & Query Optimization (EXPLAIN)",
+      "description": "Cấu trúc B-Tree Index, Composite Index (Leftmost Prefix), Covering Index, đọc EXPLAIN ANALYZE và lỗi làm vô hiệu hóa Index."
+    },
+    {
+      "id": "transactions-acid-isolation",
+      "title": "Transactions, ACID & Isolation Levels",
+      "description": "ACID, MVCC, Dirty/Non-Repeatable/Phantom Read, 4 mức Isolation, Optimistic vs Pessimistic Locking và Deadlock."
+    },
+    {
+      "id": "normalization-schema-design",
+      "title": "Normalization, Keys & Schema Design",
+      "description": "Primary/Foreign/Unique Key, chuẩn hóa 1NF/2NF/3NF, khi nào Denormalize, quan hệ 1-N/N-N và Soft Delete."
+    },
+    {
+      "id": "sql-vs-nosql-scaling",
+      "title": "SQL vs NoSQL & Database Scaling",
+      "description": "So sánh RDBMS (PostgreSQL/MySQL) vs NoSQL (MongoDB/Redis), Connection Pooling, Read Replicas và Sharding."
+    }
+  ],
+  "studyNotes": [
+    {
+      "id": "db-note-sql-queries",
+      "topicId": "sql-queries-joins",
+      "title": "Thứ tự thực thi SQL, các loại JOIN & WHERE vs HAVING",
+      "summary": "Câu lệnh SQL **không chạy theo thứ tự viết** (`SELECT` đầu tiên) mà chạy từ `FROM/JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` -> `ORDER BY` -> `LIMIT`. Hiểu đúng thứ tự này giải thích toàn bộ lỗi alias và `WHERE` vs `HAVING`.",
+      "keyPoints": [
+        "**Logical Execution Order**: `FROM` -> `JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` -> `DISTINCT` -> `ORDER BY` -> `LIMIT/OFFSET`.",
+        "**`WHERE`** lọc từng dòng **trước khi gom nhóm** (không dùng được hàm tổng hợp như `COUNT()`, `SUM()`). **`HAVING`** lọc các nhóm **sau khi `GROUP BY`**.",
+        "**`INNER JOIN`** chỉ lấy các dòng khớp ở cả 2 bảng; **`LEFT JOIN`** giữ toàn bộ bảng trái và điền `NULL` cho cột bảng phải nếu không khớp.",
+        "**`COUNT(*)`** đếm tất cả các dòng kể cả `NULL`, còn **`COUNT(column)`** bỏ qua các dòng có giá trị `NULL` ở cột đó.",
+        "**Window Functions** (`ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`, `SUM() OVER (PARTITION BY ...)`) tính toán trên tập dòng mà **không gộp dòng** như `GROUP BY`."
+      ],
+      "comparisonTable": {
+        "headers": ["Loại JOIN / Mệnh đề", "Hành vi", "Trường hợp hay dùng"],
+        "rows": [
+          ["`INNER JOIN`", "Chỉ trả dòng khớp ở cả 2 bảng", "Lấy đơn hàng kèm thông tin user đã tồn tại"],
+          ["`LEFT JOIN`", "Giữ toàn bộ bảng trái; không khớp thì bảng phải là `NULL`", "Tìm user **chưa từng** đặt đơn (`WHERE o.id IS NULL`)"],
+          ["`WHERE`", "Lọc dòng thô trước khi `GROUP BY`", "Lọc `status = 'PAID'` để giảm dữ liệu cần gom nhóm"],
+          ["`HAVING`", "Lọc nhóm sau khi `GROUP BY`", "Chỉ lấy khách hàng có `SUM(total) > 1000000`"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Tìm Top 3 khách hàng chi tiêu cao nhất trong năm bằng CTE + JOIN + HAVING",
+        "code": "SELECT u.id, u.full_name, COUNT(o.id) AS order_count, SUM(o.total_amount) AS total_spent\nFROM users u\nINNER JOIN orders o ON o.user_id = u.id\nWHERE o.status = 'PAID' AND o.created_at >= '2026-01-01'\nGROUP BY u.id, u.full_name\nHAVING SUM(o.total_amount) >= 1000000\nORDER BY total_spent DESC\nLIMIT 3;"
+      },
+      "pitfalls": [
+        "Đặt điều kiện lọc bảng phải (`WHERE o.status = 'PAID'`) trong `LEFT JOIN` vô tình biến nó thành `INNER JOIN` (vì dòng `NULL` bị loại) — phải đặt điều kiện đó trong mệnh đề `ON`.",
+        "So sánh `NULL` bằng `= NULL` hoặc `!= NULL` (luôn trả về `UNKNOWN`/false) thay vì dùng **`IS NULL`** / **`IS NOT NULL`**."
+      ]
+    },
+    {
+      "id": "db-note-indexes-explain",
+      "topicId": "indexes-query-optimization",
+      "title": "B-Tree Index, Leftmost Prefix & Đọc `EXPLAIN ANALYZE`",
+      "summary": "**Index** (mặc định là **B-Tree**) giúp DB tìm dòng trong thời gian `O(log N)` thay vì quét toàn bảng (**Full Table Scan / Seq Scan** `O(N)`), nhưng đánh đổi bằng dung lượng đĩa và chi phí cập nhật khi `INSERT`/`UPDATE`/`DELETE`.",
+      "keyPoints": [
+        "**B-Tree Index** lưu khóa theo thứ tự tăng dần với các node lá liên kết đôi -> tối ưu cực tốt cho `=`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `ORDER BY` và `LIKE 'abc%'`.",
+        "**Leftmost Prefix Rule**: Với composite index `(a, b, c)`, DB tận dụng index tốt cho `(a)`, `(a, b)`, `(a, b, c)`, nhưng **không thể seek trực tiếp** nếu query chỉ lọc `(b)` hoặc `(c)`.",
+        "**Covering Index (Index-Only Scan)**: Khi mọi cột trong `WHERE` và `SELECT` đều nằm gọn trong index (hoặc dùng `INCLUDE` ở PostgreSQL), DB không cần quay về bảng chính (heap fetch).",
+        "Những lỗi phổ biến làm **vô hiệu hóa Index**: bọc cột trong hàm (`WHERE YEAR(created_at) = 2026`), dùng wildcard đầu chuỗi (`LIKE '%abc'`), ép kiểu ngầm (`varchar` so với số `int`).",
+        "Dùng **`EXPLAIN ANALYZE`** để kiểm tra query plan thực tế: để ý `Seq Scan` trên bảng lớn, `actual time`, `rows` thực tế vs ước lượng và số `loops`."
+      ],
+      "comparisonTable": {
+        "headers": ["Kiểu quét (Scan Node)", "Ý nghĩa", "Đánh giá hiệu năng"],
+        "rows": [
+          ["`Seq Scan` / `ALL`", "Quét tuần tự toàn bộ bảng", "Ổn với bảng rất nhỏ hoặc lấy >20–30% bảng; **chậm** với bảng lớn"],
+          ["`Index Scan`", "Duyệt B-Tree rồi nhảy sang Heap lấy dòng", "Rất nhanh cho query chọn lọc (high selectivity)"],
+          ["`Index Only Scan`", "Lấy đủ dữ liệu trực tiếp từ B-Tree, không đọc Heap", "Nhanh nhất (Covering Index)"],
+          ["`Bitmap Index Scan`", "Gom địa chỉ page vào bitmap rồi đọc tuần tự", "Tốt khi kết hợp nhiều index hoặc lấy tập trung bình"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Composite Index tuân thủ Leftmost Prefix & viết lại query để dùng được Index",
+        "code": "-- Index tối ưu cho lọc theo user_id (=) rồi sắp xếp/lọc theo created_at (range)\nCREATE INDEX idx_orders_user_created ON orders (user_id, created_at DESC);\n\n-- TỐT: Dùng được Index (range trực tiếp trên cột)\nEXPLAIN ANALYZE\nSELECT id, total_amount FROM orders\nWHERE user_id = 42 AND created_at >= '2026-01-01' AND created_at < '2027-01-01';\n\n-- XẤU: Bọc hàm làm vô hiệu hóa Index trên created_at\n-- WHERE user_id = 42 AND EXTRACT(YEAR FROM created_at) = 2026;"
+      },
+      "pitfalls": [
+        "Đánh index tràn lan lên mọi cột — làm chậm `INSERT/UPDATE/DELETE`, phình dung lượng ổ cứng và tăng chi phí query planner.",
+        "Đánh index cho cột có độ phân biệt rất thấp (**low cardinality**) như `gender` hay `is_deleted` (chỉ có 2 giá trị) — DB thường bỏ qua và chọn `Seq Scan`."
+      ]
+    },
+    {
+      "id": "db-note-transactions-acid",
+      "topicId": "transactions-acid-isolation",
+      "title": "Transactions, ACID, MVCC & Isolation Levels",
+      "summary": "**Transaction** nhóm nhiều thao tác SQL thành một đơn vị nguyên tử đảm bảo **ACID**. Mức **Isolation Level** quyết định sự đánh đổi giữa tính nhất quán dữ liệu và hiệu năng đồng thời (concurrency).",
+      "keyPoints": [
+        "**A (Atomicity)**: Hoặc thành công hết (`COMMIT`), hoặc hủy sạch (`ROLLBACK`) — ví dụ chuyển tiền trừ A và cộng B.",
+        "**C (Consistency)**: Transaction luôn đưa DB từ trạng thái hợp lệ này sang trạng thái hợp lệ khác (tuân thủ constraint, foreign key, check).",
+        "**I (Isolation)**: Các transaction chạy song song không làm hỏng trạng thái của nhau. PostgreSQL và MySQL InnoDB dùng **MVCC** (Multi-Version Concurrency Control) để đọc không block ghi và ghi không block đọc.",
+        "**D (Durability)**: Một khi đã `COMMIT`, dữ liệu không mất dù mất điện/crash nhờ **WAL (Write-Ahead Logging)** / Redo Log.",
+        "3 hiện tượng bất thường đồng thời: **Dirty Read** (đọc dữ liệu chưa commit), **Non-Repeatable Read** (đọc lại 1 dòng thấy giá trị đổi), **Phantom Read** (chạy lại query range thấy xuất hiện thêm/bớt dòng)."
+      ],
+      "comparisonTable": {
+        "headers": ["Isolation Level", "Dirty Read", "Non-Repeatable Read", "Phantom Read", "Mặc định ở"],
+        "rows": [
+          ["**Read Uncommitted**", "Có thể xảy ra", "Có thể xảy ra", "Có thể xảy ra", "Ít dùng (Postgres coi như Read Committed)"],
+          ["**Read Committed**", "Không", "Có thể xảy ra", "Có thể xảy ra", "**PostgreSQL**, Oracle, SQL Server"],
+          ["**Repeatable Read**", "Không", "Không", "Không (Postgres/InnoDB)*", "**MySQL (InnoDB)**"],
+          ["**Serializable**", "Không", "Không", "Không", "Hệ thống tài chính cần tuyệt đối"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Chuyển tiền an toàn chống Race Condition bằng Pessimistic Lock (`SELECT ... FOR UPDATE`)",
+        "code": "BEGIN;\n\n-- Khóa dòng theo thứ tự ID tăng dần để tránh Deadlock\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;\n\nUPDATE accounts SET balance = balance - 500000 WHERE id = 1 AND balance >= 500000;\nUPDATE accounts SET balance = balance + 500000 WHERE id = 2;\n\nCOMMIT;"
+      },
+      "pitfalls": [
+        "Giữ Transaction mở quá lâu trong khi gọi API bên thứ 3 (như cổng thanh toán) -> giữ lock và chiếm DB connection pool làm treo toàn bộ hệ thống.",
+        "Khóa 2 dòng theo thứ tự ngược nhau giữa 2 transaction (A khóa 1 rồi 2; B khóa 2 rồi 1) gây ra **Deadlock**."
+      ]
+    },
+    {
+      "id": "db-note-normalization",
+      "topicId": "normalization-schema-design",
+      "title": "Chuẩn hóa dữ liệu (1NF, 2NF, 3NF), Keys & Schema Design",
+      "summary": "**Normalization** loại bỏ dữ liệu trùng lặp và bất thường khi thêm/sửa/xóa (**Update/Insert/Delete Anomalies**), còn **Denormalization** có chủ đích giúp giảm `JOIN` cho các truy vấn đọc nặng.",
+      "keyPoints": [
+        "**1NF (First Normal Form)**: Mỗi ô chỉ chứa 1 giá trị nguyên tử (**atomic**), không lưu mảng hay chuỗi ngăn cách dấu phẩy (`\"Java, Python\"`), mỗi bảng có Primary Key.",
+        "**2NF (Second Normal Form)**: Đạt 1NF và mọi cột không phải khóa phải phụ thuộc hoàn toàn vào **toàn bộ Primary Key** (không phụ thuộc một phần vào composite key).",
+        "**3NF (Third Normal Form)**: Đạt 2NF và **không có phụ thuộc bắc cầu (transitive dependency)** giữa các cột không phải khóa (ví dụ `user_id -> dept_id -> dept_name` thì tách `dept_name` ra bảng `departments`).",
+        "**Surrogate Key** (`BIGSERIAL`/`UUID`) vs **Natural Key** (`email`, `CCCD`): ưu tiên Surrogate Key làm PK vì bất biến, không bị đổi khi user đổi email.",
+        "Quan hệ **Many-to-Many (N-N)** luôn tách bằng bảng trung gian (**Junction/Join Table**), ví dụ `order_items(order_id, product_id, quantity, unit_price)`."
+      ],
+      "comparisonTable": {
+        "headers": ["Dạng chuẩn", "Quy tắc cốt lõi", "Ví dụ vi phạm & Cách sửa"],
+        "rows": [
+          ["**1NF**", "Giá trị nguyên tử, không nhóm lặp", "Cột `phones = '0912, 0987'` -> Tách bảng `user_phones`"],
+          ["**2NF**", "Không phụ thuộc bộ phận vào Composite PK", "`order_items(order_id, product_id, product_name)` -> Đưa `product_name` về bảng `products`"],
+          ["**3NF**", "Không phụ thuộc bắc cầu giữa cột thường", "`employees(id, dept_id, dept_name)` -> Đưa `dept_name` về bảng `departments`"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Thiết kế bảng Junction chuẩn hóa + lưu snapshot `unit_price` lúc đặt hàng",
+        "code": "CREATE TABLE order_items (\n  order_id    BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n  product_id  BIGINT NOT NULL REFERENCES products(id),\n  quantity    INT NOT NULL CHECK (quantity > 0),\n  unit_price  NUMERIC(12, 2) NOT NULL, -- Denormalize có chủ đích để giữ giá tại thời điểm mua\n  PRIMARY KEY (order_id, product_id)\n);"
+      },
+      "pitfalls": [
+        "Chuẩn hóa máy móc khiến quên lưu `unit_price` tại thời điểm đặt hàng — sau này admin đổi giá sản phẩm làm lịch sử hóa đơn cũ bị sai lệch theo.",
+        "Dùng `UUIDv4` ngẫu nhiên làm Clustered Primary Key trên MySQL InnoDB có thể gây phân mảnh trang B-Tree (page split) liên tục — nếu cần UUID hãy ưu tiên **UUIDv7** (sắp xếp theo thời gian)."
+      ]
+    },
+    {
+      "id": "db-note-sql-vs-nosql",
+      "topicId": "sql-vs-nosql-scaling",
+      "title": "SQL vs NoSQL, Connection Pooling & Database Scaling",
+      "summary": "**SQL (RDBMS)** mạnh về cấu trúc rõ ràng, quan hệ phức tạp và giao dịch ACID chặt chẽ; **NoSQL** mạnh về schema linh hoạt, tốc độ đọc/ghi đặc thù và mở rộng ngang. Trong thực tế, hệ thống thường **kết hợp cả hai** (ví dụ PostgreSQL làm nguồn sự thật + Redis làm cache).",
+      "keyPoints": [
+        "**4 nhóm NoSQL chính**: Key-Value (**Redis** — cache, session, rate limit), Document (**MongoDB** — catalog linh hoạt, CMS), Wide-Column (**Cassandra** — log/time-series ghi cực lớn), Graph (**Neo4j** — mạng xã hội, gợi ý quan hệ).",
+        "**Connection Pooling** (như HikariCP ở Spring Boot, PgBouncer ở PostgreSQL) giữ sẵn các kết nối TCP/DB đã mở để tái sử dụng, tránh tốn hàng chục ms handshake cho mỗi request.",
+        "**Vertical Scaling (Scale-up)**: nâng CPU/RAM/SSD cho 1 máy chủ DB — đơn giản nhất, làm trước tiên.",
+        "**Read Replicas**: 1 Primary nhận ghi (`INSERT/UPDATE/DELETE`) và replicate sang nhiều Replica nhận đọc (`SELECT`). Lưu ý **Replication Lag** (đọc ngay sau khi ghi có thể thấy dữ liệu cũ).",
+        "**Partitioning / Sharding**: chia bảng quá lớn thành nhiều phần nhỏ theo khóa (ví dụ theo tháng hoặc theo `user_id`), tăng độ phức tạp khi query xuyên shard."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "SQL / RDBMS (PostgreSQL, MySQL)", "NoSQL (MongoDB, Redis)"],
+        "rows": [
+          ["Schema", "Cố định (Schema-on-write), có ràng buộc chặt", "Linh hoạt (Schema-on-read / Document / Key-Value)"],
+          ["Quan hệ & JOIN", "Rất mạnh, chuẩn hóa dữ liệu tốt", "Hạn chế JOIN, thường nhúng (embed) hoặc denormalize"],
+          ["ACID Transaction", "Hỗ trợ đầy đủ, trưởng thành", "Hạn chế hơn hoặc tốn chi phí hơn trên nhiều document/shard"],
+          ["Use case tiêu biểu", "Tài chính, E-commerce, ERP, hệ thống đa quan hệ", "Cache/Session (Redis), CMS, Catalog đa thuộc tính, Logs"]
+        ]
+      },
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Ví dụ Range Partitioning bảng logs theo tháng trên PostgreSQL",
+        "code": "CREATE TABLE audit_logs (\n  id         BIGSERIAL,\n  action     VARCHAR(64) NOT NULL,\n  created_at TIMESTAMPTZ NOT NULL\n) PARTITION BY RANGE (created_at);\n\nCREATE TABLE audit_logs_2026_01 PARTITION OF audit_logs\n  FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');"
+      },
+      "pitfalls": [
+        "Chọn MongoDB chỉ vì 'nghe nói nhanh hơn' cho một ứng dụng có nhiều quan hệ phức tạp và cần transaction chặt như đặt vé/thanh toán.",
+        "Không cấu hình giới hạn **Connection Pool** khiến khi traffic tăng, app mở hàng nghìn connection làm sập PostgreSQL/MySQL."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "db-q-sql-execution-order",
+      "topicId": "sql-queries-joins",
+      "question": "Thứ tự thực thi logic của một câu lệnh SQL là gì? Tại sao không dùng được alias của `SELECT` trong `WHERE` nhưng lại dùng được trong `ORDER BY`?",
+      "difficulty": "Hay hỏi",
+      "tags": ["sql", "execution-order", "where-vs-having"],
+      "quickAnswer": "Thứ tự thực thi là: **`FROM` -> `JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `SELECT` -> `DISTINCT` -> `ORDER BY` -> `LIMIT`**. Vì `WHERE` chạy **trước** `SELECT` nên alias khai báo ở `SELECT` chưa tồn tại; ngược lại `ORDER BY` chạy **sau** `SELECT` nên thấy được alias đó.",
+      "deepDive": "Hiểu thứ tự thực thi giúp bạn giải thích được rất nhiều câu hỏi lắt léo khi phỏng vấn SQL:\n1. **`WHERE` vs `HAVING`**: `WHERE` lọc trên từng dòng thô trước khi gom nhóm (có thể tận dụng Index để cắt giảm dữ liệu rất sớm). `HAVING` chạy sau `GROUP BY` nên lọc được trên kết quả hàm tổng hợp (`COUNT`, `SUM`, `AVG`).\n2. **Tối ưu query**: Điều kiện nào không liên quan đến hàm tổng hợp (ví dụ `status = 'PAID'`) hãy luôn đặt ở `WHERE` thay vì `HAVING` để DB không phải gom nhóm những dòng vô ích.\n3. **`LIMIT` chạy cuối cùng**: Vì `ORDER BY` chạy trước `LIMIT`, nếu không có Index phù hợp cho cột sort, DB phải sort toàn bộ tập kết quả trước khi cắt lấy 10 dòng đầu.",
+      "followUps": [
+        "Trong `LEFT JOIN`, đặt điều kiện lọc bảng phải ở `ON` và đặt ở `WHERE` khác nhau như thế nào?",
+        "Nếu câu lệnh có cả `DISTINCT` và `ORDER BY`, bạn có thể `ORDER BY` theo một cột không nằm trong `SELECT` không?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Table Expressions",
+        "url": "https://www.postgresql.org/docs/current/queries-table-expressions.html"
+      }
+    },
+    {
+      "id": "db-q-joins-and-nulls",
+      "topicId": "sql-queries-joins",
+      "question": "Phân biệt `INNER JOIN`, `LEFT JOIN`, `RIGHT JOIN`, `FULL OUTER JOIN`? Viết query tìm tất cả User chưa từng đặt đơn hàng nào.",
+      "difficulty": "Cơ bản",
+      "tags": ["sql", "join", "left-join", "not-exists"],
+      "quickAnswer": "`INNER JOIN` chỉ lấy phần giao khớp ở cả 2 bảng; `LEFT JOIN` giữ toàn bộ bảng trái (bảng phải không khớp sẽ là `NULL`); `RIGHT JOIN` ngược lại; `FULL OUTER JOIN` lấy hợp của cả 2 bảng. Để tìm User chưa có đơn hàng, dùng **`LEFT JOIN ... WHERE o.id IS NULL`** hoặc **`NOT EXISTS`**.",
+      "deepDive": "Khi tìm bản ghi không tồn tại ở bảng liên kết (**Anti-Join**), có 3 cách phổ biến nhưng độ an toàn khác nhau:\n1. **`LEFT JOIN` + `WHERE o.id IS NULL`**: Rất trực quan, dễ đọc.\n2. **`WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)`**: Thường được Query Optimizer tối ưu thành Anti-Join rất nhanh và an toàn với giá trị `NULL`.\n3. **Tránh `NOT IN (SELECT user_id FROM orders)`**: Nếu cột `user_id` trong subquery có chứa dù chỉ **1 giá trị `NULL`**, toàn bộ biểu thức `NOT IN` sẽ trả về rỗng (0 dòng) vì `x != NULL` luôn là `UNKNOWN`!",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "2 cách an toàn để tìm User chưa có đơn hàng nào",
+        "code": "-- Cách 1: LEFT JOIN + IS NULL\nSELECT u.id, u.email\nFROM users u\nLEFT JOIN orders o ON o.user_id = u.id\nWHERE o.id IS NULL;\n\n-- Cách 2: NOT EXISTS (an toàn với NULL, thường tối ưu tốt)\nSELECT u.id, u.email\nFROM users u\nWHERE NOT EXISTS (\n  SELECT 1 FROM orders o WHERE o.user_id = u.id\n);"
+      },
+      "followUps": [
+        "Tại sao `NOT IN` lại nguy hiểm khi subquery có thể trả về giá trị `NULL`?",
+        "`UNION` và `UNION ALL` khác nhau thế nào về kết quả và hiệu năng?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Joined Tables",
+        "url": "https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-JOIN"
+      }
+    },
+    {
+      "id": "db-q-window-functions",
+      "topicId": "sql-queries-joins",
+      "question": "Window Function khác `GROUP BY` ở điểm nào? Phân biệt `ROW_NUMBER()`, `RANK()` và `DENSE_RANK()` khi tìm lương cao thứ 2 mỗi phòng ban.",
+      "difficulty": "Đào sâu",
+      "tags": ["sql", "window-functions", "rank", "cte"],
+      "quickAnswer": "`GROUP BY` gộp nhiều dòng thành 1 dòng duy nhất cho mỗi nhóm, còn **Window Function** (`OVER (PARTITION BY ... ORDER BY ...)`) tính toán trên từng nhóm nhưng vẫn **giữ nguyên chi tiết từng dòng**. Khi có 2 người đồng hạng 1 (cùng lương cao nhất): `ROW_NUMBER` đánh `1, 2, 3`, `RANK` đánh `1, 1, 3` (nhảy số), còn `DENSE_RANK` đánh `1, 1, 2` (không nhảy số).",
+      "deepDive": "Bài toán 'tìm lương cao thứ N của mỗi phòng ban' (Top-N per group) là bài tập SQL phỏng vấn kinh điển. Nếu dùng `LIMIT 1 OFFSET 1` chỉ giải quyết được cho toàn công ty, không giải quyết được theo từng phòng ban.\n\nVới Window Function + CTE:\n- `PARTITION BY department_id` chia dữ liệu thành các phân vùng theo từng phòng ban.\n- `ORDER BY salary DESC` sắp xếp lương giảm dần trong mỗi phòng ban.\n- Dùng `DENSE_RANK() = 2` nếu muốn lấy **mức lương cao thứ 2** (kể cả khi có 2 người đồng hạng 1). Dùng `ROW_NUMBER() <= 3` nếu chỉ muốn lấy đúng 3 bản ghi đầu tiên mỗi nhóm.",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Tìm nhân viên có mức lương cao thứ 2 trong từng phòng ban",
+        "code": "WITH ranked_employees AS (\n  SELECT\n    department_id,\n    full_name,\n    salary,\n    DENSE_RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) AS rnk\n  FROM employees\n)\nSELECT department_id, full_name, salary\nFROM ranked_employees\nWHERE rnk = 2;"
+      },
+      "followUps": [
+        "Nếu phòng ban chỉ có 1 nhân viên thì câu query `WHERE rnk = 2` trả về gì?",
+        "Tại sao không viết trực tiếp `WHERE DENSE_RANK() OVER (...) = 2` mà phải bọc trong CTE hoặc subquery?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Window Functions",
+        "url": "https://www.postgresql.org/docs/current/tutorial-window.html"
+      }
+    },
+    {
+      "id": "db-q-btree-index-tradeoffs",
+      "topicId": "indexes-query-optimization",
+      "question": "B-Tree Index hoạt động thế nào để tăng tốc câu query? Tại sao không đánh Index cho tất cả các cột trong bảng?",
+      "difficulty": "Cơ bản",
+      "tags": ["index", "b-tree", "performance"],
+      "quickAnswer": "**B-Tree Index** tổ chức giá trị cột theo cây cân bằng có sắp xếp (các node lá nối với nhau như danh sách liên kết), giúp tìm kiếm theo `O(log N)` thay vì quét toàn bảng `O(N)`. Không đánh index mọi cột vì mỗi index tốn thêm dung lượng đĩa/RAM và làm **chậm mọi thao tác ghi** (`INSERT`, `UPDATE`, `DELETE`) do DB phải cập nhật và cân bằng lại tất cả các cây index.",
+      "deepDive": "Cơ chế tìm kiếm trong B-Tree:\n1. Cây B-Tree rất nông (bảng 10 triệu dòng thường chỉ cao 3–4 tầng), nên chỉ cần 3–4 lần đọc trang (page I/O) là tới node lá chứa con trỏ trỏ tới dòng dữ liệu thật trong bảng (Heap/Clustered Index).\n2. Vì các node lá được sắp xếp và nối đôi với nhau, B-Tree cực kỳ mạnh cho cả tìm chính xác (`=`) lẫn truy vấn khoảng (`BETWEEN`, `>`, `<`) và `ORDER BY`.\n\n**Trade-off cần cân nhắc**:\n- **Write amplification**: Bảng có 10 index thì 1 lệnh `INSERT` phải cập nhật 1 bảng chính + 10 cây B-Tree (có thể gây page split).\n- **Storage & Buffer Pool**: Index chiếm RAM trong Buffer Pool; quá nhiều index thừa sẽ đẩy dữ liệu nóng ra khỏi RAM.\n- Chỉ đánh index cho các cột thường xuyên xuất hiện trong `WHERE`, `JOIN ON`, `ORDER BY` và có độ phân biệt tốt (high selectivity).",
+      "followUps": [
+        "Clustered Index và Non-Clustered (Secondary) Index trong MySQL InnoDB khác nhau thế nào?",
+        "Hash Index khác B-Tree Index ở điểm nào và tại sao ít được dùng mặc định?"
+      ],
+      "source": {
+        "label": "Use The Index, Luke — Anatomy of an SQL Index",
+        "url": "https://use-the-index-luke.com/sql/anatomy"
+      }
+    },
+    {
+      "id": "db-q-composite-index-leftmost",
+      "topicId": "indexes-query-optimization",
+      "question": "Quy tắc Leftmost Prefix của Composite Index là gì? Cho index `(a, b, c)`, những điều kiện `WHERE` nào dùng được index và nên xếp thứ tự cột ra sao?",
+      "difficulty": "Hay hỏi",
+      "tags": ["index", "composite-index", "leftmost-prefix", "optimization"],
+      "quickAnswer": "Composite index `(a, b, c)` được sắp xếp trước theo `a`, cùng `a` thì theo `b`, cùng `a, b` thì theo `c` (giống danh bạ xếp theo Họ rồi Tên). Do đó query phải lọc từ **cột ngoài cùng bên trái (`a`)** mới seek được: `(a)`, `(a, b)`, `(a, b, c)` dùng được; còn chỉ lọc `(b)` hoặc `(b, c)` thì không seek được. Nguyên tắc vàng xếp cột: **cột so sánh bằng (`=`) đứng trước, cột range (`>`, `<`, `BETWEEN`) đứng sau**.",
+      "deepDive": "Phân tích từng trường hợp với `INDEX (a, b, c)`:\n- `WHERE a = 1 AND b = 2`: Dùng được cả `a` và `b`.\n- `WHERE b = 2 AND a = 1`: **Vẫn dùng được** vì Query Optimizer tự đảo thứ tự điều kiện `AND`.\n- `WHERE a = 1 AND b > 10 AND c = 5`: Dùng được `a` và range trên `b`, nhưng **dừng tìm kiếm index tại `b`** (không seek được `c`, chỉ lọc tiếp sau đó) vì với nhiều giá trị `b > 10`, giá trị `c` không còn liên tục.\n- `WHERE b = 2 AND c = 5`: Không có `a` nên không dùng được B-Tree seek (thường rơi về `Seq Scan`).\n\nVì thế, nếu query hay viết `WHERE status = 'PAID' AND created_at >= '2026-01-01'`, hãy tạo index **`(status, created_at)`** (Equality trước, Range sau).",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Xếp cột Equality trước, Range sau để tối ưu Composite Index",
+        "code": "-- TỐT: status dùng (=), created_at dùng (>=)\nCREATE INDEX idx_orders_status_created ON orders (status, created_at);\n\nSELECT id, total_amount\nFROM orders\nWHERE status = 'PAID' AND created_at >= '2026-01-01';"
+      },
+      "followUps": [
+        "Covering Index (Index-Only Scan) là gì và tại sao nó nhanh hơn Index Scan thông thường?",
+        "Tại sao `LIKE '%keyword%'` không dùng được B-Tree Index thông thường? Cần giải pháp gì nếu phải tìm kiếm chứa từ khóa?"
+      ],
+      "source": {
+        "label": "Use The Index, Luke — Concatenated Indexes",
+        "url": "https://use-the-index-luke.com/sql/where-clause/the-equals-operator/concatenated-keys"
+      }
+    },
+    {
+      "id": "db-q-explain-analyze-slow-query",
+      "topicId": "indexes-query-optimization",
+      "question": "Khi một API trả về chậm do SQL query, quy trình bạn điều tra và tối ưu bằng `EXPLAIN ANALYZE` là gì?",
+      "difficulty": "Đào sâu",
+      "tags": ["explain", "query-optimization", "performance", "pagination"],
+      "quickAnswer": "Bắt đầu bằng bật **Slow Query Log** để tìm đúng câu SQL chậm, sau đó chạy **`EXPLAIN ANALYZE`** để xem execution plan thực tế: kiểm tra xem có bị **`Seq Scan`** trên bảng lớn, lệch lớn giữa estimated vs actual rows (thiếu `ANALYZE`), `Sort` tốn bộ nhớ, hay lỗi **N+1 query** / **Deep `OFFSET` pagination** không, rồi tối ưu bằng Index hoặc viết lại query.",
+      "deepDive": "Checklist tối ưu hóa thực chiến cho Intern:\n1. **Kiểm tra Scan type**: Thấy `Seq Scan` trên bảng hàng triệu dòng -> kiểm tra xem đã có index cho cột trong `WHERE`/`JOIN` chưa, hay câu query đang bọc hàm (`LOWER(email)`, `DATE(created_at)`) làm mất index.\n2. **Bỏ `SELECT *`**: Chỉ lấy các cột cần thiết để giảm I/O mạng và mở cơ hội cho **Index-Only Scan**.\n3. **Phát hiện Deep Pagination (`OFFSET 100000`)**: DB vẫn phải đọc và bỏ đi 100.000 dòng đầu -> chuyển sang **Keyset / Cursor Pagination** (`WHERE id < last_seen_id ORDER BY id DESC LIMIT 20`).\n4. **Kiểm tra N+1 Query từ ORM**: Nếu 1 API bắn ra 101 câu query nhỏ, dùng `JOIN FETCH` (JPA) hoặc `select_related`/`prefetch_related` (Django).\n5. **Lưu ý an toàn với `EXPLAIN ANALYZE`**: Vì `ANALYZE` **thực thi thật** câu lệnh, nếu đang debug câu `UPDATE`/`DELETE` thì bắt buộc bọc trong `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;`.",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Chuyển từ OFFSET chậm sang Keyset (Cursor) Pagination tận dụng Index",
+        "code": "-- CHẬM khi page sâu: phải đọc và bỏ 100.000 dòng\nSELECT id, title FROM articles ORDER BY id DESC LIMIT 20 OFFSET 100000;\n\n-- NHANH O(log N): nhảy thẳng tới vị trí cursor trên Primary Key index\nSELECT id, title FROM articles WHERE id < 50420 ORDER BY id DESC LIMIT 20;"
+      },
+      "followUps": [
+        "Sự khác nhau giữa `EXPLAIN` và `EXPLAIN ANALYZE` là gì?",
+        "Keyset/Cursor Pagination có nhược điểm gì về mặt UX so với Offset Pagination?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Using EXPLAIN",
+        "url": "https://www.postgresql.org/docs/current/using-explain.html"
+      }
+    },
+    {
+      "id": "db-q-acid-properties",
+      "topicId": "transactions-acid-isolation",
+      "question": "Giải thích từng chữ cái trong ACID bằng ví dụ thực tế chuyển khoản ngân hàng?",
+      "difficulty": "Cơ bản",
+      "tags": ["acid", "transaction", "database"],
+      "quickAnswer": "Trong giao dịch chuyển 500k từ tài khoản A sang B: **Atomicity** đảm bảo cả 2 bước trừ A và cộng B cùng thành công hoặc cùng rollback; **Consistency** đảm bảo tổng số dư không âm và thỏa mọi ràng buộc; **Isolation** đảm bảo 2 giao dịch chạy cùng lúc không đọc/ghi đè số dư sai của nhau; **Durability** đảm bảo khi đã báo thành công (commit), mất điện cũng không mất giao dịch.",
+      "deepDive": "Đi sâu vào cách DB hiện thực hóa ACID:\n- **Atomicity**: Nhờ Undo Log / MVCC rollback segment — nếu bước cộng tiền cho B gặp lỗi, DB hoàn tác bước trừ tiền của A về trạng thái ban đầu.\n- **Consistency**: Đảm bảo mọi ràng buộc tầng DB (`PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK (balance >= 0)`) và quy tắc nghiệp vụ đều được giữ vững trước và sau transaction.\n- **Isolation**: Thực hiện qua Locking và **MVCC** (tạo snapshot dữ liệu cho từng transaction) tùy theo Isolation Level được chọn.\n- **Durability**: Trước khi trả lời `COMMIT` thành công cho ứng dụng, DB ghi tuần tự thay đổi vào **WAL (Write-Ahead Log)** trên đĩa cứng. Nếu server sập trước khi ghi dữ liệu vào file bảng chính, DB sẽ đọc lại WAL để phục hồi (crash recovery).",
+      "followUps": [
+        "Tại sao ghi vào WAL (Write-Ahead Log) trước lại nhanh hơn ghi trực tiếp vào các trang dữ liệu B-Tree trên đĩa?",
+        "Nếu không bọc 2 lệnh `UPDATE` trong `BEGIN ... COMMIT` thì mặc định DB chạy theo chế độ gì (Auto-commit)?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Transactions",
+        "url": "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+      }
+    },
+    {
+      "id": "db-q-isolation-levels-anomalies",
+      "topicId": "transactions-acid-isolation",
+      "question": "Phân biệt Dirty Read, Non-Repeatable Read và Phantom Read? 4 mức Transaction Isolation xử lý chúng thế nào?",
+      "difficulty": "Hay hỏi",
+      "tags": ["isolation-levels", "mvcc", "concurrency", "transaction"],
+      "quickAnswer": "**Dirty Read** là đọc dữ liệu của transaction khác chưa commit (sau đó có thể rollback). **Non-Repeatable Read** là đọc cùng 1 dòng 2 lần trong 1 transaction nhưng ra 2 giá trị khác nhau (do transaction khác đã update & commit). **Phantom Read** là chạy lại câu query theo điều kiện range thấy thêm/bớt dòng mới. 4 mức tăng dần độ chặt: `Read Uncommitted` -> `Read Committed` -> `Repeatable Read` -> `Serializable`.",
+      "deepDive": "Chi tiết mức độ chặt và thực tế trên PostgreSQL & MySQL:\n- **Read Committed** (mặc định của PostgreSQL): Chặn Dirty Read. Mỗi câu SQL lấy một snapshot mới tại thời điểm câu đó bắt đầu -> vẫn có thể gặp Non-Repeatable Read và Phantom Read.\n- **Repeatable Read** (mặc định của MySQL InnoDB): Lấy một snapshot duy nhất cho toàn bộ transaction (nhờ MVCC) -> chặn Dirty Read và Non-Repeatable Read. Trên thực tế, PostgreSQL (Snapshot Isolation) và MySQL InnoDB (dùng Next-Key Lock) còn ngăn chặn luôn Phantom Read ở mức này.\n- **Serializable**: Đảm bảo kết quả chạy song song tương đương với việc chạy tuần tự từng transaction một. An toàn tuyệt đối nhưng hiệu năng thấp nhất và ứng dụng phải có logic **retry** khi DB báo lỗi serialization failure (`SQLSTATE 40001`).",
+      "followUps": [
+        "MVCC (Multi-Version Concurrency Control) giúp giảm xung đột giữa lệnh đọc và lệnh ghi như thế nào?",
+        "Ở mức `Repeatable Read` của PostgreSQL, hiện tượng Write Skew có thể xảy ra không?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Transaction Isolation",
+        "url": "https://www.postgresql.org/docs/current/transaction-iso.html"
+      }
+    },
+    {
+      "id": "db-q-optimistic-vs-pessimistic-locking",
+      "topicId": "transactions-acid-isolation",
+      "question": "Bài toán trừ tồn kho khi Flash Sale (chống bán quá số lượng / overselling): phân biệt Pessimistic Locking và Optimistic Locking?",
+      "difficulty": "Đào sâu",
+      "tags": ["locking", "concurrency", "deadlock", "flash-sale"],
+      "quickAnswer": "**Pessimistic Locking** (`SELECT ... FOR UPDATE`) giả định xung đột dễ xảy ra nên **khóa cứng dòng dữ liệu** cho tới khi transaction xong — an toàn khi tranh chấp cao nhưng giảm throughput và có nguy cơ Deadlock. **Optimistic Locking** không khóa khi đọc, thêm cột **`version`** và kiểm tra `WHERE id = ? AND version = ?` khi update — hiệu năng cao khi ít tranh chấp, nếu đụng độ thì retry.",
+      "deepDive": "3 cách xử lý bài toán trừ tồn kho trong phỏng vấn Backend:\n1. **Atomic Conditional Update (đơn giản & rất hiệu quả)**:\n   `UPDATE products SET stock = stock - 1 WHERE id = 10 AND stock >= 1;` -> kiểm tra số dòng bị ảnh hưởng (`rows_affected == 1`). DB tự giữ row-level lock trong tích tắc khi update.\n2. **Pessimistic Lock (`SELECT ... FOR UPDATE`)**: Dùng khi nghiệp vụ phức tạp cần đọc nhiều bảng rồi mới tính toán và update. Phải luôn khóa các dòng theo một **thứ tự cố định** (ví dụ `ORDER BY id ASC`) để tránh Deadlock.\n3. **Optimistic Lock (`@Version` trong JPA / cột `version`)**: Đọc `stock = 5, version = 10`, rồi update `SET stock = 4, version = 11 WHERE id = 10 AND version = 10`. Nếu `rows_affected == 0`, nghĩa là có người khác vừa sửa trước -> báo lỗi hoặc retry.\n\nKhi chọn giải pháp: ít xung đột (sửa profile, bài viết) chọn **Optimistic**; xung đột cực cao (flash sale, ví tiền) chọn **Atomic Update / Pessimistic Lock** (hoặc Redis Lua script).",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Optimistic Locking bằng cột version vs Atomic Conditional Update",
+        "code": "-- Optimistic Locking\nUPDATE products\nSET stock = stock - 1, version = version + 1\nWHERE id = 10 AND version = 3 AND stock >= 1;\n\n-- Atomic Conditional Update (không cần giữ lock trong lúc đọc trước đó)\nUPDATE products\nSET stock = stock - 1\nWHERE id = 10 AND stock >= 1;"
+      },
+      "followUps": [
+        "Deadlock trong Database xảy ra khi nào và làm sao để phòng tránh hoặc xử lý khi nó xảy ra?",
+        "Tại sao không nên đọc `stock` ra ứng dụng bằng `SELECT`, kiểm tra `if (stock > 0)` bằng code Java/Python rồi mới `UPDATE stock = stock - 1`?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Explicit Locking",
+        "url": "https://www.postgresql.org/docs/current/explicit-locking.html"
+      }
+    },
+    {
+      "id": "db-q-normalization-1nf-2nf-3nf",
+      "topicId": "normalization-schema-design",
+      "question": "Giải thích 1NF, 2NF, 3NF bằng ví dụ dễ hiểu? Khi nào ta nên chủ động Denormalize (phi chuẩn hóa)?",
+      "difficulty": "Hay hỏi",
+      "tags": ["normalization", "schema-design", "denormalization"],
+      "quickAnswer": "**1NF**: mỗi ô chỉ 1 giá trị nguyên tử (không nhét danh sách cách nhau dấu phẩy). **2NF**: đạt 1NF và cột thường phải phụ thuộc toàn bộ composite PK. **3NF**: đạt 2NF và không phụ thuộc bắc cầu giữa các cột thường. Ta chủ động **Denormalize** khi hệ thống thiên về đọc cực nhiều (read-heavy), cần tránh `JOIN` quá nhiều bảng hoặc cần lưu **snapshot lịch sử** (giá sản phẩm lúc mua).",
+      "deepDive": "Lợi ích của chuẩn hóa (đến 3NF là chuẩn mực phổ biến nhất cho hệ thống OLTP):\n- Tránh **Update Anomaly**: Đổi tên phòng ban chỉ cần sửa 1 dòng trong bảng `departments` thay vì sửa 10.000 dòng trong bảng `employees`.\n- Tránh **Insertion/Deletion Anomaly** và tiết kiệm dung lượng lưu trữ.\n\nKhi nào **Denormalize có chủ đích** là quyết định kỹ thuật đúng?\n1. **Lịch sử bất biến (Snapshot)**: Lưu `unit_price` và `shipping_address` trực tiếp vào bảng `orders`/`order_items` để không bị đổi khi sản phẩm hay địa chỉ user cập nhật sau này.\n2. **Cột tổng hợp đọc thường xuyên**: Lưu `likes_count` hoặc `comments_count` ngay trên bảng `posts` thay vì chạy `COUNT(*)` trên hàng triệu dòng mỗi lần load newsfeed (đánh đổi: phải đồng bộ bộ đếm khi có like mới).",
+      "followUps": [
+        "Nếu bạn lưu cột `likes_count` (denormalized) trên bảng `posts`, làm sao tránh sai lệch số đếm khi có nhiều người like cùng lúc?",
+        "Chuẩn hóa quá mức (ví dụ 4NF/5NF) có nhược điểm gì cho ứng dụng web thực tế?"
+      ],
+      "source": {
+        "label": "Microsoft Learn — Database Normalization Description",
+        "url": "https://learn.microsoft.com/en-us/office/troubleshoot/access/database-normalization-description"
+      }
+    },
+    {
+      "id": "db-q-primary-foreign-unique-keys",
+      "topicId": "normalization-schema-design",
+      "question": "Phân biệt Primary Key, Unique Key và Foreign Key? `ON DELETE CASCADE` vs `ON DELETE RESTRICT` dùng khi nào?",
+      "difficulty": "Cơ bản",
+      "tags": ["keys", "constraints", "foreign-key", "schema-design"],
+      "quickAnswer": "**Primary Key (PK)** định danh duy nhất mỗi dòng, **không được `NULL`**, mỗi bảng chỉ có 1 PK và tự động tạo Index. **Unique Key** đảm bảo giá trị không trùng (như `email`), 1 bảng có thể có nhiều Unique Key và **cho phép `NULL`**. **Foreign Key (FK)** ràng buộc toàn vẹn tham chiếu tới PK/Unique của bảng khác.",
+      "deepDive": "Các chi tiết thực tế dễ bị hỏi:\n- **Index trên Foreign Key**: PostgreSQL tự tạo index cho `PRIMARY KEY` và `UNIQUE`, nhưng **KHÔNG tự tạo index cho `FOREIGN KEY`** (khác với MySQL InnoDB tự tạo). Thiếu index trên cột FK (như `orders.user_id`) sẽ làm chậm `JOIN` và chậm cả lệnh `DELETE` ở bảng cha `users`.\n- **Hành vi khi xóa dòng ở bảng cha**:\n  - `ON DELETE RESTRICT` / `NO ACTION`: Chặn xóa nếu còn dòng con tham chiếu (an toàn nhất, ví dụ không cho xóa danh mục đang có sản phẩm).\n  - `ON DELETE CASCADE`: Tự động xóa sạch dòng con (dùng cho dữ liệu phụ thuộc chặt như `order_items` khi xóa `orders`, cẩn thận khi dùng trên bảng quan trọng).\n  - `ON DELETE SET NULL`: Giữ dòng con và gán FK về `NULL` (ví dụ xóa tác giả nhưng giữ lại bài viết).",
+      "followUps": [
+        "Nên chọn `BIGINT` (auto-increment) hay `UUID` làm Primary Key? Ưu và nhược điểm của từng loại là gì?",
+        "Soft Delete (`deleted_at`) có ảnh hưởng gì đến ràng buộc `UNIQUE(email)` và hiệu năng query không?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Constraints",
+        "url": "https://www.postgresql.org/docs/current/ddl-constraints.html"
+      }
+    },
+    {
+      "id": "db-q-soft-delete-and-migrations",
+      "topicId": "normalization-schema-design",
+      "question": "Soft Delete (`is_deleted` / `deleted_at`) có ưu nhược điểm gì? Tại sao nên quản lý thay đổi schema bằng Database Migration (Flyway / Django Migrations)?",
+      "difficulty": "Hay hỏi",
+      "tags": ["soft-delete", "migrations", "schema-design"],
+      "quickAnswer": "**Soft Delete** đánh dấu bản ghi đã xóa bằng cột `deleted_at` thay vì `DELETE` thật, giúp giữ lịch sử audit và dễ khôi phục, nhưng làm mọi query phải nhớ thêm `WHERE deleted_at IS NULL` và gây rắc rối với `UNIQUE` constraint. **Database Migration** quản lý thay đổi schema theo version như code Git, giúp mọi môi trường (local/staging/prod) đồng bộ và triển khai lại được.",
+      "deepDive": "Những cạm bẫy của Soft Delete mà nhiều dự án gặp phải:\n1. **Xung đột `UNIQUE(email)`**: User A xóa tài khoản (soft delete), sau đó đăng ký lại bằng đúng email cũ -> bị lỗi trùng `UNIQUE`! Cách xử lý chuẩn trên PostgreSQL là dùng **Partial Unique Index**:\n   `CREATE UNIQUE INDEX uq_users_active_email ON users(email) WHERE deleted_at IS NULL;`\n2. **Quên lọc ở query/JOIN**: Rất dễ lộ dữ liệu đã xóa nếu quên `deleted_at IS NULL`.\n3. **Phình bảng**: Dữ liệu xóa lâu ngày làm bảng và index lớn dần -> cần chính sách archive sang bảng lịch sử định kỳ.\n\nVề **Database Migration** (Flyway/Liquibase ở Spring Boot, Django `makemigrations`/`migrate`): Tuyệt đối không dùng `ddl-auto: update` trên Production; luôn viết migration có kiểm soát, cẩn thận với thao tác lock bảng lâu (như `ALTER TABLE` thêm cột có rewrite bảng) và ưu tiên pattern expand-and-contract để không gây downtime.",
+      "codeSnippet": {
+        "language": "sql",
+        "title": "Partial Unique Index trên PostgreSQL xử lý email trùng khi dùng Soft Delete",
+        "code": "CREATE UNIQUE INDEX uq_users_active_email\nON users (email)\nWHERE deleted_at IS NULL;"
+      },
+      "followUps": [
+        "Tại sao cột `deleted_at TIMESTAMPTZ` thường tốt hơn cột boolean `is_deleted`?",
+        "Khi thêm một cột `NOT NULL` vào bảng có 10 triệu dòng trên Production, cần lưu ý điều gì để tránh downtime?"
+      ],
+      "source": {
+        "label": "PostgreSQL Documentation — Partial Indexes",
+        "url": "https://www.postgresql.org/docs/current/indexes-partial.html"
+      }
+    },
+    {
+      "id": "db-q-sql-vs-nosql-choice",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "Khi nào bạn chọn SQL (PostgreSQL/MySQL) và khi nào chọn NoSQL (MongoDB/Redis)? Cho ví dụ hệ thống dùng kết hợp cả hai.",
+      "difficulty": "Cơ bản",
+      "tags": ["sql-vs-nosql", "postgresql", "mongodb", "redis"],
+      "quickAnswer": "Chọn **SQL** khi dữ liệu có cấu trúc rõ ràng, nhiều quan hệ (`JOIN`) và đòi hỏi **ACID** chặt chẽ (đơn hàng, thanh toán, quản lý người dùng). Chọn **NoSQL** khi cần schema linh hoạt theo từng bản ghi (**MongoDB** cho thông số sản phẩm đa dạng, CMS) hoặc tốc độ đọc/ghi in-memory siêu nhanh (**Redis** cho cache, session, bảng xếp hạng, rate limit).",
+      "deepDive": "Trong thực tế, hầu hết hệ thống Backend hiện đại áp dụng **Polyglot Persistence** (dùng đúng DB cho đúng bài toán):\n- **Ví dụ sàn thương mại điện tử**:\n  - **PostgreSQL**: Lưu Users, Orders, Payments, Inventory (cần transaction ACID, khóa tồn kho, đối soát tiền bạc).\n  - **Redis**: Cache trang sản phẩm hot, lưu Session/Refresh Token, Rate Limiting cho API đăng nhập, giỏ hàng tạm.\n  - **MongoDB hoặc cột `JSONB` của PostgreSQL**: Lưu thuộc tính động của sản phẩm (áo thì có size/màu, laptop thì có CPU/RAM/SSD).\n  - **Elasticsearch**: Tìm kiếm toàn văn (full-text search) và lọc nâng cao.\n\n**Mẹo trả lời phỏng vấn**: Nếu chưa rõ yêu cầu mở rộng cực lớn ngay từ đầu, **PostgreSQL** là lựa chọn mặc định an toàn nhất vì vừa mạnh về quan hệ/ACID vừa hỗ trợ `JSONB` cho dữ liệu bán cấu trúc.",
+      "followUps": [
+        "Cột `JSONB` trong PostgreSQL có thể đánh Index được không (GIN Index)?",
+        "Redis lưu dữ liệu trên RAM — vậy nếu Redis bị restart thì dữ liệu có mất hết không (RDB vs AOF)?"
+      ],
+      "source": {
+        "label": "System Design Primer — SQL or NoSQL",
+        "url": "https://github.com/donnemartin/system-design-primer#sql-or-nosql"
+      }
+    },
+    {
+      "id": "db-q-connection-pooling",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "Database Connection Pool là gì và tại sao mọi ứng dụng Backend (Spring Boot HikariCP, Django) đều cần nó?",
+      "difficulty": "Hay hỏi",
+      "tags": ["connection-pool", "hikaricp", "performance", "database"],
+      "quickAnswer": "Tạo mới một kết nối DB tốn chi phí lớn (TCP handshake, TLS, xác thực, cấp phát process/RAM trên DB server). **Connection Pool** duy trì sẵn một nhóm kết nối mở cố định (ví dụ 10–20 connection); mỗi request chỉ mượn kết nối từ pool, chạy query rồi trả lại, giúp giảm mạnh latency và bảo vệ DB khỏi bị quá tải connection.",
+      "deepDive": "Những điểm kỹ thuật quan trọng:\n1. **Tại sao không đặt `pool_size` thật lớn (ví dụ 500)?** Mỗi kết nối đang chạy đồng thời trên PostgreSQL chiếm 1 OS process và RAM riêng. Khi số kết nối vượt quá số lõi CPU của DB server, CPU phải liên tục context-switching và tranh chấp lock, khiến throughput **giảm mạnh** thay vì tăng. Công thức kinh nghiệm của HikariCP: kích thước pool thường nhỏ hơn bạn nghĩ (thường `cores * 2 + effective_spindle_count`, phổ biến 10–30 mỗi instance).\n2. **Connection Leak**: Nếu mở connection/transaction mà không đóng hoặc giữ transaction trong lúc gọi API bên ngoài (3–5 giây), pool sẽ cạn sạch và mọi request mới đều bị treo chờ timeout.\n3. **Scale nhiều instance**: Nếu bạn chạy 10 instance backend, mỗi instance giữ pool 20 -> DB phải gánh 200 connection. Lúc này nên đặt **PgBouncer** (proxy connection pooler) phía trước PostgreSQL.",
+      "followUps": [
+        "Chuyện gì xảy ra khi tất cả connection trong pool đều đang bận và có một request mới đến?",
+        "Tại sao không nên gọi HTTP API bên thứ 3 bên trong một `@Transactional` method đang giữ DB connection?"
+      ],
+      "source": {
+        "label": "HikariCP Wiki — About Pool Sizing",
+        "url": "https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing"
+      }
+    },
+    {
+      "id": "db-q-read-replicas-and-sharding",
+      "topicId": "sql-vs-nosql-scaling",
+      "question": "Khi Database trở thành nút thắt cổ chai (bottleneck), bạn có những cách nào để mở rộng (scale) từ đơn giản đến phức tạp?",
+      "difficulty": "Đào sâu",
+      "tags": ["scaling", "read-replica", "sharding", "partitioning"],
+      "quickAnswer": "Thứ tự ưu tiên thực tế: (1) **Tối ưu query & Index** (rẻ và hiệu quả nhất) -> (2) **Thêm Caching (Redis)** -> (3) **Vertical Scaling** (nâng CPU/RAM/SSD) -> (4) **Read Replicas** (tách luồng đọc khỏi Primary) -> (5) **Partitioning / Sharding** (chia bảng lớn thành nhiều phần/nhiều server khi 1 Primary không chịu nổi tải ghi).",
+      "deepDive": "Chi tiết 2 kỹ thuật phổ biến ở tầng Database:\n- **Read Replicas (Master-Slave / Primary-Replica)**: Phù hợp cho hệ thống đọc nhiều hơn ghi (tỷ lệ 80/20 hoặc 95/5). Primary xử lý ghi và đồng bộ log sang các Replica để phục vụ `SELECT`. **Thách thức**: **Replication Lag** — user vừa sửa profile xong reload trang đọc từ Replica có thể chưa thấy thay đổi (khắc phục bằng **Read-your-own-writes**: đọc từ Primary cho dữ liệu vừa sửa hoặc trong vài giây đầu).\n- **Partitioning vs Sharding**:\n  - **Partitioning** chia 1 bảng khổng lồ thành nhiều bảng con (ví dụ theo tháng) **trong cùng 1 server DB** để index nhỏ gọn hơn và dễ xóa dữ liệu cũ (`DROP PARTITION`).\n  - **Sharding** chia dữ liệu ngang ra **nhiều server DB độc lập** theo Shard Key (ví dụ `user_id % N`). Giải quyết giới hạn tải ghi và dung lượng của 1 máy, nhưng rất phức tạp vì mất `JOIN` xuyên shard, khó chạy distributed transaction và khó rebalance khi thêm server.",
+      "followUps": [
+        "Hiện tượng Replication Lag trong Read Replica gây ra lỗi UX gì và cách xử lý?",
+        "Chọn Shard Key không tốt (ví dụ theo `created_at` hoặc một khách hàng VIP quá lớn) sẽ gây ra vấn đề gì (Hotspot / Celebrity problem)?"
+      ],
+      "source": {
+        "label": "System Design Primer — Database Scaling (Replication & Sharding)",
+        "url": "https://github.com/donnemartin/system-design-primer#database"
+      }
+    }
+  ]
+}
