@@ -381,7 +381,7 @@
       "difficulty": "Đào sâu",
       "tags": ["Data Fetching", "useEffect", "TanStack Query"],
       "quickAnswer": "**Race Condition** xảy ra khi user đổi tab/từ khóa nhanh (request A gửi trước, request B gửi sau), nhưng **request A phản hồi chậm hơn B** và ghi đè kết quả cũ lên màn hình. Phòng tránh bằng `AbortController` hoặc cờ `let ignore = false` trong cleanup của `useEffect`. **TanStack Query (React Query)** giải quyết trọn gói caching, deduplication, background refetch, loading/error và race condition.",
-      "deepDive": "Trong ứng dụng thực tế, dữ liệu từ backend là **Server State** (bất đồng bộ, có thể cũ đi, nhiều nơi cùng cần). Tự viết `useEffect` + `useState` cho hàng chục endpoint sẽ lặp lại boilerplate và rất dễ dính bug cache/race condition. TanStack Query giúp code gọn hơn hẳn và trải nghiệm người dùng mượt hơn nhờ cơ chế *stale-while-revalidate*.",
+      "deepDive": "Trong ứng dụng thực tế, dữ liệu từ backend là **Server State** (bất đồng bộ, có thể cũ đi, nhiều nơi cùng cần). Tự viết `useEffect` + `useState` cho hàng chục endpoint sẽ lặp lại boilerplate và rất dễ dính bug cache/race condition. TanStack Query giúp code gọn hơn hẳn và trải nghiệm người dùng mượt hơn nhờ cơ chế **stale-while-revalidate**.",
       "followUps": [
         "Phân biệt **Client State** và **Server State** trong ứng dụng React?"
       ],

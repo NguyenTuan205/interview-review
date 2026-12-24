@@ -44,7 +44,7 @@
         "`<script defer>`: tải song song với HTML và chỉ chạy **sau khi HTML parse xong**, giữ đúng thứ tự khai báo (khuyên dùng cho script ứng dụng)."
       ],
       "comparisonTable": {
-        "headers": ["Thuộc tính", "Chặn tải HTML?", "Thời điểm chạy", "Giữ đúng thứ tự?"],
+        "headers": ["Thuộc tính", "Chặn parse HTML?", "Thời điểm chạy", "Giữ đúng thứ tự?"],
         "rows": [
           ["`<script>`", "Có", "Chạy ngay tại vị trí gặp thẻ", "Có"],
           ["`<script async>`", "Không (chỉ chặn lúc chạy)", "Chạy ngay khi tải xong", "Không"],
@@ -57,7 +57,7 @@
         "code": "<main>\n  <article>\n    <h1>Tiêu đề bài viết</h1>\n    <button type=\"button\" aria-label=\"Lưu bài viết\">Lưu</button>\n  </article>\n</main>\n<script src=\"app.js\" defer></script>"
       },
       "pitfalls": [
-        "Dùng `<div onClick={...}>` thay cho `<button>` làm mất khả năng focus bằng phím `Tab`, mất kích hoạt bằng `Enter`/`Space` và gây khó khăn cho người dùng screen reader."
+        "Dùng `<div onclick=\"...\">` thay cho `<button>` làm mất khả năng focus bằng phím `Tab`, mất kích hoạt bằng `Enter`/`Space` và gây khó khăn cho người dùng screen reader."
       ]
     },
     {
@@ -158,7 +158,7 @@
       "quickAnswer": "**Semantic HTML** là việc dùng các thẻ mô tả đúng vai trò nội dung (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`, `<button>`) thay vì thẻ vô nghĩa `<div>`/`<span>`. Lợi ích: giúp công cụ tìm kiếm (**SEO**) hiểu cấu trúc trang, hỗ trợ người khuyết tật qua **Screen Reader (a11y)**, và giúp lập trình viên đọc code dễ hơn.",
       "deepDive": "Ngoài ý nghĩa cấu trúc, các thẻ tương tác chuẩn như `<button>`, `<a href>`, `<input>` đi kèm sẵn hành vi bàn phím (`Tab`, `Enter`, `Space`) và ngữ nghĩa ARIA mặc định mà bạn sẽ phải tốn rất nhiều công sức để giả lập lại nếu dùng `<div>`.",
       "followUps": [
-        "Thuộc tính `alt` trên thẻ `<img>` và `<label htmlFor>` trên form input có vai trò gì cho Accessibility?"
+        "Thuộc tính `alt` trên thẻ `<img>` và `<label for=\"...\">` trên form input có vai trò gì cho Accessibility?"
       ],
       "source": {
         "label": "MDN Web Docs — Semantics in HTML",
@@ -236,7 +236,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["CSS", "Positioning"],
       "quickAnswer": "`static` (mặc định, theo luồng bình thường); `relative` (dịch chuyển so với chính vị trí ban đầu, vẫn giữ chỗ cũ); `absolute` (tách khỏi luồng, định vị theo phần tử cha gần nhất có `position !== static`); `fixed` (cố định theo khung nhìn viewport); `sticky` (lai giữa `relative` và `fixed` — cuộn bình thường rồi dính lại khi chạm ngưỡng `top`).",
-      "deepDive": "Một câu hỏi hay gặp là cách căn giữa phần tử `absolute` hoặc tạo dropdown menu: đặt `position: relative` lên thẻ bọc ngoài để làm mốc tọa độ cho phần tử con `position: absolute` (như popover `ProgressMenu`!).",
+      "deepDive": "Một câu hỏi hay gặp là cách căn giữa phần tử `absolute` hoặc tạo dropdown menu: đặt `position: relative` lên thẻ bọc ngoài để làm mốc tọa độ cho phần tử con `position: absolute`.",
       "followUps": [
         "Tại sao `z-index` đôi khi không có tác dụng dù đã đặt `z-index: 9999`? (Phần tử vẫn đang là `position: static`, hoặc bị kẹt trong một Stacking Context thấp hơn của phần tử cha)."
       ],
