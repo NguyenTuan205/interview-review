@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { InterviewQuestion } from '../domain/types';
+import type { InterviewQuestion, MasteryStatus } from '../domain/types';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
+import { MasterySelector } from './MasterySelector';
 
 interface QuestionCardProps {
   question: InterviewQuestion;
   topicTitle?: string;
   index: number;
+  masteryStatus: MasteryStatus;
+  onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
 }
 
-export function QuestionCard({ question, topicTitle, index }: QuestionCardProps) {
+export function QuestionCard({
+  question,
+  topicTitle,
+  index,
+  masteryStatus,
+  onUpdateMastery,
+}: QuestionCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
@@ -35,7 +44,7 @@ export function QuestionCard({ question, topicTitle, index }: QuestionCardProps)
           {question.question}
         </h3>
 
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
@@ -54,6 +63,12 @@ export function QuestionCard({ question, topicTitle, index }: QuestionCardProps)
               </>
             )}
           </button>
+
+          <MasterySelector
+            status={masteryStatus}
+            onChange={(next) => onUpdateMastery(question.id, next)}
+            compact
+          />
         </div>
       </div>
 

@@ -1,5 +1,9 @@
 export type DifficultyTier = 'Cơ bản' | 'Hay hỏi' | 'Đào sâu';
 
+export type MasteryStatus = 'Chưa biết' | 'Đang ôn' | 'Đã nắm';
+
+export type MasteryMap = Record<string, MasteryStatus>;
+
 export type TrackAccent = 'amber' | 'emerald' | 'sky' | 'violet' | 'rose' | 'indigo';
 
 export type CodeLanguage = 'java' | 'python' | 'sql' | 'bash' | 'json';
@@ -66,6 +70,12 @@ export const VALID_DIFFICULTY_TIERS: readonly DifficultyTier[] = [
   'Cơ bản',
   'Hay hỏi',
   'Đào sâu',
+] as const;
+
+export const VALID_MASTERY_STATUSES: readonly MasteryStatus[] = [
+  'Chưa biết',
+  'Đang ôn',
+  'Đã nắm',
 ] as const;
 
 export const VALID_TRACK_ACCENTS: readonly TrackAccent[] = [

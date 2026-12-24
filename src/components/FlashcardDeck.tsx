@@ -7,8 +7,10 @@ import {
   RotateCcw,
   Shuffle,
 } from 'lucide-react';
-import type { InterviewQuestion } from '../domain/types';
+import type { InterviewQuestion, MasteryMap, MasteryStatus } from '../domain/types';
+import { getQuestionMastery } from '../domain/masteryStorage';
 import { DIFFICULTY_STYLES, QuestionAnswerPanel } from './QuestionAnswerPanel';
+import { MASTERY_BADGE_STYLES, MasterySelector } from './MasterySelector';
 
 function shuffleList<T>(items: T[]): T[] {
   const copy = [...items];
@@ -22,11 +24,15 @@ function shuffleList<T>(items: T[]): T[] {
 interface FlashcardDeckProps {
   questions: InterviewQuestion[];
   topicTitleMap: Map<string, string>;
+  masteryMap: MasteryMap;
+  onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
 }
 
 export function FlashcardDeck({
   questions,
   topicTitleMap,
+  masteryMap,
+  onUpdateMastery,
 }: FlashcardDeckProps) {
   const [deck, setDeck] = useState<InterviewQuestion[]>(questions);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -84,6 +90,7 @@ export function FlashcardDeck({
   }
 
   const topicTitle = topicTitleMap.get(currentQuestion.topicId);
+  const currentMastery = getQuestionMastery(masteryMap, currentQuestion.id);
   const progressPercent = ((currentIndex + 1) / total) * 100;
 
   function handleShuffle(event: React.MouseEvent<HTMLButtonElement>) {
@@ -166,6 +173,11 @@ export function FlashcardDeck({
               >
                 {currentQuestion.difficulty}
               </span>
+              <span
+                className={`rounded-md px-2.5 py-1 font-medium ${MASTERY_BADGE_STYLES[currentMastery]}`}
+              >
+                {currentMastery}
+              </span>
             </div>
 
             {isFlipped && (
@@ -207,7 +219,20 @@ export function FlashcardDeck({
           )}
         </div>
 
-        {isFlipped && <QuestionAnswerPanel question={currentQuestion} padded />}
+        {isFlipped && (
+          <>
+            <QuestionAnswerPanel question={currentQuestion} padded />
+            <div className="flex flex-col gap-2.5 border-t border-neutral-200/80 bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 dark:border-[#262b32] dark:bg-[#1a1d21]">
+              <span className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
+                Mức độ nắm vững câu này:
+              </span>
+              <MasterySelector
+                status={currentMastery}
+                onChange={(next) => onUpdateMastery(currentQuestion.id, next)}
+              />
+            </div>
+          </>
+        )}
       </article>
 
       <div className="flex items-center justify-between gap-3 pt-1">

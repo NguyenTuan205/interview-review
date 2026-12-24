@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Layers2, List } from 'lucide-react';
-import type { InterviewQuestion } from '../domain/types';
+import type { InterviewQuestion, MasteryMap, MasteryStatus } from '../domain/types';
+import { getQuestionMastery } from '../domain/masteryStorage';
 import { FlashcardDeck } from './FlashcardDeck';
 import { QuestionCard } from './QuestionCard';
 
@@ -10,12 +11,16 @@ interface QuestionsPanelProps {
   questions: InterviewQuestion[];
   deckKey: string;
   topicTitleMap: Map<string, string>;
+  masteryMap: MasteryMap;
+  onUpdateMastery: (questionId: string, status: MasteryStatus) => void;
 }
 
 export function QuestionsPanel({
   questions,
   deckKey,
   topicTitleMap,
+  masteryMap,
+  onUpdateMastery,
 }: QuestionsPanelProps) {
   const [displayMode, setDisplayMode] = useState<QuestionDisplayMode>('flashcard');
 
@@ -72,6 +77,8 @@ export function QuestionsPanel({
           key={deckKey}
           questions={questions}
           topicTitleMap={topicTitleMap}
+          masteryMap={masteryMap}
+          onUpdateMastery={onUpdateMastery}
         />
       ) : (
         <div className="space-y-4">
@@ -81,6 +88,8 @@ export function QuestionsPanel({
               question={question}
               topicTitle={topicTitleMap.get(question.topicId)}
               index={idx}
+              masteryStatus={getQuestionMastery(masteryMap, question.id)}
+              onUpdateMastery={onUpdateMastery}
             />
           ))}
         </div>

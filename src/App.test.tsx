@@ -317,4 +317,65 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     render(<App tracks={mockTracks} />);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
+
+  it('tracks Mastery Status on flashcards, updates Track/Overall progress bars, and persists across reload', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App tracks={mockTracks} />);
+
+    // Initially 0 / 3 overall, 0 / 2 in Java Core
+    expect(screen.getByRole('button', { name: /tiến độ.*0\/3/i })).toBeInTheDocument();
+    expect(screen.getByText(/Đã nắm 0 \/ 2 câu/i)).toBeInTheDocument();
+
+    // Flip card 1 and mark "Đã nắm"
+    await user.click(screen.getByRole('button', { name: /lật xem đáp án/i }));
+    await user.click(screen.getByRole('button', { name: 'Đã nắm' }));
+
+    expect(screen.getByRole('button', { name: /tiến độ.*1\/3/i })).toBeInTheDocument();
+    expect(screen.getByText(/Đã nắm 1 \/ 2 câu/i)).toBeInTheDocument();
+
+    // Reload preserves mastery progress
+    unmount();
+    render(<App tracks={mockTracks} />);
+    expect(screen.getByRole('button', { name: /tiến độ.*1\/3/i })).toBeInTheDocument();
+    expect(screen.getByText(/Đã nắm 1 \/ 2 câu/i)).toBeInTheDocument();
+  });
+
+  it('imports valid JSON progress, rejects invalid JSON without corrupting state, and requires confirmation to reset', async () => {
+    const user = userEvent.setup();
+    render(<App tracks={mockTracks} />);
+
+    // Open Progress menu
+    await user.click(screen.getByRole('button', { name: /tiến độ/i }));
+
+    // Import valid JSON marking 2 questions as Đã nắm
+    const validJson = JSON.stringify({
+      version: 1,
+      mastery: { 'q-java-1': 'Đã nắm', 'q-py-1': 'Đã nắm' },
+    });
+    const fileInput = screen.getByLabelText(/import tiến độ json/i);
+    const validFile = new File([validJson], 'backup.json', { type: 'application/json' });
+    await user.upload(fileInput, validFile);
+
+    expect(
+      await screen.findByRole('button', { name: /tiến độ.*2\/3/i })
+    ).toBeInTheDocument();
+
+    // Import malformed JSON -> shows error and keeps 2/3 intact
+    const badFile = new File(['not-json'], 'bad.json', { type: 'application/json' });
+    await user.upload(fileInput, badFile);
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /tiến độ.*2\/3/i })).toBeInTheDocument();
+
+    // Reset requires explicit confirmation
+    await user.click(screen.getByRole('button', { name: /reset tiến độ/i }));
+    // Cancel first -> keeps 2/3
+    await user.click(screen.getByRole('button', { name: /^hủy$/i }));
+    expect(screen.getByRole('button', { name: /tiến độ.*2\/3/i })).toBeInTheDocument();
+
+    // Confirm reset -> clears to 0/3
+    await user.click(screen.getByRole('button', { name: /reset tiến độ/i }));
+    await user.click(screen.getByRole('button', { name: /xác nhận xóa/i }));
+    expect(screen.getByRole('button', { name: /tiến độ.*0\/3/i })).toBeInTheDocument();
+  });
 });

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, Layers } from 'lucide-react';
-import type { Track } from '../domain/types';
+import type { MasteryMap, Track } from '../domain/types';
+import { calculateProgress } from '../domain/masteryStorage';
 import { ALL_TOPICS_ID, type TrackViewMode } from '../utils/hashNavigation';
 
 interface TopicNavItemProps {
   label: string;
   indexLabel?: string;
-  count: number;
+  badgeText: string;
+  progressPercent?: number;
   isActive: boolean;
   onClick: () => void;
 }
@@ -14,7 +16,8 @@ interface TopicNavItemProps {
 function TopicNavItem({
   label,
   indexLabel,
-  count,
+  badgeText,
+  progressPercent,
   isActive,
   onClick,
 }: TopicNavItemProps) {
@@ -23,35 +26,45 @@ function TopicNavItem({
       type="button"
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+      className={`group flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition ${
         isActive
           ? 'bg-emerald-500/12 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
           : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-[#9aa4b2] dark:hover:bg-[#1c2026] dark:hover:text-[#edf0f3]'
       }`}
     >
-      <span className="flex min-w-0 items-center gap-2.5">
-        {indexLabel && (
-          <span
-            className={`font-mono text-[11px] ${
-              isActive
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-neutral-400 dark:text-[#66707d]'
-            }`}
-          >
-            {indexLabel}
-          </span>
-        )}
-        <span className="truncate">{label}</span>
-      </span>
-      <span
-        className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
-          isActive
-            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-            : 'bg-neutral-200/70 text-neutral-500 dark:bg-[#22272e] dark:text-[#8b949e]'
-        }`}
-      >
-        {count}
-      </span>
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2.5">
+          {indexLabel && (
+            <span
+              className={`font-mono text-[11px] ${
+                isActive
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-neutral-400 dark:text-[#66707d]'
+              }`}
+            >
+              {indexLabel}
+            </span>
+          )}
+          <span className="truncate">{label}</span>
+        </span>
+        <span
+          className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+            isActive
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'bg-neutral-200/70 text-neutral-500 dark:bg-[#22272e] dark:text-[#8b949e]'
+          }`}
+        >
+          {badgeText}
+        </span>
+      </div>
+      {typeof progressPercent === 'number' && (
+        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-[#242931]">
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      )}
     </button>
   );
 }
@@ -60,6 +73,7 @@ interface TopicSidebarProps {
   track: Track;
   viewMode: TrackViewMode;
   activeTopicId: string;
+  masteryMap: MasteryMap;
   onSelectTopic: (topicId: string) => void;
 }
 
@@ -67,6 +81,7 @@ export function TopicSidebar({
   track,
   viewMode,
   activeTopicId,
+  masteryMap,
   onSelectTopic,
 }: TopicSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -75,12 +90,7 @@ export function TopicSidebar({
     setMobileOpen(false);
   }, [track.id, viewMode]);
 
-  const countByTopic = (topicId: string): number => {
-    if (viewMode === 'notes') {
-      return track.studyNotes.filter((n) => n.topicId === topicId).length;
-    }
-    return track.questions.filter((q) => q.topicId === topicId).length;
-  };
+  const trackProgress = calculateProgress(track.questions, masteryMap);
 
   const activeTopicTitle =
     activeTopicId === ALL_TOPICS_ID
@@ -97,22 +107,46 @@ export function TopicSidebar({
       {viewMode === 'questions' && (
         <TopicNavItem
           label="Tất cả chủ đề"
-          count={track.questions.length}
+          badgeText={`${trackProgress.mastered}/${trackProgress.total}`}
+          progressPercent={trackProgress.percent}
           isActive={activeTopicId === ALL_TOPICS_ID}
           onClick={() => handleSelect(ALL_TOPICS_ID)}
         />
       )}
 
-      {track.topics.map((topic, idx) => (
-        <TopicNavItem
-          key={topic.id}
-          label={topic.title}
-          indexLabel={String(idx + 1).padStart(2, '0')}
-          count={countByTopic(topic.id)}
-          isActive={topic.id === activeTopicId}
-          onClick={() => handleSelect(topic.id)}
-        />
-      ))}
+      {track.topics.map((topic, idx) => {
+        if (viewMode === 'notes') {
+          const noteCount = track.studyNotes.filter(
+            (n) => n.topicId === topic.id
+          ).length;
+          return (
+            <TopicNavItem
+              key={topic.id}
+              label={topic.title}
+              indexLabel={String(idx + 1).padStart(2, '0')}
+              badgeText={String(noteCount)}
+              isActive={topic.id === activeTopicId}
+              onClick={() => handleSelect(topic.id)}
+            />
+          );
+        }
+
+        const topicQuestions = track.questions.filter(
+          (q) => q.topicId === topic.id
+        );
+        const topicProgress = calculateProgress(topicQuestions, masteryMap);
+        return (
+          <TopicNavItem
+            key={topic.id}
+            label={topic.title}
+            indexLabel={String(idx + 1).padStart(2, '0')}
+            badgeText={`${topicProgress.mastered}/${topicProgress.total}`}
+            progressPercent={topicProgress.percent}
+            isActive={topic.id === activeTopicId}
+            onClick={() => handleSelect(topic.id)}
+          />
+        );
+      })}
     </div>
   );
 
@@ -123,7 +157,7 @@ export function TopicSidebar({
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
-          className="flex w-full items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 shadow-2xs dark:border-[#2a2f36] dark:bg-[#181b1f] dark:text-[#edf0f3]"
+          className="flex w-full items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 shadow-2xs dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#edf0f3]"
         >
           <span className="flex items-center gap-2 truncate">
             <Layers className="h-4 w-4 shrink-0 text-emerald-500" />
@@ -138,7 +172,7 @@ export function TopicSidebar({
         </button>
 
         {mobileOpen && (
-          <div className="mt-2 rounded-xl border border-neutral-200 bg-white p-2.5 shadow-sm dark:border-[#2a2f36] dark:bg-[#181b1f]">
+          <div className="mt-2 rounded-xl border border-neutral-200 bg-white p-2.5 shadow-sm dark:border-[#2a2f36] dark:bg-[#1a1d21]">
             {topicListContent}
           </div>
         )}

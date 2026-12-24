@@ -8,10 +8,21 @@ import {
   Sun,
 } from 'lucide-react';
 import { getTracks } from './domain/trackRegistry';
-import type { Track, TrackAccent } from './domain/types';
+import {
+  calculateProgress,
+  loadMasteryMap,
+  saveMasteryMap,
+} from './domain/masteryStorage';
+import type {
+  MasteryMap,
+  MasteryStatus,
+  Track,
+  TrackAccent,
+} from './domain/types';
 import { StudyNotesPanel } from './components/StudyNotesPanel';
 import { QuestionsPanel } from './components/QuestionsPanel';
 import { TopicSidebar } from './components/TopicSidebar';
+import { ProgressMenu } from './components/ProgressMenu';
 import {
   ALL_TOPICS_ID,
   formatHash,
@@ -37,10 +48,15 @@ interface AppProps {
 export default function App({ tracks = getTracks() }: AppProps) {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [route, setRoute] = useState(() => parseHash(window.location.hash, tracks));
+  const [masteryMap, setMasteryMap] = useState<MasteryMap>(() => loadMasteryMap());
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    saveMasteryMap(masteryMap);
+  }, [masteryMap]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -53,6 +69,21 @@ export default function App({ tracks = getTracks() }: AppProps) {
   const activeTrack =
     tracks.find((track) => track.id === route.trackId) ?? tracks[0];
 
+  const allQuestions = useMemo(
+    () => tracks.flatMap((track) => track.questions),
+    [tracks]
+  );
+
+  const overallStats = useMemo(
+    () => calculateProgress(allQuestions, masteryMap),
+    [allQuestions, masteryMap]
+  );
+
+  const activeTrackStats = useMemo(
+    () => calculateProgress(activeTrack?.questions ?? [], masteryMap),
+    [activeTrack, masteryMap]
+  );
+
   const topicTitleMap = useMemo(() => {
     const map = new Map<string, string>();
     if (activeTrack) {
@@ -62,6 +93,24 @@ export default function App({ tracks = getTracks() }: AppProps) {
     }
     return map;
   }, [activeTrack]);
+
+  const visibleQuestions = useMemo(() => {
+    if (!activeTrack) return [];
+    return route.topicId === ALL_TOPICS_ID
+      ? activeTrack.questions
+      : activeTrack.questions.filter((q) => q.topicId === route.topicId);
+  }, [activeTrack, route.topicId]);
+
+  function updateMastery(questionId: string, status: MasteryStatus) {
+    setMasteryMap((prev) => {
+      if (status === 'Chưa biết') {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      }
+      return { ...prev, [questionId]: status };
+    });
+  }
 
   function navigateTo(trackId: string, viewMode: TrackViewMode, topicId?: string) {
     const targetTrack = tracks.find((t) => t.id === trackId) ?? tracks[0];
@@ -87,13 +136,6 @@ export default function App({ tracks = getTracks() }: AppProps) {
   function toggleTheme() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }
-
-  const visibleQuestions = useMemo(() => {
-    if (!activeTrack) return [];
-    return route.topicId === ALL_TOPICS_ID
-      ? activeTrack.questions
-      : activeTrack.questions.filter((q) => q.topicId === route.topicId);
-  }, [activeTrack, route.topicId]);
 
   if (!activeTrack) {
     return (
@@ -137,28 +179,37 @@ export default function App({ tracks = getTracks() }: AppProps) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={
-              theme === 'dark'
-                ? 'Chuyển sang giao diện sáng'
-                : 'Chuyển sang giao diện tối'
-            }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="h-3.5 w-3.5 text-amber-400" />
-                <span className="hidden sm:inline">Light</span>
-              </>
-            ) : (
-              <>
-                <Moon className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">Dark</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <ProgressMenu
+              overallStats={overallStats}
+              masteryMap={masteryMap}
+              onImportMastery={setMasteryMap}
+              onResetMastery={() => setMasteryMap({})}
+            />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Chuyển sang giao diện sáng'
+                  : 'Chuyển sang giao diện tối'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <nav
@@ -199,6 +250,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
             track={activeTrack}
             viewMode={route.viewMode}
             activeTopicId={route.topicId}
+            masteryMap={masteryMap}
             onSelectTopic={selectTopic}
           />
 
@@ -225,7 +277,7 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 <div
                   role="tablist"
                   aria-label="Chế độ xem Track"
-                  className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-1 dark:border-[#2a2f36] dark:bg-[#181b1f]"
+                  className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-1 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
                 >
                   <button
                     type="button"
@@ -257,6 +309,20 @@ export default function App({ tracks = getTracks() }: AppProps) {
                   </button>
                 </div>
               </div>
+
+              {/* Clean per-Track progress strip */}
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#22272e]">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${activeTrackStats.percent}%` }}
+                  />
+                </div>
+                <span className="shrink-0 font-mono text-xs text-neutral-500 dark:text-[#8b949e]">
+                  Đã nắm {activeTrackStats.mastered} / {activeTrackStats.total} câu (
+                  {activeTrackStats.percent}%)
+                </span>
+              </div>
             </div>
 
             {route.viewMode === 'notes' ? (
@@ -271,6 +337,8 @@ export default function App({ tracks = getTracks() }: AppProps) {
                 questions={visibleQuestions}
                 deckKey={`${activeTrack.id}:${route.topicId}`}
                 topicTitleMap={topicTitleMap}
+                masteryMap={masteryMap}
+                onUpdateMastery={updateMastery}
               />
             )}
           </main>
