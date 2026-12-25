@@ -68,14 +68,14 @@ export function QuestionsPanel({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <QuestionFilterBar
         criteria={criteria}
         onChange={setCriteria}
         onReset={resetFilters}
       />
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
             {filteredEntries.length} câu hỏi phỏng vấn
@@ -94,13 +94,13 @@ export function QuestionsPanel({
 
         <div
           aria-label="Kiểu hiển thị câu hỏi"
-          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100/90 p-0.5 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+          className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-0.5 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
         >
           <button
             type="button"
             onClick={() => setDisplayMode('flashcard')}
             aria-pressed={displayMode === 'flashcard'}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
               displayMode === 'flashcard'
                 ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
                 : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
@@ -113,7 +113,7 @@ export function QuestionsPanel({
             type="button"
             onClick={() => setDisplayMode('list')}
             aria-pressed={displayMode === 'list'}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
               displayMode === 'list'
                 ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
                 : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'

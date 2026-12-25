@@ -26,17 +26,17 @@ function TopicNavItem({
       type="button"
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`group flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition ${
+      className={`group flex min-h-11 w-full flex-col justify-center rounded-lg px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 lg:min-h-0 ${
         isActive
           ? 'bg-emerald-500/12 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
           : 'text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-[#9aa4b2] dark:hover:bg-[#1c2026] dark:hover:text-[#edf0f3]'
       }`}
     >
-      <div className="flex w-full items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2.5">
+      <div className="flex w-full items-start justify-between gap-2">
+        <span className="flex min-w-0 items-start gap-2.5">
           {indexLabel && (
             <span
-              className={`font-mono text-[11px] ${
+              className={`mt-0.5 shrink-0 font-mono text-[11px] ${
                 isActive
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-neutral-400 dark:text-[#66707d]'
@@ -45,7 +45,7 @@ function TopicNavItem({
               {indexLabel}
             </span>
           )}
-          <span className="truncate">{label}</span>
+          <span className="line-clamp-2 leading-snug">{label}</span>
         </span>
         <span
           className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
@@ -157,7 +157,7 @@ export function TopicSidebar({
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
-          className="flex w-full items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 shadow-2xs dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#edf0f3]"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#edf0f3]"
         >
           <span className="flex items-center gap-2 truncate">
             <Layers className="h-4 w-4 shrink-0 text-emerald-500" />
@@ -178,7 +178,7 @@ export function TopicSidebar({
         )}
       </div>
 
-      <aside className="hidden w-64 shrink-0 lg:block">
+      <aside className="hidden w-72 shrink-0 lg:block">
         <nav
           aria-label="Chủ đề lý thuyết"
           className="sticky top-32 max-h-[calc(100vh-9rem)] overflow-y-auto pr-2"

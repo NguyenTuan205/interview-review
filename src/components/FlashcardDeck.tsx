@@ -140,7 +140,7 @@ export function FlashcardDeck({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="font-mono text-xs font-semibold text-neutral-600 dark:text-[#b4bcc8]">
@@ -159,7 +159,7 @@ export function FlashcardDeck({
             <button
               type="button"
               onClick={handleResetOrder}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-neutral-100 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#9aa4b2] dark:hover:bg-[#22272e]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#9aa4b2] dark:hover:bg-[#22272e]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Thứ tự gốc</span>
@@ -169,7 +169,7 @@ export function FlashcardDeck({
             type="button"
             onClick={handleShuffle}
             disabled={total <= 1}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
           >
             <Shuffle className="h-3.5 w-3.5" />
             <span>Xáo bài</span>
@@ -180,7 +180,7 @@ export function FlashcardDeck({
       <article className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs transition dark:border-[#2a2f36] dark:bg-[#1a1d21]">
         <div
           onClick={handleFrontClick}
-          className={`p-6 sm:p-8 ${!isFlipped ? 'cursor-pointer' : ''}`}
+          className={`p-5 sm:p-6 ${!isFlipped ? 'cursor-pointer' : ''}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -205,7 +205,7 @@ export function FlashcardDeck({
               <button
                 type="button"
                 onClick={() => setIsFlipped(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 dark:text-[#8b949e] dark:hover:bg-[#22272e] dark:hover:text-[#edf0f3]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:text-[#8b949e] dark:hover:bg-[#22272e] dark:hover:text-[#edf0f3]"
               >
                 <EyeOff className="h-3.5 w-3.5" />
                 <span>Ẩn đáp án</span>
@@ -213,19 +213,19 @@ export function FlashcardDeck({
             )}
           </div>
 
-          <h3 className="mt-6 text-xl font-semibold leading-snug tracking-tight text-neutral-900 sm:text-2xl dark:text-[#f3f5f7]">
+          <h3 className="mt-4 text-xl font-semibold leading-snug tracking-tight text-neutral-900 sm:text-2xl dark:text-[#f3f5f7]">
             <InlineFormattedText text={currentQuestion.question} />
           </h3>
 
           {!isFlipped && (
-            <div className="mt-10 flex flex-col items-start gap-3 border-t border-neutral-100 pt-6 sm:flex-row sm:items-center sm:justify-between dark:border-[#262b32]">
+            <div className="mt-6 flex flex-col items-start gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#262b32]">
               <button
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.blur();
                   setIsFlipped(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-emerald-500 active:scale-[0.99] dark:bg-emerald-500 dark:text-[#0d1210] dark:hover:bg-emerald-400"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 active:scale-[0.99] sm:min-h-0 dark:bg-emerald-500 dark:text-[#0d1210] dark:hover:bg-emerald-400"
               >
                 <Eye className="h-4 w-4" />
                 <span>Lật xem đáp án</span>
@@ -264,7 +264,7 @@ export function FlashcardDeck({
             goPrev();
           }}
           disabled={safeIndex === 0}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Câu trước</span>
@@ -277,7 +277,7 @@ export function FlashcardDeck({
             goNext();
           }}
           disabled={safeIndex >= total - 1}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
         >
           <span>Câu tiếp</span>
           <ArrowRight className="h-4 w-4" />
