@@ -23,25 +23,25 @@ export function QuestionAnswerPanel({
 }: QuestionAnswerPanelProps) {
   return (
     <div
-      className={`space-y-5 border-t border-neutral-200/80 bg-neutral-50/70 dark:border-[#262b32] dark:bg-[#14171a] ${
+      className={`space-y-5 border-t border-border-subtle bg-surface-subtle ${
         padded ? 'p-6 sm:p-8' : 'p-5'
       }`}
     >
       <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/7 p-4 dark:bg-emerald-500/10">
         <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-          <Sparkles className="h-3.5 w-3.5" />
+          <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
           Trả lời nhanh (30s)
         </div>
-        <p className="mt-2 text-[15px] leading-relaxed text-neutral-800 dark:text-[#edf0f3]">
+        <p className="mt-2 text-[15px] leading-relaxed text-ink">
           <InlineFormattedText text={question.quickAnswer} />
         </p>
       </div>
 
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-[#8b949e]">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
           Giải thích chi tiết
         </h4>
-        <p className="mt-2 whitespace-pre-line text-sm leading-7 text-neutral-700 dark:text-[#b4bcc8]">
+        <p className="mt-2 whitespace-pre-line text-sm leading-7 text-ink-secondary">
           <InlineFormattedText text={question.deepDive} />
         </p>
       </div>
@@ -49,12 +49,12 @@ export function QuestionAnswerPanel({
       {question.codeSnippet && <CodeBlock snippet={question.codeSnippet} />}
 
       {question.followUps.length > 0 && (
-        <div className="rounded-xl border border-neutral-200/80 bg-white p-4 dark:border-[#2a2f36] dark:bg-[#1a1d21]">
-          <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-[#8b949e]">
-            <MessageSquarePlus className="h-3.5 w-3.5 text-emerald-500" />
+        <div className="rounded-xl border border-border-default bg-surface p-4">
+          <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <MessageSquarePlus aria-hidden="true" className="h-3.5 w-3.5 text-emerald-500" />
             Interviewer có thể hỏi đào sâu (Follow-up)
           </h4>
-          <ul className="mt-2.5 space-y-2 text-sm text-neutral-700 dark:text-[#d0d7de]">
+          <ul className="mt-2.5 space-y-2 text-sm text-ink">
             {question.followUps.map((followUp) => (
               <li key={followUp} className="flex items-start gap-2.5">
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
@@ -72,10 +72,10 @@ export function QuestionAnswerPanel({
           href={question.source.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-emerald-600 dark:text-[#8b949e] dark:hover:text-emerald-400"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition hover:text-emerald-600 dark:hover:text-emerald-400"
         >
           <span>Nguồn: {question.source.label}</span>
-          <ExternalLink className="h-3.5 w-3.5" />
+          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
         </a>
       </div>
     </div>

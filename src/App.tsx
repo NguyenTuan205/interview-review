@@ -25,7 +25,6 @@ import type {
   MasteryMap,
   MasteryStatus,
   Track,
-  TrackAccent,
   TrackSummary,
 } from './domain/types';
 import { StudyNotesPanel } from './components/StudyNotesPanel';
@@ -43,15 +42,7 @@ import {
   type TrackViewMode,
 } from './utils/hashNavigation';
 import { applyTheme, getInitialTheme, type ThemeMode } from './utils/theme';
-
-const ACCENT_INDICATOR: Record<TrackAccent, string> = {
-  amber: 'bg-amber-500',
-  emerald: 'bg-emerald-500',
-  sky: 'bg-sky-500',
-  violet: 'bg-teal-500',
-  rose: 'bg-rose-500',
-  indigo: 'bg-cyan-500',
-};
+import { getTrackDotClass } from './utils/trackAccent';
 
 function getScrollBehavior(): ScrollBehavior {
   if (
@@ -321,7 +312,7 @@ export default function App({
     : [];
 
   return (
-    <div className="min-h-screen bg-[#f7f9f8] text-neutral-900 transition-colors dark:bg-[#111315] dark:text-[#edf0f3]">
+    <div className="min-h-screen bg-canvas text-ink transition-colors">
       <header className="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/90 backdrop-blur-md dark:border-[#242930] dark:bg-[#14171a]/92">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
           <button
@@ -331,13 +322,13 @@ export default function App({
             className="group flex min-w-0 cursor-pointer items-center gap-2 rounded-lg py-0.5 pr-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:gap-2.5 sm:pr-2"
           >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white transition group-hover:bg-emerald-500 sm:h-8 sm:w-8 dark:bg-emerald-500 dark:text-[#0c1410] dark:group-hover:bg-emerald-400">
-              <Code2 className="h-4 w-4" />
+              <Code2 className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-[13px] font-bold tracking-tight transition group-hover:text-emerald-700 sm:text-base dark:group-hover:text-emerald-400">
                 Interview Review Hub
               </h1>
-              <p className="hidden text-xs text-neutral-500 sm:block dark:text-[#8b949e]">
+              <p className="hidden text-xs text-ink-muted sm:block">
                 Ôn tập lý thuyết & phỏng vấn Intern
               </p>
             </div>
@@ -348,9 +339,9 @@ export default function App({
               type="button"
               onClick={() => setIsGuideOpen(true)}
               aria-label="Mở hướng dẫn sử dụng"
-              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0 sm:px-3 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0 sm:px-3 dark:text-[#d0d7de]"
             >
-              <CircleHelp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <CircleHelp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span className="hidden sm:inline">Hướng dẫn</span>
             </button>
 
@@ -369,16 +360,16 @@ export default function App({
                   ? 'Chuyển sang giao diện sáng'
                   : 'Chuyển sang giao diện tối'
               }
-              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0 sm:px-3 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:bg-[#232830]"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0 sm:px-3 dark:text-[#d0d7de]"
             >
               {theme === 'dark' ? (
                 <>
-                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                   <span className="hidden sm:inline">Light</span>
                 </>
               ) : (
                 <>
-                  <Moon className="h-3.5 w-3.5 text-emerald-600" />
+                  <Moon className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                   <span className="hidden sm:inline">Dark</span>
                 </>
               )}
@@ -405,11 +396,11 @@ export default function App({
                     className={`relative flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 sm:min-h-0 ${
                       isActive
                         ? 'border-emerald-500 text-emerald-700 dark:text-emerald-400'
-                        : 'border-transparent text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
+                        : 'border-transparent text-ink-muted hover:text-ink'
                     }`}
                   >
                     <span
-                      className={`h-2 w-2 rounded-full ${ACCENT_INDICATOR[track.accent]}`}
+                      className={`h-2 w-2 rounded-full ${getTrackDotClass(track)}`}
                     />
                     <span className="sm:hidden">{track.shortTitle}</span>
                     <span className="hidden sm:inline">{track.title}</span>
@@ -440,7 +431,7 @@ export default function App({
           <div className="mx-auto max-w-xl px-4 py-16 text-center">
             <div
               role="alert"
-              className="rounded-2xl border border-neutral-200 bg-white p-8 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+              className="rounded-2xl border border-border-default bg-surface p-8"
             >
               <p className="text-sm font-medium text-neutral-700 dark:text-[#d0d7de]">
                 Không thể tải dữ liệu cho Track {activeSummary.title}. Vui lòng kiểm
@@ -455,7 +446,7 @@ export default function App({
                 }}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-[#0c1410]"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Thử tải lại</span>
               </button>
             </div>
@@ -478,10 +469,10 @@ export default function App({
             />
 
             <main className="min-w-0 flex-1 max-w-3xl">
-              <div className="mb-4 border-b border-neutral-200/80 pb-4 dark:border-[#262b32]">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
+              <div className="mb-4 border-b border-border-subtle pb-4">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-muted">
                   <span>{activeTrack.title}</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-neutral-400 dark:text-[#66707d]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {activeTopic ? activeTopic.title : 'Tất cả chủ đề'}
                   </span>
@@ -489,10 +480,10 @@ export default function App({
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-[#f3f5f7]">
+                    <h2 className="text-2xl font-bold tracking-tight text-ink">
                       {activeTopic ? activeTopic.title : activeTrack.title}
                     </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-neutral-600 dark:text-[#9aa4b2]">
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
                       {activeTopic?.description ?? activeTrack.subtitle}
                     </p>
                   </div>
@@ -500,7 +491,7 @@ export default function App({
                   <div
                     role="tablist"
                     aria-label="Chế độ xem Track"
-                    className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-1 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+                    className="inline-flex shrink-0 rounded-lg border border-border-default bg-neutral-100/90 p-1 dark:bg-surface"
                   >
                     <button
                       type="button"
@@ -510,10 +501,10 @@ export default function App({
                       className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
                         route.viewMode === 'questions'
                           ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
-                          : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
-                      <HelpCircle className="h-3.5 w-3.5" />
+                      <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Câu hỏi phỏng vấn</span>
                     </button>
                     <button
@@ -524,10 +515,10 @@ export default function App({
                       className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
                         route.viewMode === 'notes'
                           ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
-                          : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
-                      <BookOpen className="h-3.5 w-3.5" />
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Kiến thức trọng tâm</span>
                     </button>
                   </div>
@@ -535,13 +526,13 @@ export default function App({
 
                 {/* Clean per-Track progress strip */}
                 <div className="mt-3 flex items-center gap-3">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#22272e]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-surface-elevated">
                     <div
                       className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                       style={{ width: `${activeTrackStats.percent}%` }}
                     />
                   </div>
-                  <span className="shrink-0 font-mono text-xs text-neutral-500 dark:text-[#8b949e]">
+                  <span className="shrink-0 font-mono text-xs text-ink-muted">
                     Đã nắm {activeTrackStats.mastered} / {activeTrackStats.total}{' '}
                     câu ({activeTrackStats.percent}%)
                   </span>

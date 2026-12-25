@@ -77,7 +77,7 @@ export function QuestionsPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
+          <p className="text-xs font-medium text-ink-muted">
             {filteredEntries.length} câu hỏi phỏng vấn
             {criteria.scope === 'all' ? ' (trên tất cả Tracks)' : ''}
           </p>
@@ -94,7 +94,7 @@ export function QuestionsPanel({
 
         <div
           aria-label="Kiểu hiển thị câu hỏi"
-          className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-100/90 p-0.5 dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+          className="inline-flex shrink-0 rounded-lg border border-border-default bg-neutral-100/90 p-0.5 dark:bg-surface"
         >
           <button
             type="button"
@@ -102,11 +102,11 @@ export function QuestionsPanel({
             aria-pressed={displayMode === 'flashcard'}
             className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
               displayMode === 'flashcard'
-                ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
-                : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
+                ? 'bg-surface text-emerald-700 shadow-2xs dark:bg-surface-elevated dark:text-emerald-300'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <Layers2 className="h-3.5 w-3.5" />
+            <Layers2 aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Flashcard</span>
           </button>
           <button
@@ -115,29 +115,29 @@ export function QuestionsPanel({
             aria-pressed={displayMode === 'list'}
             className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 ${
               displayMode === 'list'
-                ? 'bg-white text-emerald-700 shadow-2xs dark:bg-[#242931] dark:text-emerald-300'
-                : 'text-neutral-600 hover:text-neutral-900 dark:text-[#8b949e] dark:hover:text-[#edf0f3]'
+                ? 'bg-surface text-emerald-700 shadow-2xs dark:bg-surface-elevated dark:text-emerald-300'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <List className="h-3.5 w-3.5" />
+            <List aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Danh sách</span>
           </button>
         </div>
       </div>
 
       {filteredEntries.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center dark:border-[#2a2f36]">
+        <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center dark:border-border-default">
           {criteria.scope === 'all' && isLoadingAllTracks ? (
             <p
               role="status"
-              className="inline-flex items-center gap-2 text-sm text-neutral-500 dark:text-[#8b949e]"
+              className="inline-flex items-center gap-2 text-sm text-ink-muted"
             >
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-emerald-500" />
               <span>Đang tải và tìm kiếm trên các Track còn lại...</span>
             </p>
           ) : (
             <>
-              <p className="text-sm text-neutral-500 dark:text-[#8b949e]">
+              <p className="text-sm text-ink-muted">
                 {isFiltered
                   ? 'Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.'
                   : 'Chủ đề này chưa có câu hỏi phỏng vấn nào.'}
@@ -148,7 +148,7 @@ export function QuestionsPanel({
                   onClick={resetFilters}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                   <span>Xóa bộ lọc</span>
                 </button>
               )}

@@ -64,14 +64,14 @@ export function CodeBlock({ snippet }: CodeBlockProps) {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-100/80 dark:border-[#2a2f36] dark:bg-[#14171a]">
-      <div className="flex items-center justify-between border-b border-neutral-200/90 px-3.5 py-2 text-xs dark:border-[#262b32]">
+    <div className="my-3 overflow-hidden rounded-xl border border-border-default bg-surface-subtle">
+      <div className="flex items-center justify-between border-b border-border-subtle px-3.5 py-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="rounded bg-neutral-200/90 px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase text-neutral-700 dark:bg-[#232830] dark:text-neutral-300">
+          <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase text-ink-secondary">
             {snippet.language}
           </span>
           {snippet.title && (
-            <span className="font-medium text-neutral-600 dark:text-neutral-400">
+            <span className="font-medium text-ink-secondary">
               {snippet.title}
             </span>
           )}
@@ -80,16 +80,16 @@ export function CodeBlock({ snippet }: CodeBlockProps) {
           type="button"
           onClick={handleCopy}
           aria-label="Copy code"
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-neutral-600 transition hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#232830] dark:hover:text-neutral-100"
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted transition hover:bg-surface-hover hover:text-ink"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check aria-hidden="true" className="h-3.5 w-3.5 text-emerald-500" />
               <span className="text-emerald-600 dark:text-emerald-400">Đã copy</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" />
+              <Copy aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Copy</span>
             </>
           )}

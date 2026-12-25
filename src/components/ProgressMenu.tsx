@@ -129,9 +129,9 @@ export function ProgressMenu({
         }}
         aria-expanded={open}
         aria-label={`Tiến độ ${overallStats.mastered}/${overallStats.total}`}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:gap-2 sm:px-3 dark:border-[#2a2f36] dark:bg-[#1b1f24] dark:text-[#d0d7de] dark:hover:border-emerald-500/40"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:gap-2 sm:px-3 dark:text-[#d0d7de] dark:hover:border-emerald-500/40"
       >
-        <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+        <TrendingUp className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
         <span className="font-mono">
           {overallStats.mastered}/{overallStats.total}
         </span>
@@ -141,9 +141,9 @@ export function ProgressMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-neutral-200 bg-white p-4 shadow-lg dark:border-[#2a2f36] dark:bg-[#1a1d21]">
+        <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-border-default bg-surface p-4 shadow-lg">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-[#8b949e]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Tiến độ tổng thể
             </h3>
             <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
@@ -151,7 +151,7 @@ export function ProgressMenu({
             </span>
           </div>
 
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-[#242931]">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-surface-elevated">
             <div
               className="h-full rounded-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${overallStats.percent}%` }}
@@ -163,7 +163,7 @@ export function ProgressMenu({
               <div className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                 {overallStats.mastered}
               </div>
-              <div className="text-[11px] text-neutral-600 dark:text-[#9aa4b2]">
+              <div className="text-[11px] text-ink-secondary">
                 Đã nắm
               </div>
             </div>
@@ -171,15 +171,15 @@ export function ProgressMenu({
               <div className="font-mono font-bold text-amber-700 dark:text-amber-300">
                 {overallStats.reviewing}
               </div>
-              <div className="text-[11px] text-neutral-600 dark:text-[#9aa4b2]">
+              <div className="text-[11px] text-ink-secondary">
                 Đang ôn
               </div>
             </div>
-            <div className="rounded-lg bg-neutral-100 p-2 dark:bg-[#22272e]">
+            <div className="rounded-lg bg-surface-elevated p-2">
               <div className="font-mono font-bold text-neutral-700 dark:text-[#d0d7de]">
                 {overallStats.unknown}
               </div>
-              <div className="text-[11px] text-neutral-600 dark:text-[#9aa4b2]">
+              <div className="text-[11px] text-ink-secondary">
                 Chưa biết
               </div>
             </div>
@@ -195,31 +195,31 @@ export function ProgressMenu({
               }`}
             >
               {feedback.type === 'error' ? (
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
               <span>{feedback.message}</span>
             </div>
           )}
 
-          <div className="mt-4 space-y-2 border-t border-neutral-200/80 pt-3 dark:border-[#262b32]">
+          <div className="mt-4 space-y-2 border-t border-border-subtle pt-3">
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleExport}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#14171a] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border-default bg-white px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:bg-surface-subtle dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Export JSON</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:border-[#2a2f36] dark:bg-[#14171a] dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border-default bg-white px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:border-emerald-500/40 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:bg-surface-subtle dark:text-[#d0d7de] dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Import JSON</span>
               </button>
               <input
@@ -238,7 +238,7 @@ export function ProgressMenu({
                 onClick={() => setConfirmingReset(true)}
                 className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:text-rose-400"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset tiến độ</span>
               </button>
             ) : (
@@ -250,7 +250,7 @@ export function ProgressMenu({
                   <button
                     type="button"
                     onClick={() => setConfirmingReset(false)}
-                    className="min-h-10 rounded-md px-2.5 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 dark:text-[#9aa4b2] dark:hover:bg-[#22272e]"
+                    className="min-h-10 rounded-md px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0"
                   >
                     Hủy
                   </button>

@@ -92,21 +92,21 @@ export function UserGuideModal({
         aria-modal="true"
         aria-labelledby="user-guide-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl dark:border-[#2a2f36] dark:bg-[#1a1d21]"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-default bg-surface shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200/80 px-5 py-4 sm:px-6 dark:border-[#262b32]">
+        <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-              <Compass className="h-4 w-4" />
+              <Compass className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="user-guide-title"
-                className="text-base font-bold text-neutral-900 dark:text-[#f3f5f7]"
+                className="text-base font-bold text-ink"
               >
                 Hướng dẫn sử dụng Interview Review Hub
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-[#8b949e]">
+              <p className="text-xs text-ink-muted">
                 {totalTracks} Tracks • {totalQuestions} câu hỏi phỏng vấn Intern chọn lọc
               </p>
             </div>
@@ -117,16 +117,16 @@ export function UserGuideModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn"
-            className="flex min-h-10 min-w-10 items-center justify-center rounded-lg p-1.5 text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0 dark:text-[#8b949e] dark:hover:bg-[#242931] dark:hover:text-[#edf0f3]"
+            className="flex min-h-10 min-w-10 items-center justify-center rounded-lg p-1.5 text-ink-muted transition hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-0 sm:min-w-0"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-700 sm:px-6 dark:text-[#b4bcc8]">
           <section className="rounded-xl border border-emerald-500/25 bg-emerald-500/7 p-4 dark:bg-emerald-500/10">
             <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Lộ trình ôn tập hiệu quả (2 bước)
             </h3>
             <ol className="mt-2.5 space-y-2 text-[13.5px] text-neutral-800 dark:text-[#e2e6ec]">
@@ -149,23 +149,23 @@ export function UserGuideModal({
           </section>
 
           <section className="space-y-2.5">
-            <h3 className="flex items-center gap-2 font-semibold text-neutral-900 dark:text-[#f3f5f7]">
-              <Layers className="h-4 w-4 text-emerald-500" />
+            <h3 className="flex items-center gap-2 font-semibold text-ink">
+              <Layers className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Chế độ Flashcard & Phím tắt
             </h3>
             <p className="text-[13.5px]">
               Bạn có thể chuyển đổi linh hoạt giữa{' '}
-              <strong className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
+              <strong className="font-semibold text-ink">
                 Flashcard
               </strong>{' '}
               (tập trung từng câu) và{' '}
-              <strong className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
+              <strong className="font-semibold text-ink">
                 Danh sách
               </strong>{' '}
               (đọc lướt nhiều câu). Khi đang ở chế độ Flashcard:
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-lg border border-neutral-200/80 bg-neutral-50/80 px-3 py-2 text-xs dark:border-[#262b32] dark:bg-[#14171a]">
+              <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
                 <span>Lật xem / ẩn đáp án</span>
                 <span className="inline-flex items-center gap-1">
                   <kbd className="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-700 dark:border-[#343b44] dark:bg-[#1f242b] dark:text-[#edf0f3]">
@@ -174,7 +174,7 @@ export function UserGuideModal({
                   <span className="text-neutral-400">hoặc click thẻ</span>
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-neutral-200/80 bg-neutral-50/80 px-3 py-2 text-xs dark:border-[#262b32] dark:bg-[#14171a]">
+              <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
                 <span>Chuyển câu trước / sau</span>
                 <span className="inline-flex items-center gap-1">
                   <kbd className="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-700 dark:border-[#343b44] dark:bg-[#1f242b] dark:text-[#edf0f3]">
@@ -186,8 +186,8 @@ export function UserGuideModal({
                 </span>
               </div>
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-[#8b949e]">
-              <Keyboard className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+              <Keyboard className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
               Mẹo: Dùng nút <strong className="font-medium">Xáo bài</strong> kết hợp bộ lọc{' '}
               <strong className="font-medium">Chưa thuộc</strong> để chỉ ôn lại những câu bạn chưa
               nắm vững.
@@ -195,8 +195,8 @@ export function UserGuideModal({
           </section>
 
           <section className="space-y-2">
-            <h3 className="flex items-center gap-2 font-semibold text-neutral-900 dark:text-[#f3f5f7]">
-              <Search className="h-4 w-4 text-emerald-500" />
+            <h3 className="flex items-center gap-2 font-semibold text-ink">
+              <Search className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Tìm kiếm không dấu & Bộ lọc đa chiều
             </h3>
             <ul className="space-y-1.5 text-[13.5px]">
@@ -204,7 +204,7 @@ export function UserGuideModal({
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                 <span>
                   Ô tìm kiếm hỗ trợ{' '}
-                  <strong className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
+                  <strong className="font-semibold text-ink">
                     tiếng Việt không dấu
                   </strong>{' '}
                   (ví dụ gõ <code className="rounded bg-emerald-500/10 px-1 py-0.5 font-mono text-xs text-emerald-700 dark:text-emerald-300">dong bo</code>,{' '}
@@ -216,7 +216,7 @@ export function UserGuideModal({
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                 <span>
                   Bật phạm vi{' '}
-                  <strong className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
+                  <strong className="font-semibold text-ink">
                     Tất cả Tracks
                   </strong>{' '}
                   để tra cứu xuyên suốt toàn bộ {totalTracks} Track cùng lúc.
@@ -234,8 +234,8 @@ export function UserGuideModal({
           </section>
 
           <section className="space-y-2">
-            <h3 className="flex items-center gap-2 font-semibold text-neutral-900 dark:text-[#f3f5f7]">
-              <Download className="h-4 w-4 text-emerald-500" />
+            <h3 className="flex items-center gap-2 font-semibold text-ink">
+              <Download className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Tiến độ cá nhân hóa & Sao lưu JSON
             </h3>
             <ul className="space-y-1.5 text-[13.5px]">
@@ -252,7 +252,7 @@ export function UserGuideModal({
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                 <span>
                   Dữ liệu tiến độ được lưu{' '}
-                  <strong className="font-semibold text-neutral-900 dark:text-[#f3f5f7]">
+                  <strong className="font-semibold text-ink">
                     riêng trên trình duyệt của bạn
                   </strong>{' '}
                   (<code className="rounded bg-emerald-500/10 px-1 py-0.5 font-mono text-xs text-emerald-700 dark:text-emerald-300">localStorage</code>) — không cần đăng nhập và không dùng chung với người khác.
@@ -269,8 +269,8 @@ export function UserGuideModal({
             </ul>
           </section>
 
-          <section className="flex items-start gap-2.5 rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 text-xs text-neutral-600 dark:border-[#262b32] dark:bg-[#14171a] dark:text-[#9aa4b2]">
-            <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+          <section className="flex items-start gap-2.5 rounded-xl border border-border-subtle bg-surface-subtle p-3.5 text-xs text-ink-secondary">
+            <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
             <span>
               Mỗi câu hỏi đều đính kèm <strong className="font-medium">link tài liệu gốc</strong>{' '}
               (Oracle, Spring, Python, Django, MDN, React, PostgreSQL...) ở cuối đáp án để bạn đọc
@@ -280,8 +280,8 @@ export function UserGuideModal({
           </section>
         </div>
 
-        <div className="flex items-center justify-between border-t border-neutral-200/80 bg-neutral-50/70 px-5 py-3.5 sm:px-6 dark:border-[#262b32] dark:bg-[#14171a]">
-          <span className="text-xs text-neutral-500 dark:text-[#8b949e]">
+        <div className="flex items-center justify-between border-t border-border-subtle bg-surface-subtle px-5 py-3.5 sm:px-6">
+          <span className="text-xs text-ink-muted">
             Nhấn <kbd className="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[11px] dark:border-[#343b44] dark:bg-[#1f242b]">Esc</kbd> để đóng
           </span>
           <button

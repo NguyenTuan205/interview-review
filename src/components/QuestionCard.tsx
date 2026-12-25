@@ -23,10 +23,10 @@ export function QuestionCard({
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
-    <article className="overflow-hidden rounded-xl border border-neutral-200/90 bg-white transition hover:border-neutral-300 dark:border-[#2a2f36] dark:bg-[#1a1d21] dark:hover:border-[#363d47]">
+    <article className="overflow-hidden rounded-xl border border-border-default bg-surface transition hover:border-neutral-300 dark:hover:border-[#363d47]">
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-mono font-medium text-neutral-400 dark:text-[#76808d]">
+          <span className="font-mono font-medium text-ink-muted">
             #{String(index + 1).padStart(2, '0')}
           </span>
           {topicTitle && (
@@ -41,7 +41,7 @@ export function QuestionCard({
           </span>
         </div>
 
-        <h3 className="mt-3 text-base font-semibold leading-snug text-neutral-900 dark:text-[#f3f5f7]">
+        <h3 className="mt-3 text-base font-semibold leading-snug text-ink">
           <InlineFormattedText text={question.question} />
         </h3>
 
@@ -50,16 +50,16 @@ export function QuestionCard({
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
             aria-expanded={isExpanded}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-emerald-500/12 hover:text-emerald-700 dark:bg-[#22272e] dark:text-[#d0d7de] dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-emerald-500/12 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
           >
             {isExpanded ? (
               <>
-                <ChevronUp className="h-4 w-4" />
+                <ChevronUp aria-hidden="true" className="h-4 w-4" />
                 Ẩn đáp án
               </>
             ) : (
               <>
-                <ChevronDown className="h-4 w-4" />
+                <ChevronDown aria-hidden="true" className="h-4 w-4" />
                 Xem đáp án
               </>
             )}

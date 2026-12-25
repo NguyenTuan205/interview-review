@@ -29,23 +29,23 @@ export function StudyNotesPanel({
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-[#2a2f36] dark:text-[#8b949e]">
+        <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-ink-muted dark:border-border-default">
           Chủ đề này chưa có bài Study Note nào.
         </p>
       )}
 
-      <div className="mt-10 grid grid-cols-1 gap-3 border-t border-neutral-200/80 pt-6 sm:grid-cols-2 dark:border-[#262b32]">
+      <div className="mt-10 grid grid-cols-1 gap-3 border-t border-border-subtle pt-6 sm:grid-cols-2">
         {prevTopic ? (
           <button
             type="button"
             onClick={() => handleNavigateTopic(prevTopic.id)}
-            className="flex flex-col items-start rounded-xl border border-neutral-200 bg-white p-4 text-left transition hover:border-emerald-500/45 dark:border-[#2a2f36] dark:bg-[#181b1f] dark:hover:border-emerald-500/45"
+            className="flex flex-col items-start rounded-xl border border-border-default bg-surface p-4 text-left transition hover:border-emerald-500/45"
           >
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
-              <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted">
+              <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
               Chủ đề trước
             </span>
-            <span className="mt-1 text-sm font-semibold text-neutral-900 dark:text-[#edf0f3]">
+            <span className="mt-1 text-sm font-semibold text-ink">
               {prevTopic.title}
             </span>
           </button>
@@ -57,13 +57,13 @@ export function StudyNotesPanel({
           <button
             type="button"
             onClick={() => handleNavigateTopic(nextTopic.id)}
-            className="flex flex-col items-end rounded-xl border border-neutral-200 bg-white p-4 text-right transition hover:border-emerald-500/45 dark:border-[#2a2f36] dark:bg-[#181b1f] dark:hover:border-emerald-500/45"
+            className="flex flex-col items-end rounded-xl border border-border-default bg-surface p-4 text-right transition hover:border-emerald-500/45"
           >
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 dark:text-[#8b949e]">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted">
               Chủ đề tiếp theo
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </span>
-            <span className="mt-1 text-sm font-semibold text-neutral-900 dark:text-[#edf0f3]">
+            <span className="mt-1 text-sm font-semibold text-ink">
               {nextTopic.title}
             </span>
           </button>
