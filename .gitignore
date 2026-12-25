@@ -16,6 +16,7 @@ build/
 GLOSSARY.md
 GLOSSARY-MAP.md
 .scratch/
+.agents/
 
 # Environment variables
 .env
