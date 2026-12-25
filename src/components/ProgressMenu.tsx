@@ -127,7 +127,7 @@ export function ProgressMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-72 rounded-xl border border-neutral-200 bg-white p-4 shadow-lg dark:border-[#2a2f36] dark:bg-[#1a1d21]">
+        <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-neutral-200 bg-white p-4 shadow-lg dark:border-[#2a2f36] dark:bg-[#1a1d21]">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-[#8b949e]">
               Tiến độ tổng thể
