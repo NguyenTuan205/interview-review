@@ -36,105 +36,263 @@
     {
       "id": "web-note-html-scripts",
       "topicId": "html-semantic-a11y",
-      "title": "Semantic HTML, Accessibility & Cách trình duyệt tải `<script>`",
-      "summary": "**Semantic HTML** sử dụng các thẻ mang đúng ý nghĩa cấu trúc (`<header>`, `<nav>`, `<main>`, `<article>`, `<section>`, `<button>`) thay vì bọc mọi thứ bằng `<div>`. Điều này giúp cải thiện đồng thời **SEO**, **Accessibility (screen reader)** và khả năng bảo trì code.",
+      "title": "Semantic HTML, Accessibility (a11y) & Cách trình duyệt tải `<script>`",
+      "summary": "**Semantic HTML** là cách chọn thẻ HTML đúng ý nghĩa nội dung (như `<header>`, `<nav>`, `<main>`, `<button>`) thay vì bọc mọi thứ bằng `<div>`. Cách làm này giúp cải thiện đồng thời **SEO** (xếp hạng tìm kiếm), **Accessibility (khả năng tiếp cận cho người khuyết tật)** và tốc độ bảo trì code. Bên cạnh đó, hiểu cách trình duyệt tải **`<script>` thường / `async` / `defer`** giúp trang web hiển thị nhanh và tránh lỗi chưa có DOM.",
+      "sections": [
+        {
+          "heading": "1. Semantic HTML (Thẻ ngữ nghĩa) là gì?",
+          "content": "**Là gì?** Là việc sử dụng các thẻ HTML mô tả đúng **vai trò của nội dung bên trong**, thay vì dùng thẻ trung tính `<div>` (khối) và `<span>` (chữ trong dòng) cho mọi chỗ.\n\nCác thẻ ngữ nghĩa cốt lõi hay gặp nhất:\n- **`<header>`**: Phần đầu trang hoặc đầu một mục (thường chứa logo, tiêu đề, thanh tìm kiếm).\n- **`<nav>`**: Khu vực chứa các liên kết điều hướng chính (menu, breadcrumb).\n- **`<main>`**: Nội dung chính **duy nhất** của trang (mỗi trang chỉ nên có 1 thẻ `<main>`).\n- **`<section>`**: Nhóm các nội dung liên quan theo một chủ đề (thường đi kèm thẻ tiêu đề `<h2>`–`<h6>`).\n- **`<article>`**: Một khối nội dung **độc lập**, có thể tách ra đăng riêng vẫn trọn nghĩa (bài viết blog, thẻ tin tức, bình luận).\n- **`<aside>`**: Nội dung phụ bên lề (thanh sidebar, mục bài viết liên quan).\n- **`<footer>`**: Phần chân trang (bản quyền, thông tin liên hệ, liên kết phụ).\n- **`<button>` vs `<a href>`**: Dùng `<button>` cho **hành động** (lưu, xóa, mở modal); dùng `<a href>` cho **điều hướng** tới URL khác.",
+          "codeSnippet": {
+            "language": "html",
+            "title": "So sánh cấu trúc bằng div và Semantic HTML chuẩn",
+            "code": "<!-- Tránh: toàn thẻ div vô nghĩa -->\n<div class=\"top\"><div class=\"menu\">...</div></div>\n<div class=\"post\"><div class=\"btn\" onclick=\"save()\">Lưu</div></div>\n\n<!-- Nên: rõ vai trò từng vùng nội dung -->\n<header>\n  <nav aria-label=\"Điều hướng chính\">...</nav>\n</header>\n<main>\n  <article>\n    <h1>Tiêu đề bài viết</h1>\n    <button type=\"button\">Lưu bài viết</button>\n  </article>\n</main>"
+          }
+        },
+        {
+          "heading": "2. Tại sao cần Semantic HTML? — SEO, Accessibility (a11y) & Bảo trì",
+          "content": "Viết đúng thẻ ngữ nghĩa mang lại 3 lợi ích lớn ngay cả khi giao diện nhìn bằng mắt giống hệt nhau:\n- **SEO (Search Engine Optimization — Tối ưu công cụ tìm kiếm):** Bot của Google đọc cấu trúc `<h1>` → `<h2>`, `<main>`, `<article>`, `<nav>` để biết đâu là nội dung trọng tâm của trang và đâu chỉ là menu/chân trang.\n- **Accessibility (a11y — Khả năng tiếp cận):** Người khiếm thị dùng phần mềm đọc màn hình (**Screen Reader**) hoặc người không dùng chuột sẽ dựa vào thẻ chuẩn để nhảy nhanh tới menu/nội dung chính. Các thẻ tương tác chuẩn như `<button>` và `<a href>` có sẵn hỗ trợ phím **`Tab`** (focus), **`Enter`/`Space`** (kích hoạt) mà bạn không cần tự code thêm.\n- **Thuộc tính hỗ trợ a11y quan trọng:**\n  - **`alt`** trên `<img>`: Mô tả ảnh khi ảnh lỗi hoặc cho Screen Reader đọc (ảnh trang trí thuần túy thì để `alt=\"\"`).\n  - **`<label for=\"...\">`** gắn với `id` của `<input>`: Click vào chữ cũng focus vào ô nhập, đồng thời Screen Reader đọc rõ tên ô.\n  - **`aria-label`**: Nhãn văn bản ẩn cho các nút chỉ có biểu tượng (icon button, ví dụ nút `X` đóng hộp thoại).\n- **Dễ đọc, dễ bảo trì:** Nhìn vào `<footer>` hay `<nav>` lập trình viên khác hiểu ngay chức năng mà không cần đoán qua tên class CSS."
+        },
+        {
+          "heading": "3. Cách trình duyệt tải <script>: thường vs async vs defer",
+          "content": "**Vấn đề:** Khi trình duyệt đọc file HTML từ trên xuống dưới (gọi là **parse HTML** để xây cây **DOM**), mỗi lần gặp thẻ `<script>` nó cần tải file JavaScript về và chạy file đó. Nếu không kiểm soát tốt, màn hình người dùng sẽ bị trắng trong lúc chờ tải JS.\n\nCó 3 chế độ hoạt động:\n1. **`<script src=\"app.js\">` (mặc định — chặn HTML):** Trình duyệt **dừng parse HTML**, tải file JS xong rồi **chạy ngay**, sau đó mới parse tiếp phần HTML còn lại. Nếu đặt ở `<head>`, trang bị khựng và code JS không tìm thấy các thẻ nằm bên dưới trong `<body>`.\n2. **`<script async src=\"track.js\">` (tải song song, chạy ngay khi xong):** Tải file JS **song song** với việc parse HTML. Nhưng hễ file nào tải xong trước thì **dừng HTML lại để chạy ngay**. Vì vậy **không đảm bảo thứ tự** giữa nhiều file và không chắc DOM đã đầy đủ. Chỉ hợp cho script độc lập như Google Analytics hoặc widget quảng cáo.\n3. **`<script defer src=\"app.js\">` (tải song song, chờ HTML xong mới chạy):** Tải file JS **song song** với parse HTML, nhưng **kiên nhẫn chờ toàn bộ HTML parse xong** rồi mới chạy — và **giữ đúng thứ tự** khai báo giữa các file `defer`. Đây là lựa chọn chuẩn cho phần lớn ứng dụng web hiện đại."
+        },
+        {
+          "heading": "4. Hai sự kiện hay đi kèm: DOMContentLoaded vs window.onload",
+          "content": "Trong phỏng vấn script loading, interviewer rất hay hỏi thêm 2 mốc thời gian này:\n- **`DOMContentLoaded`**: Kích hoạt ngay khi **cây HTML/DOM đã parse xong** (và các script `defer` đã chạy xong), **không chờ** ảnh, font hay iframe bên ngoài tải hết. Rất hợp để khởi tạo logic gắn sự kiện DOM.\n- **`window.onload` (sự kiện `load`)**: Kích hoạt muộn hơn, khi **toàn bộ tài nguyên** của trang (HTML, CSS, ảnh, iframe, font) đều đã tải xong.\n\n**Lưu ý:** Thẻ `<script type=\"module\">` (ES Modules) **mặc định có hành vi giống `defer`** — không chặn parse HTML và chạy theo thứ tự sau khi DOM sẵn sàng."
+        }
+      ],
       "keyPoints": [
-        "Thẻ `<script>` mặc định **chặn parse HTML** cho đến khi tải và chạy xong.",
-        "`<script async>`: tải song song với HTML, nhưng **dừng parse HTML ngay khi tải xong** để chạy (không đảm bảo thứ tự giữa nhiều file).",
-        "`<script defer>`: tải song song với HTML và chỉ chạy **sau khi HTML parse xong**, giữ đúng thứ tự khai báo (khuyên dùng cho script ứng dụng)."
+        "**Semantic HTML** (`<header>`, `<nav>`, `<main>`, `<article>`, `<button>`) giúp tối ưu **SEO**, hỗ trợ **Screen Reader / bàn phím (a11y)** và làm code dễ bảo trì hơn `<div>`.",
+        "Nút chỉ có icon phải thêm `aria-label`; ảnh có ý nghĩa phải có `alt`; ô nhập trong form phải gắn `<label for=\"...\">`.",
+        "`<script>` thường **chặn parse HTML**; `async` tải song song nhưng **chạy ngay khi tải xong** (không giữ thứ tự); `defer` tải song song, chạy **sau khi HTML parse xong** và **giữ đúng thứ tự**."
       ],
       "comparisonTable": {
         "headers": ["Thuộc tính", "Chặn parse HTML?", "Thời điểm chạy", "Giữ đúng thứ tự?"],
         "rows": [
-          ["`<script>`", "Có", "Chạy ngay tại vị trí gặp thẻ", "Có"],
-          ["`<script async>`", "Không (chỉ chặn lúc chạy)", "Chạy ngay khi tải xong", "Không"],
+          ["`<script>`", "Có (cả lúc tải lẫn lúc chạy)", "Chạy ngay tại vị trí gặp thẻ", "Có"],
+          ["`<script async>`", "Không tải (chỉ chặn lúc chạy)", "Chạy ngay khi file tải xong", "Không"],
           ["`<script defer>`", "Không", "Sau khi HTML parse xong, trước `DOMContentLoaded`", "Có"]
         ]
       },
       "codeSnippet": {
         "language": "html",
-        "title": "Cấu trúc Semantic HTML & defer script chuẩn",
+        "title": "Cấu trúc Semantic HTML và defer script chuẩn",
         "code": "<main>\n  <article>\n    <h1>Tiêu đề bài viết</h1>\n    <button type=\"button\" aria-label=\"Lưu bài viết\">Lưu</button>\n  </article>\n</main>\n<script src=\"app.js\" defer></script>"
       },
       "pitfalls": [
-        "Dùng `<div onclick=\"...\">` thay cho `<button>` làm mất khả năng focus bằng phím `Tab`, mất kích hoạt bằng `Enter`/`Space` và gây khó khăn cho người dùng screen reader."
+        "Dùng `<div onclick=\"...\">` thay cho `<button>` làm mất khả năng focus bằng phím `Tab`, mất kích hoạt bằng `Enter`/`Space` và khiến Screen Reader không nhận ra đó là nút bấm.",
+        "Dùng `async` cho 2 file phụ thuộc nhau (ví dụ `utils.js` và `app.js`): nếu `app.js` nhỏ hơn và tải xong trước, code sẽ lỗi `ReferenceError` vì `utils.js` chưa chạy.",
+        "Quên `alt` trên `<img>` hoặc dùng `<h1>` lặp lại bừa bãi chỉ để chỉnh chữ to (nên dùng 1 `<h1>` chính cho mỗi trang và chỉnh cỡ chữ bằng CSS)."
       ]
     },
     {
       "id": "web-note-css-layout",
       "topicId": "css-box-flexbox-grid",
-      "title": "CSS Box Model, Flexbox vs Grid & Specificity",
-      "summary": "Mọi phần tử HTML là một hình hộp gồm **Content → Padding → Border → Margin**. Thiết lập `box-sizing: border-box` giúp `width`/`height` bao gồm cả padding và border, tránh vỡ layout. Khi bố cục, dùng **Flexbox** cho 1 chiều (hàng hoặc cột) và **CSS Grid** cho lưới 2 chiều (cả hàng lẫn cột).",
-      "keyPoints": [
-        "**`box-sizing: content-box`** (mặc định): tổng chiều rộng = `width + padding + border`. **`border-box`**: tổng chiều rộng = đúng `width`.",
-        "**Flexbox**: 1D (`justify-content` theo Main Axis, `align-items` theo Cross Axis). **Grid**: 2D (`grid-template-columns`, `gap`).",
-        "**Specificity** tăng dần: Element (`div`) < Class/Pseudo-class (`.btn`, `:hover`) < ID (`#nav`) < Inline style < `!important`."
+      "title": "CSS Box Model, Specificity, Flexbox vs Grid & Position",
+      "summary": "Mọi phần tử HTML đều được trình duyệt vẽ thành một hình hộp theo **CSS Box Model**. Nắm vững **`box-sizing: border-box`**, cơ chế chấm điểm ưu tiên **Specificity**, cách chọn **Flexbox (1 chiều)** hay **CSS Grid (2 chiều)** và 5 giá trị **`position`** sẽ giúp bạn tự dựng mọi layout mà không bị vỡ giao diện hay lạm dụng `!important`.",
+      "sections": [
+        {
+          "heading": "1. CSS Box Model & box-sizing (content-box vs border-box)",
+          "content": "**Là gì?** Trình duyệt xem mỗi thẻ HTML như một hộp chữ nhật gồm 4 lớp từ trong ra ngoài:\n1. **Content**: Vùng chứa chữ, ảnh (`width`, `height`).\n2. **Padding**: Khoảng đệm **bên trong** (giữa nội dung và đường viền).\n3. **Border**: Đường viền bao quanh phần tử.\n4. **Margin**: Khoảng cách **bên ngoài** (đẩy các phần tử khác ra xa).\n\n**`content-box` vs `border-box`:**\n- **`box-sizing: content-box` (mặc định của trình duyệt):** `width: 200px` chỉ tính phần **Content**. Nếu bạn thêm `padding: 20px` và `border: 5px` hai bên trái/phải, tổng chiều rộng thực tế phình thành `200 + 40 + 10 = 250px` → rất dễ làm rớt cột!\n- **`box-sizing: border-box` (khuyên dùng):** `width: 200px` bao gồm **cả Content + Padding + Border**. Thêm padding hay border thì phần content tự co lại để hộp giữ đúng `200px`.\n\n**Bẫy Margin Collapsing:** Hai `margin` **dọc** (trên/dưới) nằm liền kề nhau sẽ **gộp lại thành 1** bằng giá trị lớn hơn (ví dụ `margin-bottom: 20px` gặp `margin-top: 30px` thì khoảng cách là `30px`, không phải `50px`). Margin **ngang** thì không bị gộp."
+        },
+        {
+          "heading": "2. CSS Specificity (Độ ưu tiên bộ chọn)",
+          "content": "**Là gì?** Khi nhiều quy tắc CSS cùng nhắm vào một thẻ HTML và đặt khác giá trị (ví dụ một chỗ ghi `color: red`, một chỗ ghi `color: blue`), trình duyệt dùng điểm **Specificity** để quyết định quy tắc nào thắng.\n\nThứ tự ưu tiên từ thấp đến cao (theo nhóm 4 bậc `(inline, id, class, element)`):\n1. **Element / Pseudo-element** — `(0, 0, 0, 1)`: ví dụ `div`, `p`, `::before`.\n2. **Class / Attribute / Pseudo-class** — `(0, 0, 1, 0)`: ví dụ `.btn`, `[type=\"text\"]`, `:hover`.\n3. **ID** — `(0, 1, 0, 0)`: ví dụ `#header`.\n4. **Inline style** — `(1, 0, 0, 0)`: viết thẳng `<div style=\"color: red\">`.\n5. **`!important`**: Phá vỡ thang điểm trên để ép thắng (chỉ dùng khi bất khả kháng, ví dụ ghi đè CSS thư viện ngoài không sửa được).\n\n**Quy tắc hòa điểm:** Nếu hai bộ chọn có cùng điểm Specificity, quy tắc **viết sau** trong file CSS sẽ thắng (nguyên lý **Cascade**). Ví dụ `#nav .link` (`0,1,1,0`) luôn thắng `.header .nav .link` (`0,0,3,0`) vì 1 ID lớn hơn bất kỳ số lượng class nào."
+        },
+        {
+          "heading": "3. Flexbox (1 chiều) vs CSS Grid (2 chiều)",
+          "content": "**Flexbox — Layout 1 chiều (hàng HOẶC cột):** Phù hợp để sắp xếp các phần tử con nối tiếp trên **1 trục chính** (ví dụ navbar, thanh công cụ, nhóm nút, căn giữa card). Nó **lấy nội dung làm trọng tâm**.\n- **`flex-direction`**: `row` (mặc định, ngang) hoặc `column` (dọc). Trục bạn chọn gọi là **Main Axis** (trục chính), trục vuông góc với nó là **Cross Axis** (trục phụ).\n- **`justify-content`**: Căn chỉnh phần tử dọc theo **Main Axis** (`flex-start`, `center`, `space-between`, `space-around`).\n- **`align-items`**: Căn chỉnh phần tử dọc theo **Cross Axis** (`stretch`, `center`, `flex-start`).\n- **`flex-wrap: wrap`** và **`gap`**: Cho phép xuống hàng khi hết chỗ và tạo khoảng cách đều giữa các phần tử.\n\n**CSS Grid — Layout 2 chiều (cả hàng VÀ cột cùng lúc):** Phù hợp để dựng **khung bố cục lớn** (layout trang gồm header/sidebar/main, lưới card sản phẩm, dashboard). Nó **lấy khung lưới làm trọng tâm**.\n- **`grid-template-columns`**: Định nghĩa số cột và độ rộng, ví dụ `repeat(3, 1fr)` (3 cột bằng nhau, `fr` là phần không gian còn lại).\n- **`gap`**: Tạo khoảng cách giữa các hàng và cột.",
+          "codeSnippet": {
+            "language": "css",
+            "title": "Kết hợp CSS Grid chia khung và Flexbox căn chỉnh bên trong",
+            "code": ".product-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 16px;\n}\n\n.card-footer {\n  display: flex;\n  justify-content: space-between; /* Trục ngang (Main Axis) */\n  align-items: center;            /* Trục dọc (Cross Axis) */\n}"
+          }
+        },
+        {
+          "heading": "4. Thuộc tính position: static, relative, absolute, fixed & sticky",
+          "content": "Thuộc tính `position` quyết định cách định vị một phần tử trên trang:\n- **`static`** (mặc định): Nằm theo luồng HTML bình thường. Các thuộc tính `top`, `right`, `bottom`, `left` và `z-index` **không có tác dụng**.\n- **`relative`**: Dịch chuyển so với **vị trí ban đầu của chính nó**, nhưng **vẫn giữ nguyên khoảng trống cũ** trong layout. Rất hay đặt lên thẻ cha để làm mốc tọa độ cho con `absolute`.\n- **`absolute`**: **Tách hẳn khỏi luồng layout** (không chiếm chỗ cũ), định vị theo **tổ tiên gần nhất có `position` khác `static`**. Nếu không có tổ tiên nào như vậy, nó bám theo `<html>` / khung trang ban đầu. Hợp cho badge thông báo, dropdown, icon trong ô input.\n- **`fixed`**: Tách khỏi luồng layout và **cố định theo cửa sổ trình duyệt (viewport)** — cuộn trang vẫn đứng yên một chỗ. Hợp cho navbar dính đỉnh, nút cuộn lên đầu trang, popup chat.\n- **`sticky`**: **Lai giữa `relative` và `fixed`** — bình thường cuộn theo luồng, nhưng khi chạm tới ngưỡng (ví dụ `top: 0`) sẽ **dính lại** trong phạm vi thẻ cha chứa nó. Hợp cho tiêu đề bảng hoặc mục lục bên cạnh.\n\n**Lưu ý `z-index`:** Chỉ hoạt động trên phần tử có `position` khác `static` (hoặc con trực tiếp của Flex/Grid) và bị giới hạn trong **Stacking Context** (lớp xếp chồng) của thẻ cha."
+        }
       ],
+      "keyPoints": [
+        "Luôn đặt `box-sizing: border-box` để `width`/`height` bao gồm cả `padding` và `border`.",
+        "**Specificity** tăng dần: Element (`div`) < Class/Pseudo-class (`.btn`, `:hover`) < ID (`#nav`) < Inline style < `!important`.",
+        "**Flexbox** cho bố cục **1 chiều** (navbar, toolbar, căn giữa); **CSS Grid** cho bố cục **2 chiều** (khung trang, lưới card).",
+        "`relative` làm mốc tọa độ và giữ chỗ; `absolute` tách luồng theo cha gần nhất khác `static`; `fixed` cố định theo viewport; `sticky` dính khi cuộn tới ngưỡng."
+      ],
+      "comparisonTable": {
+        "headers": ["Giá trị position", "Giữ chỗ cũ trong layout?", "Định vị theo mốc nào?", "Ứng dụng phổ biến"],
+        "rows": [
+          ["`static`", "Có", "Luồng HTML bình thường", "Mặc định mọi thẻ"],
+          ["`relative`", "Có", "Vị trí gốc của chính nó", "Làm mốc cho thẻ con `absolute`"],
+          ["`absolute`", "Không", "Tổ tiên gần nhất khác `static`", "Dropdown, badge góc card"],
+          ["`fixed`", "Không", "Viewport (màn hình trình duyệt)", "Floating button, modal, header cố định"],
+          ["`sticky`", "Có", "Dính theo viewport trong khung thẻ cha", "Header bảng dữ liệu, sidebar mục lục"]
+        ]
+      },
       "codeSnippet": {
         "language": "css",
-        "title": "Reset border-box & căn giữa bằng Flexbox",
+        "title": "Reset border-box và căn chỉnh thanh công cụ bằng Flexbox",
         "code": "*, *::before, *::after {\n  box-sizing: border-box;\n}\n\n.toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n}"
       },
       "pitfalls": [
-        "Lạm dụng `!important` để ghi đè CSS khiến chuỗi ưu tiên mất kiểm soát và cực khó bảo trì.",
-        "Quên rằng `position: sticky` không hoạt động nếu phần tử cha có `overflow: hidden`."
+        "Lạm dụng `!important` để đè CSS khiến chuỗi ưu tiên mất kiểm soát — về sau muốn sửa phải chồng thêm `!important` ngày càng rối.",
+        "Đặt `position: sticky` nhưng thấy không dính: kiểm tra xem thẻ cha có đặt `overflow: hidden` hoặc quên khai báo `top: 0` không.",
+        "Quên rằng khi đổi `flex-direction: column`, trục chính (`justify-content`) trở thành **trục dọc**, còn `align-items` thành **trục ngang**."
       ]
     },
     {
       "id": "web-note-js-closure-hoisting",
       "topicId": "js-scope-closure-hoisting",
-      "title": "Hoisting, Temporal Dead Zone (TDZ), Closure & `this`",
-      "summary": "JavaScript nâng khai báo biến/hàm lên đầu scope trước khi chạy (**Hoisting**). Trong đó `let`/`const` vẫn được hoist nhưng nằm trong **Temporal Dead Zone (TDZ)** cho đến dòng khai báo. **Closure** là khả năng một hàm bên trong ghi nhớ và truy cập biến thuộc lexical scope bên ngoài kể cả sau khi hàm ngoài đã kết thúc.",
-      "keyPoints": [
-        "`var`: function-scoped, hoist và gán sẵn `undefined` (dễ gây bug vòng lặp). `let`/`const`: block-scoped (`{}`), ném `ReferenceError` nếu truy cập trong TDZ.",
-        "**Closure** ứng dụng rất mạnh cho: đóng gói dữ liệu private, factory function, debounce/throttle và React Hooks (`useState`).",
-        "Arrow Function **không có `this` riêng** — nó kế thừa `this` từ lexical scope bao quanh (nên không dùng làm constructor và không đổi `this` được bằng `.bind()`)."
+      "title": "Scope, var/let/const, Hoisting/TDZ, Closure & `this`",
+      "summary": "Đây là cụm kiến thức **bắt buộc phải hiểu sâu** khi phỏng vấn JavaScript. Bạn cần phân biệt rõ phạm vi của **`var`/`let`/`const`**, cơ chế **Hoisting** và **Temporal Dead Zone (TDZ)**, bản chất **Closure** (hàm ghi nhớ môi trường bên ngoài) cùng cách **`this`** thay đổi giữa Regular Function và Arrow Function.",
+      "sections": [
+        {
+          "heading": "1. Scope (Phạm vi) & So sánh var, let, const",
+          "content": "**Scope là gì?** Là vùng code nơi một biến có thể nhìn thấy và sử dụng được. JS có 3 loại chính:\n- **Global Scope**: Khai báo ngoài cùng, nơi nào trong file cũng truy cập được.\n- **Function Scope**: Chỉ tồn tại bên trong thân hàm (đây là phạm vi của `var`).\n- **Block Scope**: Chỉ tồn tại bên trong cặp ngoặc nhọn `{}` của `if`, `for`, `while`... (đây là phạm vi của `let` và `const`).\n\nSo sánh 3 từ khóa khai báo biến:\n- **`var`** (cũ): **Function-scoped**, cho phép khai báo trùng tên (`var x = 1; var x = 2;`) và dễ rò rỉ biến ra ngoài `if`/`for`. **Không nên dùng** trong JS hiện đại.\n- **`let`**: **Block-scoped**, không cho khai báo trùng tên trong cùng scope, **cho phép gán lại giá trị** (`count = 2`).\n- **`const`**: **Block-scoped**, **không cho gán lại tham chiếu** (bắt buộc khởi tạo ngay lúc khai báo). **Lưu ý:** Nếu `const` giữ một Object hoặc Array, bạn vẫn **sửa thuộc tính/phần tử bên trong** được (`user.name = \"B\"`), vì địa chỉ tham chiếu của biến không đổi."
+        },
+        {
+          "heading": "2. Hoisting & Temporal Dead Zone (TDZ)",
+          "content": "**Hoisting là gì?** Trước khi chạy từng dòng code, engine JavaScript có một pha chuẩn bị (**Creation Phase**) để quét trước và **đưa các khai báo biến/hàm lên đầu scope** của nó.\n\nKhác biệt quan trọng giữa các loại khai báo:\n- **`var`**: Được hoist và **gán sẵn giá trị `undefined`**. Nếu đọc trước dòng khai báo sẽ in ra `undefined` (không báo lỗi, rất dễ giấu bug).\n- **`let` / `const`**: **Vẫn được hoist**, nhưng **KHÔNG được khởi tạo giá trị**. Khoảng từ đầu block `{` cho tới dòng khai báo biến gọi là **Temporal Dead Zone (TDZ — vùng chết tạm thời)** — truy cập trong vùng này sẽ ném lỗi **`ReferenceError`** ngay.\n- **Function Declaration (`function greet() {}`)**: Được hoist **cả tên lẫn thân hàm**, nên gọi trước dòng khai báo vẫn chạy bình thường.\n- **Function Expression / Arrow Function (`const greet = () => {}`)**: Tuân theo quy tắc TDZ của biến `const` (gọi trước sẽ lỗi).",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "Hoisting của var, TDZ của let/const và Function Declaration",
+            "code": "console.log(a); // undefined (var được hoist và khởi tạo undefined)\nvar a = 10;\n\n// console.log(b); // ReferenceError: Cannot access 'b' before initialization (TDZ)\nlet b = 20;\n\nsayHi(); // Chạy bình thường (Function Declaration hoist cả thân hàm)\nfunction sayHi() { console.log(\"Xin chào!\"); }"
+          }
+        },
+        {
+          "heading": "3. Closure (Bao đóng) là gì & Ứng dụng thực tế",
+          "content": "**Là gì?** Trong JavaScript, khi một hàm con được định nghĩa bên trong hàm cha, hàm con **ghi nhớ và giữ quyền truy cập** các biến thuộc phạm vi nơi nó được định nghĩa (**Lexical Scope**) — kể cả **sau khi hàm cha đã chạy xong và trả về**. Sự kết hợp giữa hàm và môi trường biến nó ghi nhớ gọi là **Closure**.\n\n**Tại sao cần?**\n1. **Đóng gói dữ liệu riêng tư (Private state):** Biến `count` nằm bên trong `createCounter()` không thể bị sửa trực tiếp từ bên ngoài, chỉ đổi được qua hàm `inc()`.\n2. **Factory function, `debounce` và `throttle`:** Lưu lại `timerId` hoặc cấu hình riêng cho từng instance mà không cần biến toàn cục.\n3. **React Hooks:** `useState`, `useEffect` hoạt động dựa trên closure giữ lại dữ liệu của từng lần render.\n\n**Cảnh báo nhỏ:** Nếu closure sống rất lâu (như event listener quên gỡ) và giữ tham chiếu tới một object dữ liệu lớn không còn dùng nữa, Garbage Collector không thể thu hồi object đó → gây **rò rỉ bộ nhớ (memory leak)**."
+        },
+        {
+          "heading": "4. Từ khóa this, call/apply/bind & Arrow Function",
+          "content": "**`this` là gì?** Là từ khóa trỏ tới **đối tượng ngữ cảnh** mà hàm đang thực thi trên đó. Nhưng **cách xác định `this`** khác nhau hoàn toàn giữa hai loại hàm:\n\n**1. Regular Function (`function () {}`) — `this` quyết định lúc GỌI hàm:**\n- Gọi qua đối tượng (`user.greet()`): `this` là `user`.\n- Gọi rời rạc (`const fn = user.greet; fn()`): `this` là **`undefined`** (trong strict mode) hoặc `window` (ngoài strict mode).\n- Gọi bằng từ khóa `new User()`: `this` là object mới vừa được tạo.\n- **Ép `this` thủ công bằng 3 phương thức:**\n  - **`call(ctx, a, b)`**: Gọi hàm **ngay**, truyền đối số **lẻ từng cái**.\n  - **`apply(ctx, [a, b])`**: Gọi hàm **ngay**, truyền đối số dưới dạng **một mảng**.\n  - **`bind(ctx)`**: **Không gọi ngay**, trả về một **hàm mới** đã khóa chặt `this` bằng `ctx`.\n\n**2. Arrow Function (`() => {}`) — không có `this` riêng:**\n- Nó **kế thừa `this` từ scope bao ngoài** lúc được **định nghĩa** (Lexical `this`). Do đó không thể đổi `this` của Arrow Function bằng `call`/`apply`/`bind`, không có biến `arguments` (dùng `...args` thay thế), và không dùng làm constructor với `new`.",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "So sánh call, apply, bind và Lexical this của Arrow Function",
+            "code": "function introduce(role, city) {\n  console.log(`${this.name} - ${role} tại ${city}`);\n}\nconst user = { name: \"An\" };\n\nintroduce.call(user, \"Intern\", \"HN\");      // Gọi ngay, tham số lẻ\nintroduce.apply(user, [\"Intern\", \"HN\"]);   // Gọi ngay, tham số mảng\nconst bound = introduce.bind(user, \"Intern\");\nbound(\"HCM\");                              // Gọi sau khi đã khóa this"
+          }
+        }
       ],
+      "keyPoints": [
+        "Mặc định dùng `const`, chỉ dùng `let` khi cần gán lại, tránh dùng `var` (function-scoped, dễ lỗi vòng lặp).",
+        "`let`/`const` vẫn được hoist nhưng nằm trong **TDZ** (truy cập trước khi khai báo ném `ReferenceError`).",
+        "**Closure** cho phép hàm con giữ quyền truy cập biến của hàm cha kể cả sau khi hàm cha đã kết thúc.",
+        "Regular Function xác định `this` **lúc gọi** (đổi được bằng `call`/`apply`/`bind`); Arrow Function **kế thừa `this` từ scope bao ngoài** lúc định nghĩa."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "var", "let", "const"],
+        "rows": [
+          ["Phạm vi (Scope)", "Function scope", "Block scope (`{}`)", "Block scope (`{}`)"],
+          ["Hoisting", "Hoist + gán sẵn `undefined`", "Hoist + nằm trong TDZ", "Hoist + nằm trong TDZ"],
+          ["Khai báo lại cùng scope", "Có", "Không", "Không"],
+          ["Gán lại giá trị biến", "Có", "Có", "Không (nhưng sửa field Object được)"]
+        ]
+      },
       "codeSnippet": {
         "language": "javascript",
         "title": "Closure tạo bộ đếm đóng gói biến private",
         "code": "function createCounter(initial = 0) {\n  let count = initial;\n  return {\n    inc: () => ++count,\n    value: () => count,\n  };\n}\n\nconst counter = createCounter(10);\nconsole.log(counter.inc());   // 11\nconsole.log(counter.value()); // 11"
       },
       "pitfalls": [
-        "Dùng `var i` trong vòng lặp `for` kèm `setTimeout` → mọi callback đều in ra giá trị cuối cùng của `i` vì dùng chung 1 biến function-scope! Dùng `let i` để mỗi vòng lặp có binding riêng."
+        "Dùng `var i` trong vòng lặp `for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 0)` → in ra `3, 3, 3` vì mọi callback dùng chung 1 biến `i` function-scope! Đổi thành `let i` để mỗi vòng lặp có biến riêng (`0, 1, 2`).",
+        "Dùng Arrow Function làm method trực tiếp trên object literal (`const obj = { count: 0, inc: () => this.count++ }`) → `this` trỏ ra ngoài object (thường là `window`/`undefined`) chứ không phải `obj`."
       ]
     },
     {
       "id": "web-note-event-loop",
       "topicId": "js-event-loop-async",
-      "title": "JavaScript Event Loop, Microtask vs Macrotask & Promises",
-      "summary": "JavaScript là ngôn ngữ **single-threaded**, nhưng xử lý bất đồng bộ mượt mà nhờ **Event Loop** phối hợp giữa **Call Stack**, **Web APIs**, **Microtask Queue** và **Macrotask (Task) Queue**. Quy tắc vàng: mỗi khi Call Stack rỗng, Event Loop xả **toàn bộ Microtask Queue** (`Promise.then`, `queueMicrotask`) TRƯỚC KHI lấy **1 Macrotask** (`setTimeout`, `setInterval`, DOM events).",
-      "keyPoints": [
-        "Thứ tự thực thi luôn là: **Synchronous code (Call Stack)** → **Tất cả Microtasks** → **1 Macrotask** → lặp lại.",
-        "`async/await` là cú pháp gọn bọc trên `Promise`; phần code sau `await` thực chất chạy như một callback trong **Microtask Queue**.",
-        "Phân biệt các combinator: `Promise.all` (fail-fast nếu 1 cái lỗi), `Promise.allSettled` (đợi hết dù thành công hay lỗi), `Promise.race` (lấy cái xong đầu tiên)."
+      "title": "Event Loop, Microtask vs Macrotask, Promise & `async/await`",
+      "summary": "JavaScript chỉ có **1 luồng thực thi duy nhất (single-threaded)**, nhưng vẫn xử lý `fetch()`, timer và click mượt mà mà không treo trang nhờ cơ chế **Event Loop**. Nắm chắc thứ tự giữa **Call Stack**, **Microtask Queue**, **Macrotask Queue**, cùng cách dùng **`Promise` / `async/await`** và 4 combinator giúp bạn giải gọn mọi câu hỏi bất đồng bộ.",
+      "sections": [
+        {
+          "heading": "1. Single-threaded & Các thành phần của Event Loop",
+          "content": "Hãy tưởng tượng JavaScript như **một đầu bếp duy nhất** trong bếp:\n- **Call Stack (Ngăn xếp gọi hàm):** Bếp nấu chính — mỗi thời điểm chỉ chạy đúng **1 hàm**. Code đồng bộ (sync) đẩy vào đỉnh Stack, chạy xong thì lấy ra.\n- **Web APIs (Môi trường trình duyệt):** Các thiết bị phụ làm việc nền song song (hẹn giờ `setTimeout`, gửi mạng `fetch`, lắng nghe click DOM). Khi làm xong, chúng **không** tự chen vào Stack mà **đẩy callback vào hàng đợi**.\n- **Microtask Queue (Hàng đợi ưu tiên cao):** Chứa callback của **`Promise.then/catch/finally`**, phần code phía sau **`await`**, và **`queueMicrotask()`**.\n- **Macrotask / Task Queue (Hàng đợi thường):** Chứa callback của **`setTimeout`**, **`setInterval`**, và các **DOM event**.\n- **Event Loop (Vòng lặp điều phối):** Người quản lý liên tục kiểm tra: hễ **Call Stack rỗng hoàn toàn**, nó sẽ lấy việc từ hàng đợi đưa vào Stack để chạy."
+        },
+        {
+          "heading": "2. Quy tắc vàng thứ tự thực thi (Sync → Microtask → Macrotask)",
+          "content": "Mỗi chu kỳ, Event Loop tuân theo đúng 3 bước:\n1. Chạy sạch toàn bộ **code đồng bộ** đang có trên Call Stack.\n2. Xả **TOÀN BỘ Microtask Queue** cho tới khi hàng đợi này rỗng hẳn (kể cả microtask mới do chính microtask vừa sinh ra!).\n3. Lấy đúng **1 Macrotask** từ Macrotask Queue đưa lên Call Stack chạy — sau đó lại quay lại bước 2 kiểm tra Microtask trước khi tới Macrotask kế tiếp.\n\n**Hai hệ quả quan trọng:**\n- `Promise.resolve().then(...)` **luôn chạy trước** `setTimeout(..., 0)`.\n- **`setTimeout(fn, 100)` không đảm bảo chạy đúng mốc 100ms:** `100ms` chỉ là thời gian **tối thiểu** trước khi callback được phép xếp vào Macrotask Queue. Nếu Call Stack đang bận tính toán nặng, `fn` phải chờ.\n- **Cảnh báo:** Nếu một microtask liên tục tạo thêm microtask mới vô hạn, trình duyệt bị **treo (starvation)** vì không bao giờ tới lượt Macrotask hay vẽ lại khung hình UI."
+        },
+        {
+          "heading": "3. Promise (3 trạng thái) & Cú pháp async/await",
+          "content": "**Promise là gì?** Là một đối tượng đại diện cho **kết quả sẽ có trong tương lai** của một tác vụ bất đồng bộ (thay cho kiểu lồng nhiều callback rối mắt — Callback Hell).\n\nPromise luôn ở đúng 1 trong **3 trạng thái**:\n- **`pending`**: Đang chờ xử lý.\n- **`fulfilled` (resolved)**: Đã hoàn thành thành công, có giá trị kết quả.\n- **`rejected`**: Đã thất bại, có lý do lỗi.\n\nKhi Promise đã chuyển sang `fulfilled` hoặc `rejected` (gọi là **settled**), trạng thái và giá trị của nó **bất biến mãi mãi** — không thể đổi ngược lại được.\n\n**`async/await` là gì?** Là cú pháp gọn đẹp (**syntactic sugar**) viết trên nền `Promise`, giúp đọc code bất đồng bộ như code đồng bộ từ trên xuống:\n- Hàm có từ khóa `async` **luôn trả về một Promise**.\n- Từ khóa `await` tạm dừng hàm `async` tại dòng đó (không chặn luồng chính của trình duyệt!), phần code phía sau `await` được đóng gói thành **Microtask** chạy sau khi Promise giải quyết xong.\n- Bắt lỗi bằng khối **`try { ... } catch (err) { ... }`** thay cho `.catch()`."
+        },
+        {
+          "heading": "4. Phân biệt 4 Promise Combinators: all, allSettled, race & any",
+          "content": "Khi cần chạy **nhiều Promise song song**, chọn đúng hàm kết hợp:\n- **`Promise.all([p1, p2])`**: Đợi **tất cả thành công**, trả về mảng kết quả đúng thứ tự. **Fail-fast:** chỉ cần **1 cái lỗi**, toàn bộ reject ngay lập tức. Hợp khi các API đều bắt buộc cho màn hình.\n- **`Promise.allSettled([p1, p2])`**: Đợi **tất cả chạy xong** dù thành công hay thất bại, trả về mảng các object `{ status: \"fulfilled\", value }` hoặc `{ status: \"rejected\", reason }`. Hợp cho trang dashboard có nhiều widget độc lập (1 widget lỗi các cái khác vẫn hiện).\n- **`Promise.race([p1, p2])`**: Trả về kết quả của Promise **hoàn thành đầu tiên** (bất kể thành công hay lỗi). Rất hay dùng để cài **timeout** cho request.\n- **`Promise.any([p1, p2])`**: Trả về Promise **đầu tiên thành công (`fulfilled`)**, bỏ qua các cái lỗi; chỉ reject (`AggregateError`) nếu **tất cả** đều lỗi. Hợp khi gọi nhiều server dự phòng (mirror).",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "Chạy song song API bằng Promise.allSettled không sợ 1 API làm sập cả trang",
+            "code": "const results = await Promise.allSettled([\n  fetchUser(),\n  fetchNotifications(),\n  fetchStats(),\n]);\n\nfor (const item of results) {\n  if (item.status === \"fulfilled\") console.log(\"OK:\", item.value);\n  else console.warn(\"Lỗi:\", item.reason);\n}"
+          }
+        }
       ],
+      "keyPoints": [
+        "Thứ tự chạy của Event Loop: **Sync (Call Stack)** → **Tất cả Microtasks** → **1 Macrotask** → lặp lại.",
+        "Promise có 3 trạng thái: `pending`, `fulfilled`, `rejected` (đã settled thì bất biến).",
+        "`async/await` bọc trên Promise; code phía sau `await` được đẩy vào **Microtask Queue**.",
+        "Chạy song song: `all` (1 lỗi là dừng), `allSettled` (lấy hết trạng thái), `race` (lấy cái xong đầu tiên), `any` (lấy cái thành công đầu tiên)."
+      ],
+      "comparisonTable": {
+        "headers": ["Combinator", "Khi nào hoàn thành?", "Nếu có 1 Promise lỗi?", "Kết quả trả về"],
+        "rows": [
+          ["`Promise.all`", "Khi tất cả thành công", "Reject ngay (fail-fast)", "Mảng giá trị theo thứ tự"],
+          ["`Promise.allSettled`", "Khi tất cả đã settled", "Không reject", "Mảng `{ status, value/reason }`"],
+          ["`Promise.race`", "Khi cái đầu tiên xong", "Reject nếu cái nhanh nhất lỗi", "Giá trị/lỗi của cái đầu tiên"],
+          ["`Promise.any`", "Khi có 1 cái thành công", "Bỏ qua (trừ khi tất cả lỗi)", "Giá trị của cái thành công đầu"]
+        ]
+      },
       "codeSnippet": {
         "language": "javascript",
         "title": "Câu hỏi kinh điển về thứ tự log của Event Loop",
         "code": "console.log(\"1: sync\");\nsetTimeout(() => console.log(\"2: macrotask\"), 0);\nPromise.resolve().then(() => console.log(\"3: microtask\"));\nconsole.log(\"4: sync\");\n// Kết quả: 1: sync -> 4: sync -> 3: microtask -> 2: macrotask"
       },
       "pitfalls": [
-        "Dùng `await` tuần tự trong vòng `for` cho các request độc lập khiến tổng thời gian cộng dồn → dùng `Promise.all(ids.map(fetchUser))` để chạy song song."
+        "Dùng `await` tuần tự trong vòng `for` cho các request độc lập làm tổng thời gian bị cộng dồn → dùng `Promise.all(ids.map(fetchUser))` để chạy song song.",
+        "Tưởng `setTimeout(fn, 0)` sẽ chạy ngay lập tức: nó vẫn phải chờ toàn bộ sync code VÀ toàn bộ Microtask Queue xong mới tới lượt."
       ]
     },
     {
       "id": "web-note-dom-storage",
       "topicId": "js-dom-browser",
-      "title": "Event Delegation, Browser Storage & Debounce vs Throttle",
-      "summary": "Hiểu cơ chế **Event Bubbling** giúp bạn áp dụng **Event Delegation** (gắn 1 listener duy nhất lên phần tử cha thay vì hàng trăm nút con). Bên cạnh đó, nắm chắc sự khác biệt giữa **Cookie / localStorage / sessionStorage** và **Debounce / Throttle** là câu hỏi thực chiến cực hay gặp.",
+      "title": "Event Bubbling/Delegation, Browser Storage & Debounce vs Throttle",
+      "summary": "Khi làm việc với giao diện thực tế, hiểu rõ đường đi của sự kiện trong **DOM (Capturing → Target → Bubbling)** giúp bạn áp dụng **Event Delegation** tối ưu bộ nhớ. Song song đó, chọn đúng **`localStorage` / `sessionStorage` / `Cookie`** và kỹ thuật **`Debounce` / `Throttle`** là những câu hỏi thực chiến cực hay gặp.",
+      "sections": [
+        {
+          "heading": "1. Cơ chế Event Flow: Capturing, Target & Bubbling",
+          "content": "Khi bạn click vào một nút `<button>` nằm sâu bên trong `<div>` → `<body>`, sự kiện **không chỉ xảy ra ở riêng nút đó** mà đi qua **3 giai đoạn**:\n1. **Capturing Phase (Đi xuống):** Sự kiện đi từ đỉnh `window` → `document` → `<html>` → `<body>` → `<div>` tiến xuống nút được click. (Mặc định listener không lắng nghe ở pha này, trừ khi truyền `{ capture: true }`.)\n2. **Target Phase (Tại đích):** Sự kiện chạm tới chính phần tử `<button>` bị click.\n3. **Bubbling Phase (Nổi bọt đi lên — mặc định):** Sự kiện nổi ngược từ `<button>` → `<div>` → `<body>` → `document` → `window`.\n\nNhờ pha Bubbling, thẻ cha có thể nghe được sự kiện click xảy ra bên trong các thẻ con của nó. Nếu không muốn sự kiện nổi tiếp lên cha, gọi `e.stopPropagation()`."
+        },
+        {
+          "heading": "2. Event Delegation (Ủy quyền sự kiện)",
+          "content": "**Là gì?** Thay vì gắn 100 `addEventListener(\"click\", ...)` cho 100 dòng `<li>` trong bảng, ta tận dụng Event Bubbling để gắn **duy nhất 1 listener lên phần tử cha** (`<ul>`). Khi người dùng click bất kỳ dòng nào, sự kiện nổi lên `<ul>` và ta xác định đúng nút vừa bấm.\n\n**Tại sao cần?**\n- **Tiết kiệm bộ nhớ RAM** và thời gian khởi tạo (1 listener thay vì hàng trăm/nghìn).\n- **Tự động hoạt động cho phần tử thêm mới sau này** (thêm dòng mới bằng JS không cần gắn lại listener).\n\n**Mẹo an toàn:** Luôn dùng **`e.target.closest(\"button[data-id]\")`** thay vì kiểm tra `e.target.tagName === \"BUTTON\"`, tránh lỗi khi user bấm trúng icon `<svg>` hoặc thẻ `<span>` nằm bên trong nút."
+        },
+        {
+          "heading": "3. Browser Storage: localStorage, sessionStorage & Cookie",
+          "content": "Cả 3 đều lưu dữ liệu nhỏ dạng key-value ngay trên trình duyệt, nhưng mục đích rất khác nhau:\n- **`localStorage`**: Dung lượng khoảng **5–10 MB**, sống **vĩnh viễn** cho tới khi code hoặc user tự xóa. Chia sẻ giữa các tab cùng **origin** (cùng protocol + domain + port). **Không** tự gửi lên server. Hợp để lưu theme sáng/tối, cài đặt giao diện, bản nháp, tiến độ ôn tập cá nhân.\n- **`sessionStorage`**: Giống `localStorage` (~5 MB, không gửi lên server), nhưng **bị xóa ngay khi đóng tab** và **không chia sẻ giữa 2 tab** dù mở cùng 1 URL. Hợp cho dữ liệu tạm theo phiên tab (ví dụ bước form wizard).\n- **`Cookie`**: Dung lượng nhỏ (~**4 KB**), có hạn sống theo **`Expires` / `Max-Age`**, và điểm đặc biệt nhất là **tự động gửi kèm trong mọi HTTP request** tới cùng domain. Hỗ trợ 3 cờ bảo mật quan trọng:\n  - **`HttpOnly`**: Cấm JavaScript (`document.cookie`) đọc cookie → chống đánh cắp token khi bị **XSS** (mã độc JS chạy trên trang).\n  - **`Secure`**: Chỉ gửi cookie qua kết nối mã hóa **HTTPS**.\n  - **`SameSite`** (`Lax`/`Strict`): Hạn chế trình duyệt tự gửi cookie khi request đến từ website khác → giảm nguy cơ **CSRF** (tấn công giả mạo request)."
+        },
+        {
+          "heading": "4. Debounce vs Throttle (Tối ưu sự kiện bắn liên tục)",
+          "content": "Một số sự kiện như gõ phím (`input`), cuộn trang (`scroll`), kéo đổi cỡ cửa sổ (`resize`) bắn **hàng chục lần mỗi giây**. Nếu mỗi lần đều gọi API hoặc tính layout lại sẽ gây giật lag và quá tải server.\n- **Debounce (Trì hoãn chờ yên):** Chỉ chạy hàm **sau khi người dùng NGỪNG thao tác** một khoảng `delay` (giống thang máy chờ 3 giây không có ai bấm nữa mới đóng cửa). Mỗi lần phát sinh sự kiện mới, bộ đếm thời gian bị reset lại từ đầu. **Dùng cho:** ô tìm kiếm (search box), kiểm tra username trùng lặp, tự động lưu nháp.\n- **Throttle (Giới hạn tần suất):** Cho phép hàm chạy **tối đa 1 lần trong mỗi khoảng thời gian cố định `interval`**, dù sự kiện vẫn bắn liên tục. **Dùng cho:** sự kiện `scroll` (infinite loading, thanh tiến độ đọc), `resize`, chống spam click nút bắn súng.",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "Cài đặt Throttle cơ bản bằng Closure",
+            "code": "function throttle(fn, interval = 200) {\n  let lastRun = 0;\n  return (...args) => {\n    const now = Date.now();\n    if (now - lastRun >= interval) {\n      lastRun = now;\n      fn(...args);\n    }\n  };\n}"
+          }
+        }
+      ],
       "keyPoints": [
-        "**Event Bubbling**: sự kiện đi từ phần tử target nổi dần lên `parent → body → document` (chặn bằng `e.stopPropagation()`).",
-        "**Debounce**: chỉ chạy hàm **sau khi người dùng ngừng thao tác** một khoảng `delay` (dùng cho ô tìm kiếm searchbox).",
-        "**Throttle**: giới hạn hàm chạy **tối đa 1 lần mỗi khoảng `interval`** (dùng cho sự kiện `scroll`, `resize`)."
+        "Event Flow đi qua 3 pha: **Capturing** (xuống) → **Target** (đích) → **Bubbling** (nổi lên — mặc định).",
+        "**Event Delegation** gắn 1 listener ở thẻ cha thay vì nhiều thẻ con, dùng `e.target.closest(...)` để tìm đúng phần tử.",
+        "`localStorage` (vĩnh viễn, ~5MB) và `sessionStorage` (hết khi đóng tab, riêng từng tab) đều đọc được bằng JS; **Cookie** (~4KB) tự gửi kèm HTTP request và hỗ trợ cờ `HttpOnly`, `Secure`, `SameSite`.",
+        "**Debounce**: chờ ngừng thao tác rồi mới chạy (search box). **Throttle**: giới hạn tối đa 1 lần mỗi khoảng thời gian (scroll, resize)."
       ],
       "comparisonTable": {
         "headers": ["Tiêu chí", "localStorage", "sessionStorage", "Cookie"],
         "rows": [
           ["Thời hạn sống", "Vĩnh viễn cho tới khi tự xóa", "Hết khi đóng tab", "Theo `Expires` / `Max-Age`"],
           ["Dung lượng", "~5–10 MB", "~5 MB", "~4 KB"],
-          ["Tự gửi theo HTTP Request?", "Không", "Không", "Có (mỗi request cùng domain)"],
-          ["Chống XSS (`HttpOnly`)", "Không", "Không", "Có (nếu set `HttpOnly`)"]
+          ["Chia sẻ giữa các tab?", "Có (cùng origin)", "Không (mỗi tab riêng)", "Có (cùng domain/path)"],
+          ["Tự gửi theo HTTP Request?", "Không", "Không", "Có"],
+          ["Chống JS đọc (`HttpOnly`)", "Không", "Không", "Có (khi bật `HttpOnly`)"]
         ]
       },
       "codeSnippet": {
@@ -144,39 +302,89 @@
       },
       "pitfalls": [
         "Quên `e.preventDefault()` khi xử lý `submit` form khiến trình duyệt tự reload trang.",
-        "Lưu JWT nhạy cảm vào `localStorage` mà không kiểm soát XSS (bất kỳ JS nào chạy trên trang đều đọc được `localStorage`)."
+        "Lưu token xác thực nhạy cảm vào `localStorage` mà không chống XSS — bất kỳ đoạn JS độc hại nào chạy trên trang đều đọc được `localStorage`."
       ]
     },
     {
       "id": "web-note-html-forms-meta",
       "topicId": "html-semantic-a11y",
       "title": "HTML Forms, Block vs Inline & Meta Tags nền tảng",
-      "summary": "Nắm rõ phân loại phần tử **Block / Inline / Inline-block**, cấu trúc **HTML Form** chuẩn (`<label>`, `name`, `type`, native validation) và vai trò của `<!DOCTYPE html>` cùng `<meta name=\"viewport\">` là kiến thức HTML cốt lõi cho mọi Frontend/Fullstack Intern.",
-      "keyPoints": [
-        "`<!DOCTYPE html>` bật **Standards Mode** (nếu thiếu trình duyệt rơi vào Quirks Mode làm lệch Box Model và CSS).",
-        "`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` bắt buộc phải có để trang web responsive đúng trên điện thoại.",
-        "**Block** (`div`, `p`, `section`, `h1`) chiếm 100% chiều ngang và xuống dòng mới; **Inline** (`span`, `a`, `strong`) nằm trên cùng dòng và **không đặt được `width`/`height`**; **Inline-block** nằm trên cùng dòng nhưng đặt được `width`/`height`.",
-        "Trong `<form>`, nút mặc định `<button>` có `type=\"submit\"` — các nút phụ bên trong form phải ghi rõ `type=\"button\"` để tránh vô tình submit form."
+      "summary": "Bên cạnh thẻ ngữ nghĩa, mọi Frontend/Fullstack Intern cần nắm chắc tác dụng của **`<!DOCTYPE html>`** và **`<meta name=\"viewport\">`**, sự khác biệt giữa **`block` / `inline` / `inline-block`**, và cách xây dựng **`<form>` chuẩn** (thuộc tính `id`/`name`, `<label>`, validation gốc và phân biệt `type` của `<button>`).",
+      "sections": [
+        {
+          "heading": "1. <!DOCTYPE html>, lang & <meta name=\"viewport\">",
+          "content": "Ba dòng cơ bản ở đầu mọi file HTML đều có lý do sống còn:\n- **`<!DOCTYPE html>`**: Báo cho trình duyệt render trang theo chuẩn HTML5 hiện đại (**Standards Mode**). Nếu thiếu dòng này, trình duyệt rơi vào **Quirks Mode** (chế độ giả lập lỗi của trình duyệt cũ thập niên 1990) làm sai lệch Box Model và CSS.\n- **`<html lang=\"vi\">`**: Khai báo ngôn ngữ chính của trang giúp **SEO** nhận diện đúng ngôn ngữ và **Screen Reader** chọn đúng giọng đọc tiếng Việt.\n- **`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">`**: Bắt buộc phải có để trang **responsive trên điện thoại**. Nếu thiếu, trình duyệt mobile sẽ giả lập màn hình rộng ~980px rồi thu nhỏ toàn bộ chữ lại bé xíu và Media Query không chạy đúng."
+        },
+        {
+          "heading": "2. Phân loại phần tử hiển thị: Block, Inline & Inline-block",
+          "content": "Trong luồng HTML mặc định (**Normal Flow**), thẻ chia thành 3 nhóm:\n- **`block`** (`<div>`, `<p>`, `<h1>`–`<h6>`, `<section>`, `<ul>`, `<form>`): Luôn **bắt đầu trên một dòng mới**, mặc định kéo rộng hết 100% chiều ngang thẻ cha, và **đặt được `width`, `height`, `margin`/`padding` đủ 4 phía**.\n- **`inline`** (`<span>`, `<a>`, `<strong>`, `<em>`): Nằm **nối tiếp trên cùng một dòng** với nội dung xung quanh, độ rộng chỉ ôm vừa chữ bên trong. **Không đặt được `width`, `height`**, và `margin-top`/`margin-bottom` không đẩy được dòng trên/dưới.\n- **`inline-block`** (giống hành vi mặc định của `<img>`, `<button>`, `<input>`): Nằm **trên cùng một dòng** như `inline`, nhưng **vẫn đặt được `width`, `height` và `margin` 4 phía** như `block`.\n\n**Mẹo hiện đại:** Khi xếp nhiều badge hoặc nút ngang nhau, ưu tiên **`display: flex` hoặc `inline-flex`** kèm `gap` thay vì `inline-block` để tránh khoảng trắng thừa do ký tự xuống dòng trong file HTML."
+        },
+        {
+          "heading": "3. Cấu trúc HTML Form chuẩn: label, id, name & Native Validation",
+          "content": "Hai thuộc tính hay bị nhầm lẫn nhất trên `<input>`:\n- **`id`**: Tên định danh **duy nhất trên toàn trang**, dùng để `<label for=\"id\">` liên kết với ô nhập (click chữ label tự focus ô input, Screen Reader đọc đúng tên trường) và để CSS/JS chọn phần tử.\n- **`name`**: Tên **khóa (key)** của dữ liệu gửi lên server (hoặc đọc qua `new FormData(form)`). **Thiếu `name` thì trường đó sẽ bị bỏ qua khi submit!** Với nhóm `<input type=\"radio\">`, các nút muốn loại trừ nhau (chỉ chọn được 1) phải có **chung `name`**.\n\n**Validation gốc của HTML5:** Dùng đúng `type=\"email\"`, `type=\"number\"`, `required`, `minlength`, `maxlength`, `pattern` giúp trình duyệt tự kiểm tra nhanh ở phía người dùng (tất nhiên **backend vẫn bắt buộc validate lại** vì người dùng có thể bypass HTML)."
+        },
+        {
+          "heading": "4. Phân biệt type=\"button\", type=\"submit\" & type=\"reset\" trong <form>",
+          "content": "Một lỗi rất phổ biến của người mới:\n- **`<button>` không ghi `type` bên trong `<form>`** có giá trị mặc định là **`type=\"submit\"`**!\n- Do đó, các nút phụ như **\"Hủy\"**, **\"Xem mật khẩu\"**, **\"Thêm dòng\"** đặt trong `<form>` **bắt buộc ghi rõ `type=\"button\"`** để bấm vào không vô tình gửi form và tải lại trang.\n- **`type=\"submit\"`**: Kích hoạt sự kiện `submit` của form (tự chạy HTML validation rồi gửi dữ liệu).\n- **`type=\"reset\"`**: Đưa tất cả ô trong form về giá trị mặc định ban đầu (ít dùng vì dễ làm người dùng xóa nhầm)."
+        }
       ],
+      "keyPoints": [
+        "`<!DOCTYPE html>` bật **Standards Mode** (tránh Quirks Mode); `<meta name=\"viewport\">` bắt buộc cho giao diện mobile responsive.",
+        "**Block** xuống dòng và nhận `width`/`height`; **Inline** nằm cùng dòng và không nhận `width`/`height`; **Inline-block** nằm cùng dòng và nhận đủ `width`/`height`.",
+        "Trong form: `id` dùng liên kết `<label for>`, `name` là key dữ liệu gửi đi (và nhóm các radio button).",
+        "Nút phụ nằm trong `<form>` phải ghi rõ `type=\"button\"` vì mặc định `<button>` là `type=\"submit\"`."
+      ],
+      "comparisonTable": {
+        "headers": ["Loại phần tử", "Xuống dòng mới?", "Đặt width/height?", "Ví dụ mặc định"],
+        "rows": [
+          ["`block`", "Có (chiếm 100% cha)", "Có", "`<div>`, `<p>`, `<h1>`, `<section>`"],
+          ["`inline`", "Không", "Không", "`<span>`, `<a>`, `<strong>`"],
+          ["`inline-block`", "Không", "Có", "`<img>`, `<input>`, `<button>`"]
+        ]
+      },
       "codeSnippet": {
         "language": "html",
         "title": "HTML Form chuẩn có label, validation gốc và phân biệt type button",
         "code": "<form method=\"post\">\n  <label for=\"email\">Email</label>\n  <input id=\"email\" name=\"email\" type=\"email\" required />\n  <button type=\"button\">Hủy</button>\n  <button type=\"submit\">Gửi</button>\n</form>"
       },
       "pitfalls": [
-        "Đặt `width: 200px` lên thẻ `<span>` (`display: inline`) rồi thắc mắc sao không đổi kích thước — cần `display: inline-block` hoặc `block`.",
-        "Quên thuộc tính `type=\"button\"` trên nút phụ đặt trong `<form>` khiến bấm nút đó lại kích hoạt submit form."
+        "Đặt `width: 200px` lên thẻ `<span>` (`display: inline`) rồi thắc mắc sao không đổi kích thước — cần chuyển sang `display: inline-block` hoặc `block`.",
+        "Quên thuộc tính `name` trên `<input>` khiến `FormData` hoặc server nhận dữ liệu rỗng.",
+        "Quên `type=\"button\"` trên nút phụ đặt trong `<form>` khiến bấm nút đó lại kích hoạt submit form."
       ]
     },
     {
       "id": "web-note-css-responsive-units",
       "topicId": "css-box-flexbox-grid",
-      "title": "Đơn vị CSS (px/rem/em/vw), Display & Responsive Mobile-First",
-      "summary": "Chọn đúng đơn vị kích thước (**`rem`** cho font/spacing theo root, **`%`/`vw`/`vh`** cho bố cục co giãn) kết hợp **Media Queries theo hướng Mobile-First (`min-width`)** giúp giao diện hiển thị đẹp trên mọi màn hình.",
+      "title": "Đơn vị CSS (`px`/`rem`/`em`/`vw`), Ẩn phần tử & Mobile-First",
+      "summary": "Chọn đúng đơn vị kích thước giúp giao diện **linh hoạt trên mọi màn hình** và tôn trọng cỡ chữ người dùng. Bài này giải thích rõ từng đơn vị (`px`, `rem`, `em`, `%`, `vw`/`vh`/`dvh`), 3 cách ẩn phần tử (`display: none`, `visibility: hidden`, `opacity: 0`) và triết lý **Mobile-First**.",
+      "sections": [
+        {
+          "heading": "1. Đơn vị CSS: px, rem, em, %, vw/vh & dvh",
+          "content": "Mỗi đơn vị giải quyết một bài toán khác nhau:\n- **`px` (pixel CSS)**: Đơn vị cố định. Dễ kiểm soát viền (`1px solid`), nhưng **không tự phóng to** khi người dùng tăng cỡ chữ mặc định trong cài đặt trình duyệt.\n- **`rem` (root em)**: Tỷ lệ theo `font-size` của thẻ gốc **`<html>`** (mặc định `1rem = 16px`). Không bị nhân dồn khi lồng thẻ và tôn trọng tùy chỉnh cỡ chữ của người dùng → **khuyên dùng cho font chữ, padding, gap**.\n- **`em`**: Với thuộc tính `font-size`, nó tỷ lệ theo `font-size` **thẻ cha**; với `padding`/`margin`/`width`, nó tỷ lệ theo `font-size` của **chính phần tử đó**. **Cẩn thận bẫy nhân dồn:** 3 thẻ lồng nhau cùng đặt `font-size: 1.2em` sẽ phình thành `1.2 × 1.2 × 1.2 = 1.728` lần!\n- **`%`**: Tỷ lệ theo kích thước phần tử cha trực tiếp (ví dụ `width: 50%` là bằng một nửa chiều rộng cha).\n- **`vw` / `vh`**: `1vw` = 1% chiều rộng viewport, `1vh` = 1% chiều cao viewport.\n- **`dvh` (dynamic viewport height)**: Khắc phục lỗi `100vh` trên điện thoại (Safari/Chrome) bị thanh địa chỉ động che mất phần đáy trang."
+        },
+        {
+          "heading": "2. 3 cách ẩn phần tử: display: none vs visibility: hidden vs opacity: 0",
+          "content": "Cùng làm phần tử biến mất khỏi mắt nhưng cơ chế rất khác nhau:\n- **`display: none`**: Gỡ hẳn phần tử khỏi **Render Tree** (cây hiển thị). **Không chiếm chỗ**, không click được, và gây tính lại bố cục (**Reflow**) khi bật/tắt. Không thể chạy transition mượt trực tiếp.\n- **`visibility: hidden`**: Ẩn hình vẽ nhưng **vẫn giữ nguyên khoảng trống** trên trang và **không nhận click**. Mẹo hay hỏi: nếu thẻ con đặt `visibility: visible`, thẻ con vẫn hiện lại bình thường (khác với `display: none` ẩn luôn cả cây con).\n- **`opacity: 0`**: Làm phần tử trong suốt hoàn toàn, **vẫn giữ chỗ VÀ vẫn nhận sự kiện click** (chặn nút nằm bên dưới trừ khi thêm `pointer-events: none`). Ưu điểm lớn nhất: **tạo hiệu ứng mờ dần (fade) cực mượt** vì chạy ở bước Composite trên GPU."
+        },
+        {
+          "heading": "3. Responsive Web Design: Mobile-First (min-width) vs Desktop-First (max-width)",
+          "content": "**Responsive Web Design** là kỹ thuật giúp một trang web tự thích nghi bố cục mượt mà trên điện thoại, máy tính bảng và màn hình lớn bằng **CSS Media Queries** (`@media`).\n- **Mobile-First (`min-width` — tiêu chuẩn hiện đại):** Viết CSS mặc định cho màn hình **nhỏ nhất** trước (thường 1 cột đơn giản), sau đó mở rộng dần lên màn hình lớn bằng `@media (min-width: 768px)`. Đây đúng là cách **Tailwind CSS** (`sm:`, `md:`, `lg:`) hoạt động.\n- **Desktop-First (`max-width`):** Viết cho màn hình lớn trước rồi dùng `@media (max-width: 768px)` để ghi đè, thu gọn lại.\n\n**Tại sao ưu tiên Mobile-First?** Giao diện mobile thường đơn giản nhất nên viết làm gốc sẽ **ít phải ghi đè/xóa CSS thừa** khi lên desktop, đồng thời buộc ta tối ưu nội dung cốt lõi cho người dùng di động ngay từ đầu."
+        },
+        {
+          "heading": "4. Responsive Grid không cần viết nhiều Media Query",
+          "content": "Với các lưới thẻ (card) đều nhau, CSS Grid hỗ trợ cú pháp **`repeat(auto-fit, minmax(240px, 1fr))`** để tự động tính số cột vừa với chiều rộng màn hình: màn nhỏ tự xếp 1 cột, tablet tự lên 2 cột, desktop lên 3–4 cột mà **không cần viết dòng `@media` nào**.",
+          "codeSnippet": {
+            "language": "css",
+            "title": "Lưới card tự co giãn không cần Media Query bằng auto-fit và minmax",
+            "code": ".auto-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 1rem;\n}"
+          }
+        }
+      ],
       "keyPoints": [
-        "**`px`**: cố định theo pixel CSS (không co giãn khi user tăng cỡ chữ trình duyệt). **`rem`**: tỷ lệ theo `font-size` của `<html>` (mặc định `1rem = 16px`, tốt nhất cho Accessibility). **`em`**: tỷ lệ theo `font-size` phần tử cha (với thuộc tính `font-size`) hoặc `font-size` của chính phần tử đó (với `padding`/`margin`/`width`).",
-        "**`display: none`** xóa phần tử khỏi luồng layout (không chiếm chỗ); **`visibility: hidden`** ẩn hình nhưng vẫn giữ nguyên khoảng trống; **`opacity: 0`** ẩn hình, giữ chỗ và **vẫn nhận click** (trừ khi thêm `pointer-events: none`).",
-        "**Mobile-First** viết CSS mặc định cho màn hình nhỏ trước rồi mở rộng dần bằng `@media (min-width: 768px)` — giống cách Tailwind CSS (`sm:`, `md:`, `lg:`) hoạt động."
+        "Ưu tiên **`rem`** cho chữ và khoảng cách (tôn trọng cài đặt cỡ chữ và không nhân dồn như `em`); dùng **`min-height: 100dvh`** thay `100vh` trên mobile.",
+        "`display: none` xóa khỏi Render Tree; `visibility: hidden` giữ chỗ và chặn click; `opacity: 0` giữ chỗ, vẫn nhận click và animate mượt trên GPU.",
+        "**Mobile-First** viết mặc định cho mobile rồi mở rộng bằng `@media (min-width: ...)` — ít CSS ghi đè thừa và giống cơ chế Tailwind CSS."
       ],
       "comparisonTable": {
         "headers": ["Thuộc tính ẩn", "Còn chiếm chỗ Layout?", "Nhận sự kiện click?", "Tạo Animation mượt?"],
@@ -192,19 +400,43 @@
         "code": ".card-grid {\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 1rem;\n}\n\n@media (min-width: 768px) {\n  .card-grid {\n    grid-template-columns: repeat(3, 1fr);\n  }\n}"
       },
       "pitfalls": [
-        "Dùng `height: 100vh` trên trình duyệt mobile (Safari/Chrome) có thể bị che phần dưới bởi thanh địa chỉ động — nên ưu tiên `min-height: 100dvh`."
+        "Dùng `height: 100vh` trên trình duyệt mobile bị thanh địa chỉ động che mất nút ở đáy màn hình — nên ưu tiên `min-height: 100dvh`.",
+        "Dùng `opacity: 0` để ẩn modal/tooltip nhưng quên `pointer-events: none` khiến một lớp vô hình chắn mất mọi cú click vào nút phía dưới."
       ]
     },
     {
       "id": "web-note-js-types-es6",
       "topicId": "js-scope-closure-hoisting",
-      "title": "Kiểu dữ liệu JS, == vs ===, Truthy/Falsy & Cú pháp ES6+",
-      "summary": "JavaScript có 7 kiểu nguyên thủy (**Primitive**: `string`, `number`, `boolean`, `undefined`, `null`, `symbol`, `bigint`) và `object`. Nắm chắc so sánh nghiêm ngặt `===`, danh sách **Falsy**, **Destructuring**, **Spread/Rest**, **`?.`** và **`??`** là kỹ năng bắt buộc mỗi ngày.",
+      "title": "Kiểu dữ liệu JS, `==` vs `===`, Truthy/Falsy & ES6+",
+      "summary": "Nền tảng đọc viết JavaScript mỗi ngày gồm: 7 kiểu nguyên thủy (**Primitive**) vs **`object`**, so sánh nghiêm ngặt **`===`**, đúng **8 giá trị Falsy**, cú pháp ES6+ (**Destructuring**, **Spread/Rest**, **`?.`**, **`??`**), sao chép sâu **`structuredClone()`** và **ES Modules**.",
+      "sections": [
+        {
+          "heading": "1. Kiểu dữ liệu Primitive vs Reference (Object)",
+          "content": "JavaScript có **7 kiểu nguyên thủy (Primitive)** — bất biến, copy theo giá trị:\n- `string`, `number`, `boolean`, `undefined`, `null`, `symbol` (định danh duy nhất), `bigint` (số nguyên siêu lớn).\n\nVà nhóm **Reference (`object`)**: `Object`, `Array`, `Function`, `Date`, `Map`, `Set` — biến thực chất lưu **địa chỉ tham chiếu** trỏ tới vùng nhớ, nên gán `const b = a` thì sửa `b.name` cũng làm đổi `a.name`.\n\n**3 điểm hay bị hỏi mẹo:**\n- **`undefined` vs `null`**: `undefined` là biến đã khai báo nhưng **chưa có giá trị** (JS tự gán); `null` là giá trị rỗng do lập trình viên **chủ động gán**.\n- **`typeof null === \"object\"`**: Bug lịch sử từ phiên bản JS đầu tiên (không sửa vì sợ hỏng web cũ). Luôn kiểm tra `x === null`.\n- **`NaN === NaN` là `false`**: Để kiểm tra một giá trị có phải `NaN` không, phải dùng **`Number.isNaN(x)`**."
+        },
+        {
+          "heading": "2. So sánh == vs === & 8 giá trị Falsy",
+          "content": "**`==` (lỏng lẻo) vs `===` (nghiêm ngặt):**\n- `==` tự động **ép kiểu ngầm (type coercion)** trước khi so sánh, sinh ra nhiều kết quả khó đoán như `0 == \"\"` (`true`), `\"0\" == false` (`true`), `null == undefined` (`true`).\n- `===` so sánh **cả giá trị lẫn kiểu dữ liệu**, không ép kiểu ngầm. **Quy tắc:** luôn mặc định dùng `===` và `!==`.\n\n**Truthy vs Falsy:** Khi đặt một giá trị vào điều kiện `if (x)`, JS tự quy đổi nó thành `true` hoặc `false`. Chỉ có đúng **8 giá trị Falsy** (ngoài `document.all` cổ điển):\n- `false`, `0`, `-0`, `0n`, `\"\"` (chuỗi rỗng), `null`, `undefined`, `NaN`.\n- Tất cả giá trị còn lại đều là **Truthy** — đặc biệt lưu ý **mảng rỗng `[]` và object rỗng `{}` đều là Truthy**!"
+        },
+        {
+          "heading": "3. Cú pháp ES6+ cốt lõi: Destructuring, Spread, Rest, ?. & ??",
+          "content": "- **Destructuring (Phân rã):** Tách nhanh field từ Object/Array thành biến riêng: `const { name, role = \"intern\" } = user;` hoặc `const [first, second] = arr;`.\n- **Spread (`...` — trải ra):** Nằm ở vế phải hoặc lúc gọi hàm để copy nông / gộp: `[...a, ...b]`, `{ ...user, age: 21 }`.\n- **Rest (`...` — gom lại):** Nằm ở vế trái destructuring hoặc danh sách tham số hàm để gom phần còn lại thành mảng/object: `function sum(...nums) {}`, `const { id, ...rest } = user;`.\n- **Optional Chaining (`?.`):** Đọc sâu `user?.address?.city` hoặc gọi hàm `onClose?.()`. Gặp `null`/`undefined` giữa đường thì **dừng lại trả `undefined`** thay vì ném lỗi crash ứng dụng.\n- **Nullish Coalescing (`??`):** Chỉ lấy giá trị dự phòng bên phải khi vế trái là **`null` hoặc `undefined`** — giữ nguyên `0`, `\"\"`, `false` (an toàn hơn `||`!).",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "Destructuring, Spread, Rest và Optional Chaining thực tế",
+            "code": "const user = { id: 1, name: \"An\", role: \"intern\" };\nconst { id, ...profile } = user;              // Rest gom { name, role }\nconst updated = { ...profile, active: true }; // Spread tạo object mới\nconst city = user?.address?.city ?? \"N/A\";    // An toàn khi address thiếu"
+          }
+        },
+        {
+          "heading": "4. Shallow Copy vs Deep Copy (structuredClone) & ES Modules",
+          "content": "- **Shallow Copy (`{ ...obj }`, `Object.assign`)**: Chỉ sao chép lớp ngoài cùng; các object/array lồng bên trong **vẫn dùng chung tham chiếu** với bản gốc.\n- **Deep Copy (`structuredClone(obj)`)**: Sao chép sâu toàn bộ các tầng, hỗ trợ tốt `Date`, `Map`, `Set` và tham chiếu vòng (circular reference). Tốt hơn nhiều so với mẹo cũ `JSON.parse(JSON.stringify(obj))` (bị mất hàm, `undefined`, biến `Date` thành chuỗi và lỗi khi có circular reference).\n- **ES Modules (`import`/`export`) vs CommonJS (`require`)**: ESM là chuẩn chính thức hiện đại, cấu trúc **tĩnh** (phân tích được lúc build) giúp bundler (Vite/Webpack) thực hiện **Tree Shaking** — tự động cắt bỏ các hàm không dùng tới khỏi bundle cuối. CommonJS là chuẩn cũ của Node.js nạp **động lúc runtime**."
+        }
+      ],
       "keyPoints": [
-        "Chỉ có đúng **8 giá trị Falsy** (ngoài `document.all`): `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN`. Chú ý: mảng rỗng `[]` và object rỗng `{}` đều là **Truthy**!",
-        "Luôn dùng **`===`** (so sánh cả giá trị và kiểu, không ép kiểu ngầm) thay vì `==` (ví dụ `0 == \"\"` hay `\"0\" == false` đều ra `true` gây bug).",
-        "**`??` (Nullish Coalescing)** chỉ lấy giá trị mặc định khi vế trái là **`null` hoặc `undefined`** (giữ nguyên `0` và `\"\"`), an toàn hơn `||`.",
-        "**ES Modules (`import`/`export`)** là chuẩn tĩnh hiện đại cho phép bundler (Vite/Webpack) thực hiện **Tree Shaking** loại bỏ code thừa."
+        "7 kiểu Primitive bất biến + `object` (tham chiếu). `typeof null === \"object\"` là bug lịch sử; kiểm tra `NaN` bằng `Number.isNaN()`.",
+        "Luôn dùng `===`. Đúng **8 giá trị Falsy**: `false`, `0`, `-0`, `0n`, `\"\"`, `null`, `undefined`, `NaN` (`[]` và `{}` đều là Truthy).",
+        "**Spread** trải ra (copy/gộp), **Rest** gom lại. **`??`** chỉ fallback khi `null`/`undefined` (không nuốt `0` và `\"\"` như `||`).",
+        "Dùng **`structuredClone()`** khi cần Deep Copy thực sự; dùng **ES Modules** để hỗ trợ Tree Shaking và Lazy Loading (`import()`)."
       ],
       "codeSnippet": {
         "language": "javascript",
@@ -212,40 +444,84 @@
         "code": "const pageSize = 0;\nconsole.log(pageSize || 20); // 20 (sai nếu 0 là giá trị hợp lệ!)\nconsole.log(pageSize ?? 20); // 0  (chỉ fallback khi null/undefined)\n\nconst city = user?.address?.city ?? \"Chưa cập nhật\";"
       },
       "pitfalls": [
-        "`typeof null` trả về `\"object\"` — đây là bug lịch sử từ phiên bản JS đầu tiên nên luôn kiểm tra `val === null`.",
-        "Dùng `count || 10` khi `count = 0` làm nhảy nhầm về `10` → luôn dùng `count ?? 10`."
+        "Kiểm tra `if (items)` với mảng rỗng `[]` vẫn chạy vào nhánh `true` — phải kiểm tra `if (items.length > 0)`.",
+        "Dùng `count || 10` khi `count = 0` làm nhảy nhầm về `10` → luôn dùng `count ?? 10`.",
+        "Dùng `{ ...user }` để copy object lồng nhau rồi sửa `copy.address.city` sẽ vô tình sửa luôn `user.address.city` của bản gốc."
       ]
     },
     {
       "id": "web-note-js-arrays-fetch",
       "topicId": "js-event-loop-async",
-      "title": "Array Methods (map/filter/reduce) & Gọi API an toàn với fetch()",
-      "summary": "Các hàm mảng bậc cao bất biến (**`map`**, **`filter`**, **`reduce`**, **`find`**, **`some`/`every`**) là công cụ xử lý dữ liệu chính trong JS và React. Khi gọi API bằng **`fetch()`**, cần đặc biệt nhớ rằng `fetch()` **không tự reject** khi server trả mã lỗi `404` hay `500`.",
+      "title": "Array Methods (`map`/`filter`/`reduce`) & Gọi API an toàn với `fetch()`",
+      "summary": "Các hàm mảng bậc cao bất biến (**`map`**, **`filter`**, **`reduce`**, **`find`**, **`some`**, **`every`**) là công cụ xử lý dữ liệu chính trong JS và React. Khi gọi API bằng **`fetch()`**, điều tối quan trọng cần nhớ là nó **không tự reject** khi server trả mã lỗi `404` hay `500`.",
+      "sections": [
+        {
+          "heading": "1. Hàm biến đổi & gộp mảng: map(), filter(), reduce() vs forEach()",
+          "content": "Bốn hàm thường dùng nhất khi xử lý danh sách:\n- **`map(fn)`**: Biến đổi **từng phần tử** và trả về **mảng mới cùng độ dài** (mảng gốc không đổi). Ví dụ lấy ra danh sách tên user.\n- **`filter(fn)`**: Giữ lại các phần tử **thỏa điều kiện `true`** và trả về **mảng mới** (có thể ngắn hơn hoặc rỗng).\n- **`reduce(fn, init)`**: Gộp toàn bộ mảng thành **1 giá trị duy nhất** (tổng tiền, object gom nhóm, thống kê). Luôn truyền giá trị khởi tạo `init` để tránh lỗi khi mảng rỗng.\n- **`forEach(fn)`**: Chỉ duyệt mảng để chạy tác vụ phụ (in log, đẩy vào DOM) và **luôn trả về `undefined`**. Không dừng sớm được bằng `break` — nếu cần dừng sớm hãy dùng `for...of`, `find()`, hoặc `some()`.",
+          "codeSnippet": {
+            "language": "javascript",
+            "title": "Nối chuỗi filter + map + reduce bất biến trên mảng đơn hàng",
+            "code": "const totalPaid = orders\n  .filter((o) => o.status === \"PAID\")\n  .map((o) => o.amount)\n  .reduce((sum, amt) => sum + amt, 0);"
+          }
+        },
+        {
+          "heading": "2. Hàm tìm kiếm & kiểm tra: find(), findIndex(), some(), every() & includes()",
+          "content": "Tất cả đều hỗ trợ **dừng sớm (short-circuit)** ngay khi biết kết quả nên nhanh hơn việc dùng `filter()` duyệt hết mảng:\n- **`find(fn)`**: Trả về **phần tử đầu tiên** khớp điều kiện (hoặc `undefined`). Nhanh hơn `filter(...)[0]`.\n- **`findIndex(fn)`**: Giống `find` nhưng trả về **vị trí index** (hoặc `-1`).\n- **`some(fn)`**: Trả về `true` nếu có **ít nhất 1** phần tử thỏa điều kiện.\n- **`every(fn)`**: Trả về `true` nếu **tất cả** phần tử đều thỏa điều kiện.\n- **`includes(value)`**: Kiểm tra nhanh mảng có chứa một giá trị nguyên thủy cụ thể hay không."
+        },
+        {
+          "heading": "3. Bẫy kinh điển của .sort() & Cách sắp xếp bất biến",
+          "content": "Phương thức **`arr.sort()`** có 2 bẫy rất hay gặp:\n1. **So sánh theo chuỗi ký tự (bảng mã Unicode) mặc định:** `[10, 2, 1].sort()` trả về **`[1, 10, 2]`** vì `\"10\"` đứng trước `\"2\"`! Phải truyền hàm so sánh số: **`(a, b) => a - b`** (tăng dần) hoặc `(a, b) => b - a` (giảm dần).\n2. **Làm thay đổi (mutate) trực tiếp mảng gốc:** Trong React, mutate state mảng sẽ khiến UI không re-render. Hãy sao chép trước bằng **`[...arr].sort((a, b) => a - b)`** hoặc dùng **`arr.toSorted((a, b) => a - b)`** (ES2023)."
+        },
+        {
+          "heading": "4. Gọi API an toàn với fetch() vs axios & AbortController",
+          "content": "**Khác biệt lớn nhất giữa `fetch()` và `axios`:**\n- **`fetch()`** chỉ **reject Promise** khi **mất mạng hoặc bị chặn CORS**. Nếu server trả HTTP **`404 Not Found`** hoặc **`500 Internal Server Error`**, Promise vẫn **resolve** với thuộc tính `res.ok === false`! Do đó **bắt buộc tự kiểm tra `if (!res.ok) throw new Error(...)`**.\n- **`axios`** tự động reject với mọi mã trạng thái ngoài `2xx` và tự chuyển đổi JSON.\n\nKhi gửi dữ liệu JSON qua `POST`/`PUT` với `fetch()`, cần tự ghi `method`, header **`\"Content-Type\": \"application/json\"`**, `body: JSON.stringify(payload)`, và thêm **`credentials: \"include\"`** nếu muốn gửi kèm cookie sang domain khác. Ngoài ra có thể truyền `signal` của **`AbortController`** để hủy request cũ khi người dùng gõ từ khóa mới hoặc chuyển trang."
+        }
+      ],
       "keyPoints": [
-        "**`map()`** biến đổi từng phần tử trả mảng mới cùng độ dài; **`filter()`** lọc phần tử thỏa điều kiện trả mảng mới; **`reduce()`** gộp mảng thành 1 giá trị (tổng, object map); **`forEach()`** chỉ duyệt để chạy side effect và trả `undefined`.",
-        "**`find()`** trả phần tử đầu tiên khớp (dừng sớm); **`some()`** kiểm tra có ít nhất 1 phần tử khớp; **`every()`** kiểm tra tất cả đều khớp.",
-        "**`fetch()`** chỉ reject Promise khi mất mạng / lỗi CORS — nếu server trả `404` hoặc `500`, Promise vẫn **resolve** với `res.ok === false`! Luôn kiểm tra `if (!res.ok) throw new Error(...)`."
+        "`map`/`filter`/`reduce` không mutate mảng gốc và nối chuỗi được; `forEach` trả `undefined` và không `break` được.",
+        "Ưu tiên `find`/`some`/`every` để dừng sớm thay vì `filter(...)[0]`.",
+        "Luôn truyền comparator `(a, b) => a - b` và dùng `[...arr].sort(...)` / `.toSorted(...)` khi sắp xếp số.",
+        "`fetch()` **không tự reject** với lỗi HTTP `404`/`500` — luôn kiểm tra `if (!res.ok)` trước khi gọi `res.json()`."
       ],
       "codeSnippet": {
         "language": "javascript",
         "title": "Gọi API chuẩn bằng async/await + fetch() có kiểm tra res.ok",
-        "code": "async function getUser(id) {\n  const res = await fetch(`/api/users/${id}`);\n  if (!res.ok) {\n    throw new Error(`HTTP error ${res.status}`);\n  }\n  return res.json();\n}"
+        "code": "async function getUser(id, signal) {\n  const res = await fetch(`/api/users/${id}`, { signal });\n  if (!res.ok) {\n    throw new Error(`HTTP error ${res.status}`);\n  }\n  return res.json();\n}"
       },
       "pitfalls": [
-        "Quên kiểm tra `res.ok` khi dùng `fetch()` khiến lỗi `404`/`500` không nhảy vào khối `catch` mà đi thẳng vào `res.json()`.",
-        "Dùng `.sort()` trực tiếp trên mảng state sẽ **mutate** mảng gốc — dùng `[...arr].sort(...)` hoặc `.toSorted(...)` (ES2023)."
+        "Quên kiểm tra `res.ok` khi dùng `fetch()` khiến lỗi `404`/`500` không nhảy vào khối `catch` mà chạy tiếp vào `res.json()` (dễ lỗi parse HTML trang lỗi).",
+        "Gọi `.sort()` không có comparator trên mảng số khiến `[10, 2]` sắp xếp sai thành `[10, 2]`.",
+        "Gọi `.reduce()` không có giá trị khởi tạo `init` trên mảng rỗng `[]` sẽ ném `TypeError`."
       ]
     },
     {
       "id": "web-note-dom-manipulation",
       "topicId": "js-dom-browser",
-      "title": "Thao tác DOM an toàn & Quản lý Events (target vs currentTarget)",
-      "summary": "Thao tác DOM trực tiếp cần phân biệt rõ **`textContent`** (an toàn, nhanh) với **`innerHTML`** (nguy cơ XSS), đồng thời nắm vững `preventDefault()` vs `stopPropagation()` và `event.target` vs `event.currentTarget`.",
+      "title": "Thao tác DOM an toàn & Quản lý Events (`target` vs `currentTarget`)",
+      "summary": "Thao tác DOM trực tiếp cần chọn đúng thuộc tính ghi nội dung (**`textContent`** an toàn vs **`innerHTML`** tiềm ẩn XSS), hiểu rõ sự khác biệt giữa **`preventDefault()`** và **`stopPropagation()`**, cũng như **`event.target`**, **`event.currentTarget`** và **`closest()`**.",
+      "sections": [
+        {
+          "heading": "1. Đọc & ghi nội dung DOM: textContent, innerText & innerHTML",
+          "content": "Ba thuộc tính có vẻ giống nhau nhưng khác hoàn toàn về hiệu năng và bảo mật:\n- **`textContent`**: Đọc/ghi **văn bản thuần** (bỏ qua CSS, kể cả text đang `display: none`). **Nhanh nhất** (không kích hoạt tính lại layout / Reflow) và **tự escape ký tự HTML** nên miễn nhiễm XSS.\n- **`innerText`**: Chỉ lấy văn bản **đang hiển thị thực tế** trên màn hình (tôn trọng CSS như `display: none`, `text-transform: uppercase`). Chậm hơn vì trình duyệt phải tính toán bố cục (Reflow).\n- **`innerHTML`**: Đọc/ghi và **parse chuỗi thành cây HTML thật**. Nếu truyền dữ liệu người dùng nhập (ví dụ `<img src=x onerror=\"alert(1)\">`) thẳng vào `innerHTML`, trình duyệt sẽ chạy mã độc → mở lỗ hổng **DOM-based XSS**. Nếu bắt buộc phải render HTML động (như bài viết từ CMS), phải lọc sạch trước qua thư viện **DOMPurify**."
+        },
+        {
+          "heading": "2. Truy vấn phần tử, classList & dataset (thuộc tính data)",
+          "content": "Bộ API DOM hiện đại gọn và nhất quán:\n- **`document.querySelector(selector)`**: Trả về phần tử **đầu tiên** khớp CSS selector (ví dụ `\"#todo-list\"`, `\".btn.active\"`). **`querySelectorAll()`** trả về danh sách `NodeList` (dùng được `.forEach()`).\n- **`document.getElementById(\"id\")`**: Chọn nhanh theo ID (không cần dấu `#`).\n- **`el.classList`**: Thêm/xóa/bật tắt class an toàn (`add`, `remove`, `toggle`, `contains`).\n- **`el.dataset`**: Đọc/ghi các thuộc tính tùy chỉnh `data-*` trên HTML (ví dụ `data-delete-id=\"42\"` đọc thành `el.dataset.deleteId` — tự chuyển từ kebab-case sang camelCase)."
+        },
+        {
+          "heading": "3. Phân biệt event.preventDefault() vs event.stopPropagation()",
+          "content": "Đây là **2 cơ chế hoàn toàn độc lập** — gọi cái này không tự kích hoạt cái kia:\n- **`event.preventDefault()`**: Hủy **hành vi mặc định của trình duyệt** đối với thẻ đó (ngăn `<form>` tự tải lại trang khi submit, ngăn `<a href>` chuyển trang, ngăn menu chuột phải mặc định). **Sự kiện vẫn tiếp tục nổi bọt (bubbling) bình thường.**\n- **`event.stopPropagation()`**: Chặn sự kiện **không tiếp tục nổi bọt** lên các thẻ cha. **Hành vi mặc định của trình duyệt vẫn xảy ra.**\n\n**Ví dụ kinh điển (Modal Dialog):** Gắn `onClick={closeModal}` lên lớp nền tối bên ngoài (`backdrop`), và gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong để click vào chữ/nút trong modal không nổi lên backdrop làm đóng nhầm hộp thoại."
+        },
+        {
+          "heading": "4. Phân biệt event.target vs event.currentTarget & vai trò của closest()",
+          "content": "Trong một event listener (đặc biệt khi dùng Event Delegation):\n- **`event.target`**: Phần tử **sâu nhất nơi user thực sự click trúng** (có thể là icon `<svg>` hoặc thẻ `<span>` nằm lồng bên trong `<button>`).\n- **`event.currentTarget`**: Phần tử **đang gắn `addEventListener`** (luôn cố định là thẻ cha `#todo-list`).\n\nDo đó, nếu kiểm tra `e.target.tagName === \"BUTTON\"` sẽ **bị trượt** khi user bấm trúng icon con trong nút. Giải pháp chuẩn là gọi **`e.target.closest(\"button[data-delete-id]\")`** — hàm sẽ dò ngược từ `e.target` lên cha gần nhất khớp selector (trả `null` nếu không khớp)."
+        }
+      ],
       "keyPoints": [
-        "**`textContent`** gán chuỗi thuần (tự escape HTML, miễn nhiễm XSS, nhanh hơn `innerText` vì không kích hoạt Reflow); **`innerHTML`** parse chuỗi thành HTML thật nên tuyệt đối không truyền input chưa sanitize của người dùng.",
-        "**`event.preventDefault()`** ngăn hành vi mặc định của trình duyệt (ngăn form reload trang, ngăn thẻ `<a>` nhảy trang).",
-        "**`event.stopPropagation()`** ngăn sự kiện tiếp tục nổi bọt (bubbling) lên các phần tử cha.",
-        "**`event.target`** là phần tử sâu nhất nơi user thực sự click; **`event.currentTarget`** là phần tử đang được gắn `addEventListener`."
+        "Ưu tiên **`textContent`** (nhanh, an toàn XSS); không gán input chưa lọc vào **`innerHTML`** (dùng **DOMPurify** nếu bắt buộc render HTML).",
+        "`preventDefault()` hủy **hành vi mặc định**; `stopPropagation()` chặn **lan truyền (bubbling)** — hai việc độc lập nhau.",
+        "`event.target` là nơi **thực sự bị click**; `event.currentTarget` là phần tử **đang gắn listener**.",
+        "Trong Event Delegation, luôn dùng **`e.target.closest(...)`** để xử lý đúng cả khi click vào icon con bên trong nút."
       ],
       "codeSnippet": {
         "language": "javascript",
@@ -266,7 +542,7 @@
       "difficulty": "Cơ bản",
       "tags": ["HTML", "Semantic", "Accessibility"],
       "quickAnswer": "**Semantic HTML** là việc dùng các thẻ mô tả đúng vai trò nội dung (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`, `<button>`) thay vì thẻ vô nghĩa `<div>`/`<span>`. Lợi ích: giúp công cụ tìm kiếm (**SEO**) hiểu cấu trúc trang, hỗ trợ người khuyết tật qua **Screen Reader (a11y)**, và giúp lập trình viên đọc code dễ hơn.",
-      "deepDive": "Ngoài ý nghĩa cấu trúc, các thẻ tương tác chuẩn như `<button>`, `<a href>`, `<input>` đi kèm sẵn hành vi bàn phím (`Tab`, `Enter`, `Space`) và ngữ nghĩa ARIA mặc định mà bạn sẽ phải tốn rất nhiều công sức để giả lập lại nếu dùng `<div>`.",
+      "deepDive": "Nếu thay tất cả bằng `<div>`, bạn sẽ mất đi nhiều tính năng có sẵn của trình duyệt:\n- **Điều hướng bàn phím miễn phí:** Các thẻ tương tác chuẩn như `<button>`, `<a href>`, `<input>` tự động nhận focus bằng phím `Tab` và kích hoạt bằng `Enter`/`Space`.\n- **Ngữ nghĩa ARIA mặc định:** Phần mềm đọc màn hình (**Screen Reader**) biết ngay đâu là nút bấm, đâu là menu `<nav>`, đâu là nội dung chính `<main>`.\n- Nếu dùng `<div onclick=\"...\">`, bạn phải tự viết lại `tabindex`, `role=\"button\"` và xử lý phím bấm rất tốn công mà vẫn dễ thiếu sót.",
       "followUps": [
         "Thuộc tính `alt` trên thẻ `<img>` và `<label for=\"...\">` trên form input có vai trò gì cho Accessibility?"
       ],
@@ -282,7 +558,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["HTML", "Performance", "Browser"],
       "quickAnswer": "`<script>` thường dừng parse HTML để tải và chạy ngay. `async` tải song song với HTML nhưng dừng parse ngay khi tải xong để chạy (không đảm bảo thứ tự). `defer` tải song song và chỉ chạy **sau khi HTML parse xong**, giữ đúng thứ tự khai báo — là lựa chọn chuẩn cho script ứng dụng.",
-      "deepDive": "`async` phù hợp cho script độc lập không chạm DOM và không phụ thuộc file khác (như Google Analytics). `defer` đảm bảo toàn bộ cây DOM đã sẵn sàng trước khi code thực thi và các module phụ thuộc chạy đúng thứ tự.",
+      "deepDive": "Chọn đúng chế độ tùy vào mức độ phụ thuộc của file JavaScript:\n- **`async`**: Phù hợp cho script độc lập không đụng tới cây DOM và không phụ thuộc file khác (như Google Analytics, công cụ tracking).\n- **`defer`**: Phù hợp cho code ứng dụng chính — đảm bảo toàn bộ thẻ HTML/DOM đã sẵn sàng trước khi code thực thi, đồng thời các file phụ thuộc chạy đúng thứ tự từ trên xuống.\n- **Lưu ý:** `<script type=\"module\">` (ES Modules) mặc định đã có hành vi giống `defer`.",
       "followUps": [
         "Sự kiện `DOMContentLoaded` và `window.onload` khác nhau như thế nào?"
       ],
@@ -298,7 +574,7 @@
       "difficulty": "Đào sâu",
       "tags": ["Browser", "Rendering", "Performance"],
       "quickAnswer": "Trình duyệt parse HTML thành **DOM**, parse CSS thành **CSSOM**, gộp 2 cây thành **Render Tree** (chỉ gồm phần tử hiển thị), tính toán vị trí/kích thước (**Layout / Reflow**), vẽ pixel (**Paint**), và ghép các lớp lên GPU (**Composite**).",
-      "deepDive": "Hiểu quy trình này giúp tối ưu hiệu năng animation: thay đổi `width`/`top`/`left` gây **Reflow (Layout)** tốn kém trên toàn trang, trong khi chỉ dùng `transform` và `opacity` chỉ chạy ở bước **Composite** trên GPU nên mượt 60fps.",
+      "deepDive": "5 bước chính giúp bạn hiểu cách tối ưu hiệu năng giao diện:\n1. **DOM & CSSOM:** Trình duyệt đọc HTML dựng cây thẻ (**DOM**), đọc CSS dựng cây quy tắc kiểu (**CSSOM**).\n2. **Render Tree:** Kết hợp 2 cây, loại bỏ các phần tử không hiển thị (như `display: none` hay thẻ `<head>`).\n3. **Layout (Reflow):** Tính tọa độ và kích thước chính xác (pixel) của từng hộp trên màn hình.\n4. **Paint:** Tô màu, vẽ chữ, viền, đổ bóng lên các lớp (layer).\n5. **Composite:** Ghép các layer lại trên **GPU** để đưa ra màn hình.\n\n**Ứng dụng animation mượt 60fps:** Thay đổi `width`, `height`, `top`, `left` kích hoạt lại cả **Layout → Paint → Composite** (rất nặng); trong khi chỉ animate **`transform`** và **`opacity`** đi thẳng tới bước **Composite** nên cực mượt.",
       "followUps": [
         "`display: none` và `visibility: hidden` ảnh hưởng khác nhau thế nào đến Render Tree và Layout?"
       ],
@@ -314,7 +590,7 @@
       "difficulty": "Cơ bản",
       "tags": ["CSS", "Box Model", "Layout"],
       "quickAnswer": "Box Model gồm 4 lớp từ trong ra ngoài: **Content → Padding → Border → Margin**. Với `content-box` (mặc định), `width`/`height` chỉ tính phần content (thêm padding/border sẽ làm hộp phình to ra). Với `border-box`, `width`/`height` bao gồm cả content, padding và border nên tính toán layout dễ và chính xác hơn.",
-      "deepDive": "Hầu hết các CSS framework hiện đại (như Tailwind CSS) đều áp dụng `*, *::before, *::after { box-sizing: border-box; }` ngay từ đầu. Lưu ý thêm: hai `margin` dọc liền kề có thể bị gộp lại (**Margin Collapsing**), còn margin ngang thì không.",
+      "deepDive": "Ví dụ tính toán thực tế cho một hộp đặt `width: 200px; padding: 20px; border: 5px solid;`:\n- **`content-box`:** Tổng rộng thực tế = `200 + 20×2 + 5×2 = 250px` (rất dễ làm tràn khung/rớt dòng).\n- **`border-box`:** Tổng rộng thực tế = đúng **`200px`** (content tự thu lại còn `150px`).\n\nHầu hết framework hiện đại (như Tailwind CSS) đều reset `*, *::before, *::after { box-sizing: border-box; }` ngay từ đầu.\n- **Lưu ý Margin Collapsing:** Hai `margin` dọc liền kề sẽ gộp thành 1 theo giá trị lớn hơn (ví dụ `20px` + `30px` = `30px`); margin ngang không gộp.",
       "followUps": [
         "Margin Collapsing là gì và cách tránh khi cần?"
       ],
@@ -330,7 +606,7 @@
       "difficulty": "Cơ bản",
       "tags": ["CSS", "Flexbox", "Grid"],
       "quickAnswer": "**Flexbox** là layout **1 chiều** (sắp xếp theo 1 hàng HOẶC 1 cột, nội dung quyết định kích thước) — rất hợp cho navbar, thanh công cụ, căn giữa nút. **CSS Grid** là layout **2 chiều** (kiểm soát đồng thời cả hàng và cột) — lý tưởng cho bố cục trang tổng thể, lưới card sản phẩm, dashboard.",
-      "deepDive": "Trong thực tế ta kết hợp cả hai: dùng **Grid** chia khung lớn của trang (ví dụ sidebar + main content hoặc lưới 3 cột card) và dùng **Flexbox** căn chỉnh các phần tử nhỏ bên trong từng card/header.",
+      "deepDive": "Trong dự án thực tế ta **kết hợp cả hai** thay vì chỉ chọn một:\n- Dùng **CSS Grid** chia khung lớn của trang (ví dụ header + sidebar + main content, hoặc lưới 3 cột sản phẩm đều nhau).\n- Dùng **Flexbox** căn chỉnh các phần tử nhỏ bên trong từng ô/card (ví dụ logo và menu trên thanh navbar, hoặc đẩy nút bấm nằm ngang hàng ở đáy card).",
       "followUps": [
         "Trong Flexbox, `justify-content` và `align-items` điều khiển trục nào khi `flex-direction: column`?"
       ],
@@ -346,9 +622,9 @@
       "difficulty": "Hay hỏi",
       "tags": ["CSS", "Positioning"],
       "quickAnswer": "`static` (mặc định, theo luồng bình thường); `relative` (dịch chuyển so với chính vị trí ban đầu, vẫn giữ chỗ cũ); `absolute` (tách khỏi luồng, định vị theo phần tử cha gần nhất có `position !== static`); `fixed` (cố định theo khung nhìn viewport); `sticky` (lai giữa `relative` và `fixed` — cuộn bình thường rồi dính lại khi chạm ngưỡng `top`).",
-      "deepDive": "Một câu hỏi hay gặp là cách căn giữa phần tử `absolute` hoặc tạo dropdown menu: đặt `position: relative` lên thẻ bọc ngoài để làm mốc tọa độ cho phần tử con `position: absolute`.",
+      "deepDive": "Hai mẫu sử dụng và bẫy phỏng vấn hay gặp:\n- **Mốc tọa độ cho con `absolute`:** Đặt `position: relative` lên thẻ cha bọc ngoài để dropdown, badge thông báo hoặc icon trong ô input định vị chính xác theo thẻ cha đó.\n- **Tại sao `z-index: 9999` không có tác dụng?**\n  1. Phần tử vẫn đang là `position: static` (trừ con của Flex/Grid).\n  2. Phần tử bị kẹt trong **Stacking Context** (lớp xếp chồng) có `z-index` thấp hơn của thẻ cha (tạo ra khi cha có `opacity < 1`, `transform`, hoặc `position` kèm `z-index`).",
       "followUps": [
-        "Tại sao `z-index` đôi khi không có tác dụng dù đã đặt `z-index: 9999`? (Phần tử vẫn đang là `position: static`, hoặc bị kẹt trong một Stacking Context thấp hơn của phần tử cha)."
+        "Tại sao `z-index` đôi khi không có tác dụng dù đã đặt `z-index: 9999`?"
       ],
       "source": {
         "label": "MDN Web Docs — position",
@@ -362,7 +638,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Hoisting", "Scope"],
       "quickAnswer": "`var` có **function scope**, được hoist và khởi tạo sẵn `undefined`. `let` và `const` có **block scope** (`{}`), vẫn được hoist nhưng **không khởi tạo** — truy cập trước dòng khai báo sẽ ném `ReferenceError` (vùng này gọi là **TDZ**). `const` không cho gán lại biến, nhưng nếu giữ Object/Array thì vẫn sửa thuộc tính bên trong được.",
-      "deepDive": "Luôn mặc định dùng `const`, chỉ dùng `let` khi biến thực sự cần gán lại, và tránh hoàn toàn `var` trong JS hiện đại. Lưu ý thêm: **Function Declaration** (`function foo() {}`) được hoist cả tên lẫn thân hàm nên gọi trước khi khai báo vẫn chạy; còn **Function Expression** (`const foo = () => {}`) tuân theo quy tắc TDZ của `const`.",
+      "deepDive": "Quy tắc thực hành trong JS hiện đại:\n- Mặc định dùng **`const`**, chỉ dùng **`let`** khi biến thực sự cần gán lại, và **tránh hoàn toàn `var`**.\n- **Hoisting với hàm:**\n  - **Function Declaration** (`function foo() {}`) được hoist cả tên lẫn thân hàm nên gọi **trước** dòng khai báo vẫn chạy.\n  - **Function Expression / Arrow Function** (`const foo = () => {}`) tuân theo quy tắc TDZ của `const`, gọi trước sẽ ném `ReferenceError`.",
       "followUps": [
         "`const user = { name: 'A' }; user.name = 'B';` có báo lỗi không? Tại sao?"
       ],
@@ -378,7 +654,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Closure", "Scope"],
       "quickAnswer": "**Closure** là việc một hàm bên trong \"đóng gói\" và ghi nhớ các biến trong **lexical scope** bao ngoài nó, cho phép tiếp tục truy cập các biến đó ngay cả khi hàm bên ngoài đã thực thi xong. Ứng dụng thực tế: tạo biến private (encapsulation), hàm `debounce`/`throttle`, currying, và cơ chế lưu state của React Hooks.",
-      "deepDive": "Trong JS, hàm lưu giữ tham chiếu tới Lexical Environment nơi nó được **định nghĩa** (không phải nơi nó được gọi). Vì vậy cần chú ý: nếu closure giữ tham chiếu tới một object rất lớn không còn dùng nữa và bản thân closure sống lâu (như event listener không gỡ), nó có thể gây rò rỉ bộ nhớ (memory leak).",
+      "deepDive": "Điểm cốt lõi cần nắm:\n- Hàm trong JS giữ tham chiếu tới **Lexical Environment** (môi trường biến) tại nơi hàm được **định nghĩa**, không phải nơi hàm được gọi.\n- **Lưu ý bộ nhớ:** Nếu một closure sống rất lâu (ví dụ event listener quên gỡ khi unmount) và giữ tham chiếu tới một object dữ liệu rất lớn không còn dùng, Garbage Collector không thể thu hồi vùng nhớ đó → gây **memory leak (rò rỉ bộ nhớ)**.",
       "followUps": [
         "Vòng lặp `for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 0)` in ra gì? Sửa thế nào?"
       ],
@@ -394,7 +670,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "this", "Functions"],
       "quickAnswer": "Với Regular Function, giá trị `this` được quyết định **lúc gọi hàm** (gọi qua `obj.fn()` thì `this` là `obj`; gọi rời `fn()` thì là `undefined` trong strict mode / `window` ngoài strict mode; có thể ép bằng `call`/`apply`/`bind`). **Arrow Function** không có `this` riêng mà kế thừa `this` từ scope bao ngoài lúc định nghĩa.",
-      "deepDive": "Cũng vì không có `this` riêng nên Arrow Function không thể dùng với từ khóa `new` (không phải constructor) và không có biến `arguments` (dùng rest parameter `...args` thay thế). Trong `call(ctx, a, b)` ta truyền tham số lẻ; `apply(ctx, [a, b])` truyền mảng tham số; `bind(ctx)` trả về hàm mới đã khóa `this` mà chưa gọi ngay.",
+      "deepDive": "3 điểm phân biệt hay bị hỏi tiếp:\n- **Cách ép `this` trên Regular Function:**\n  - `fn.call(ctx, a, b)`: Gọi ngay, truyền tham số **lẻ từng cái**.\n  - `fn.apply(ctx, [a, b])`: Gọi ngay, truyền tham số dạng **mảng**.\n  - `fn.bind(ctx)`: **Chưa gọi ngay**, trả về hàm mới đã khóa `this`.\n- **Giới hạn của Arrow Function:** Không có `this` riêng (`.bind()` không đổi được `this`), không dùng được với `new` (không phải constructor), và không có biến `arguments` (dùng rest parameter `...args` thay thế).",
       "followUps": [
         "Phân biệt `==` và `===` trong JavaScript?"
       ],
@@ -410,9 +686,9 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Event Loop", "Async"],
       "quickAnswer": "Event Loop liên tục kiểm tra **Call Stack**: khi Stack rỗng, nó chạy **toàn bộ Microtask Queue** (`Promise.then/catch/finally`, `queueMicrotask`) cho tới khi sạch bóng, sau đó mới lấy **1 tác vụ từ Macrotask Queue** (`setTimeout`, `setInterval`, DOM event) đưa lên Stack thực thi rồi lặp lại.",
-      "deepDive": "Do Microtask luôn được ưu tiên xả hết trước Macrotask tiếp theo (và trước bước render khung hình của trình duyệt), `Promise.resolve().then(...)` luôn chạy trước `setTimeout(..., 0)`. Cẩn thận: nếu một microtask liên tục sinh ra microtask mới vô hạn, trình duyệt sẽ bị treo không bao giờ chạy tới Macrotask hay cập nhật UI!",
+      "deepDive": "Hệ quả thực tế của thứ tự ưu tiên:\n- Vì **Microtask Queue** luôn được xả sạch trước Macrotask tiếp theo (và trước bước trình duyệt vẽ lại khung hình), `Promise.resolve().then(...)` luôn in trước `setTimeout(..., 0)`.\n- **Nguy cơ treo UI (starvation):** Nếu một microtask liên tục sinh thêm microtask mới vô hạn, Event Loop sẽ không bao giờ quay lại chạy Macrotask hay cập nhật giao diện.\n- **`setTimeout(fn, 100)`** chỉ đảm bảo thời gian **chờ tối thiểu** là 100ms trước khi vào hàng đợi, không đảm bảo chạy đúng mốc 100ms.",
       "followUps": [
-        "`setTimeout(fn, 100)` có đảm bảo `fn` sẽ chạy đúng chính xác sau 100ms không? (Không — 100ms chỉ là thời gian tối thiểu trước khi đẩy vào Macrotask Queue)."
+        "`setTimeout(fn, 100)` có đảm bảo `fn` sẽ chạy đúng chính xác sau 100ms không?"
       ],
       "source": {
         "label": "JavaScript.info — Event loop: microtasks and macrotasks",
@@ -426,7 +702,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Promise", "Async"],
       "quickAnswer": "Promise có 3 trạng thái: **pending**, **fulfilled**, và **rejected** (khi đã settled thì bất biến). **`Promise.all`** đợi tất cả thành công nhưng sẽ reject ngay nếu **chỉ 1 cái lỗi**; **`Promise.allSettled`** đợi tất cả chạy xong và trả mảng kết quả `{status, value/reason}`; **`Promise.race`** trả kết quả của Promise đầu tiên hoàn thành (dù thành công hay lỗi).",
-      "deepDive": "Ngoài ra còn có **`Promise.any`** (trả về Promise đầu tiên **fulfilled**, chỉ reject nếu TẤT CẢ đều lỗi). Khi gọi nhiều API độc lập trên 1 trang dashboard (ví dụ tải profile + notifications + stats), dùng `Promise.allSettled` giúp nếu 1 widget lỗi thì các widget còn lại vẫn hiển thị bình thường.",
+      "deepDive": "Bổ sung thêm và ví dụ chọn dùng thực tế:\n- **`Promise.any`**: Trả về Promise **đầu tiên thành công (`fulfilled`)**; chỉ reject nếu **tất cả** đều lỗi (hợp khi gọi nhiều server dự phòng).\n- **Tình huống dashboard:** Khi tải cùng lúc profile + notifications + stats, nếu dùng `Promise.all` thì 1 widget lỗi sẽ kéo sập cả trang; đổi sang **`Promise.allSettled`** giúp các widget thành công vẫn hiển thị bình thường.",
       "followUps": [
         "`async/await` khác gì so với viết `.then()`? Làm sao bắt lỗi khi dùng `async/await`?"
       ],
@@ -442,7 +718,7 @@
       "difficulty": "Cơ bản",
       "tags": ["JavaScript", "Objects", "Immutability"],
       "quickAnswer": "Spread `{ ...obj }` và `Object.assign()` chỉ tạo **Shallow Copy** — các object lồng bên trong vẫn dùng chung tham chiếu. **`structuredClone(obj)`** (chuẩn trình duyệt & Node hiện đại) tạo **Deep Copy** thực sự, hỗ trợ cả `Date`, `Map`, `Set` và circular reference (tốt hơn nhiều so với hack `JSON.parse(JSON.stringify(obj))`).",
-      "deepDive": "Mẹo cũ `JSON.parse(JSON.stringify(obj))` làm mất các hàm, `undefined`, chuyển `Date` thành chuỗi ISO và văng lỗi với circular reference. Trong React, ta thường kết hợp spread có kiểm soát ở từng tầng thay đổi để giữ nguyên tham chiếu của các nhánh không đổi (structural sharing).",
+      "deepDive": "So sánh với các cách sao chép khác:\n- **Nhược điểm của `JSON.parse(JSON.stringify(obj))`:** Làm mất các hàm, thuộc tính có giá trị `undefined`, biến `Date` thành chuỗi ISO, và văng lỗi khi gặp **circular reference** (object tự tham chiếu chính nó).\n- **Trong React:** Ta thường copy nông có kiểm soát ở từng nhánh thay đổi (**structural sharing**) thay vì deep clone toàn bộ state lớn để React dễ phát hiện thay đổi và tiết kiệm bộ nhớ.",
       "followUps": [
         "Tại sao trong React ta không nên mutate trực tiếp mảng bằng `.push()` hay `.sort()` mà nên dùng `[...arr, item]` hoặc `.toSorted()`?"
       ],
@@ -458,7 +734,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["DOM", "Events", "Performance"],
       "quickAnswer": "Khi click một phần tử, sự kiện đi từ `window` xuống target (**Capturing**), rồi nổi ngược từ target lên `window` (**Bubbling** — mặc định). **Event Delegation** tận dụng Bubbling để gắn **1 listener duy nhất lên phần tử cha** thay vì gắn cho từng phần tử con, giúp tiết kiệm RAM và tự động hoạt động cho các phần tử con thêm mới sau này.",
-      "deepDive": "Trong handler của phần tử cha, ta kiểm tra `event.target.closest('button[data-id]')` để biết chính xác nút con nào vừa được click. Lưu ý phân biệt `event.target` (phần tử thực sự bị click) và `event.currentTarget` (phần tử đang gắn listener).",
+      "deepDive": "Cách viết handler Event Delegation an toàn:\n- Dùng **`event.target.closest('button[data-id]')`** để xác định đúng nút con vừa bị click (tránh hỏng khi user bấm trúng thẻ `<svg>` hoặc `<span>` nằm bên trong nút).\n- Phân biệt rõ:\n  - **`event.target`**: Phần tử sâu nhất nơi sự kiện **thực sự xảy ra**.\n  - **`event.currentTarget`**: Phần tử **đang gắn event listener** (tức thẻ cha).",
       "followUps": [
         "`event.preventDefault()` và `event.stopPropagation()` khác nhau như thế nào?"
       ],
@@ -474,7 +750,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Browser", "Storage", "Security"],
       "quickAnswer": "`localStorage` lưu vĩnh viễn theo origin (~5MB, không tự gửi lên server); `sessionStorage` giống `localStorage` nhưng bị xóa ngay khi đóng tab; `Cookie` nhỏ (~4KB), có hạn sử dụng, **tự động gửi kèm mọi HTTP request** tới cùng domain và hỗ trợ cờ bảo mật `HttpOnly`, `Secure`, `SameSite`.",
-      "deepDive": "Vì `localStorage` và `sessionStorage` có thể bị đọc bởi bất kỳ đoạn JS nào (rủi ro XSS), chúng phù hợp cho theme, draft form, hoặc tiến độ ôn tập cá nhân (như chính web này!). Còn token xác thực nhạy cảm trên hệ thống production thường được khuyến nghị lưu trong `HttpOnly` Cookie kèm cấu hình `SameSite` và bảo vệ CSRF.",
+      "deepDive": "Góc nhìn bảo mật khi chọn nơi lưu dữ liệu:\n- **`localStorage` & `sessionStorage`:** Mọi đoạn JS chạy trên trang đều đọc được — nếu dính lỗ hổng **XSS** (chèn mã độc JS), attacker lấy sạch dữ liệu. Phù hợp lưu theme, bản nháp, tiến độ ôn tập cá nhân.\n- **`Cookie` cho token xác thực nhạy cảm:** Nên bật 3 cờ bảo mật:\n  - **`HttpOnly`**: Cấm JS đọc cookie (giảm rủi ro XSS).\n  - **`Secure`**: Chỉ gửi qua HTTPS.\n  - **`SameSite`** (`Lax`/`Strict`): Giảm nguy cơ **CSRF** (giả mạo request từ trang khác).",
       "followUps": [
         "Hai tab mở cùng một website có chia sẻ chung `sessionStorage` không? (Không — mỗi tab có `sessionStorage` riêng biệt)."
       ],
@@ -490,9 +766,9 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Performance", "Patterns"],
       "quickAnswer": "**Debounce** trì hoãn chạy hàm cho đến khi sự kiện **ngừng phát sinh** trong một khoảng thời gian (ví dụ ngừng gõ 300ms mới gọi API tìm kiếm). **Throttle** đảm bảo hàm chỉ chạy **tối đa 1 lần trong mỗi khoảng thời gian cố định** dù sự kiện bắn liên tục (ví dụ xử lý `scroll` infinite loading hoặc `resize`).",
-      "deepDive": "Cả hai đều giảm tải CPU và số lượng request thừa lên backend. Nếu dùng Throttle cho ô search, API vẫn bị gọi liên tục giữa lúc user đang gõ dở; ngược lại nếu dùng Debounce cho thanh cuộn vô hạn, trang sẽ không tải thêm nội dung cho đến khi user dừng cuộn hẳn.",
+      "deepDive": "Cả hai đều giảm tải CPU và số lượng request thừa lên backend — chọn sai sẽ làm hỏng trải nghiệm:\n- **Nếu dùng Throttle cho ô search:** API vẫn bị gọi nhiều lần ngay khi user đang gõ dở từ khóa.\n- **Nếu dùng Debounce cho thanh cuộn vô hạn (`scroll`):** Trang sẽ đứng im không tải thêm bài mới cho đến khi user dừng cuộn hẳn.\n- **Mẹo React:** Trong cleanup function của `useEffect`, nhớ gọi `clearTimeout` và hủy request cũ bằng `AbortController`.",
       "followUps": [
-        "Trong React, khi dùng `debounce` với `useEffect` để gọi API tìm kiếm, bạn cần làm gì trong cleanup function? (`clearTimeout` và hủy request cũ bằng `AbortController`)."
+        "Trong React, khi dùng `debounce` với `useEffect` để gọi API tìm kiếm, bạn cần làm gì trong cleanup function?"
       ],
       "source": {
         "label": "GreatFrontEnd — Debounce vs Throttle",
@@ -506,7 +782,7 @@
       "difficulty": "Cơ bản",
       "tags": ["HTML", "CSS", "Layout"],
       "quickAnswer": "**`block`** (`<div>`, `<p>`, `<h1>`, `<section>`) luôn bắt đầu trên dòng mới, chiếm 100% chiều rộng cha và đặt được `width`/`height`/`margin` 4 phía. **`inline`** (`<span>`, `<a>`, `<strong>`) nằm nối tiếp trên cùng 1 dòng, **không đặt được `width`/`height` và `margin` trên/dưới**. **`inline-block`** kết hợp cả hai: nằm trên cùng 1 dòng nhưng vẫn đặt được `width`/`height`/`margin` đầy đủ.",
-      "deepDive": "Trong thực tế hiện đại, khi cần sắp xếp nhiều nút hoặc thẻ badge nằm ngang có khoảng cách đều nhau, ngoài `inline-block` ta thường dùng `display: inline-flex` (hoặc `flex` trên phần tử cha) kèm `gap` để tránh khoảng trắng thừa do ký tự xuống dòng trong HTML gây ra với `inline-block`.",
+      "deepDive": "Trong thực tế hiện đại, khi cần xếp nhiều nút hoặc thẻ badge nằm ngang có khoảng cách đều nhau:\n- Nên ưu tiên **`display: inline-flex`** (hoặc `display: flex` trên thẻ cha) kèm thuộc tính **`gap`**.\n- Cách này tránh được khoảng trắng nhỏ khó chịu do ký tự xuống dòng trong file HTML gây ra với `inline-block`.",
       "followUps": [
         "Thẻ `<img>` và `<button>` mặc định hành xử giống `inline` hay `inline-block`?"
       ],
@@ -522,7 +798,7 @@
       "difficulty": "Cơ bản",
       "tags": ["HTML", "Responsive", "Browser"],
       "quickAnswer": "`<!DOCTYPE html>` thông báo cho trình duyệt render trang theo chuẩn HTML5 (**Standards Mode**); nếu thiếu, trình duyệt rơi vào **Quirks Mode** (giả lập lỗi của IE cũ làm vỡ Box Model và CSS). `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` cho trình duyệt mobile biết chiều rộng trang bằng đúng chiều rộng thiết bị thay vì thu nhỏ bản desktop lại.",
-      "deepDive": "Nếu quên thẻ `<meta name=\"viewport\">`, khi mở web trên điện thoại, trình duyệt sẽ giả lập khung nhìn rộng ~980px rồi zoom nhỏ toàn bộ chữ lại bé xíu khiến Media Queries `@media (max-width: 768px)` không hề kích hoạt đúng ý.",
+      "deepDive": "Nếu quên thẻ `<meta name=\"viewport\">`:\n- Trình duyệt trên điện thoại sẽ giả lập khung nhìn rộng khoảng **980px** rồi tự thu nhỏ toàn bộ chữ và nút lại bé xíu.\n- Hậu quả kèm theo là các **Media Queries** (ví dụ `@media (max-width: 768px)`) sẽ **không kích hoạt** đúng như mong muốn.",
       "followUps": [
         "Thuộc tính `lang=\"vi\"` trên thẻ `<html lang=\"vi\">` có tác dụng gì cho SEO và Accessibility?"
       ],
@@ -538,7 +814,7 @@
       "difficulty": "Cơ bản",
       "tags": ["HTML", "Forms", "Accessibility"],
       "quickAnswer": "`id` định danh duy nhất phần tử trong DOM (dùng để `<label for=\"id\">` liên kết với input hoặc CSS/JS truy vấn). `name` là **tên khóa (key)** của dữ liệu gửi lên server hoặc đọc qua `FormData` (thiếu `name` thì field không được gửi khi submit). Trong `<form>`, `<button>` không ghi `type` mặc định là **`type=\"submit\"`**; các nút không dùng để gửi form phải ghi rõ `type=\"button\"`.",
-      "deepDive": "Việc liên kết `<label for=\"email\">` với `<input id=\"email\">` mang lại 2 lợi ích ngay lập tức: (1) Người dùng click vào chữ label sẽ tự động focus vào ô input (đặc biệt tiện cho checkbox/radio); (2) Screen reader đọc đúng tên trường cho người khiếm thị.",
+      "deepDive": "Liên kết `<label for=\"email\">` với `<input id=\"email\">` mang lại 2 lợi ích thiết thực ngay lập tức:\n1. **Tăng vùng bấm:** Người dùng click vào chữ nhãn sẽ tự động focus vào ô nhập (cực kỳ tiện với checkbox và radio button nhỏ).\n2. **Hỗ trợ Screen Reader:** Phần mềm đọc màn hình đọc đúng tên trường cho người khiếm thị khi họ chuyển vào ô input.",
       "followUps": [
         "Hai radio button muốn nằm trong cùng một nhóm (chỉ chọn được 1) thì phải có chung thuộc tính nào? (`name`)."
       ],
@@ -554,7 +830,7 @@
       "difficulty": "Cơ bản",
       "tags": ["CSS", "Units", "Accessibility"],
       "quickAnswer": "`px` là đơn vị cố định; `%` tỷ lệ theo kích thước phần tử cha; `vw`/`vh` tỷ lệ theo chiều rộng/cao khung nhìn viewport; `em` tỷ lệ theo `font-size` phần tử cha (cho `font-size`) hoặc `font-size` của chính phần tử đó (cho `padding`/`margin`); **`rem`** (root em) tỷ lệ theo `font-size` của thẻ `<html>` gốc (mặc định `16px`). Nên dùng **`rem`** cho chữ và khoảng cách vì nó tôn trọng cài đặt phóng to chữ của người dùng và không bị nhân dồn khi lồng nhiều thẻ như `em`.",
-      "deepDive": "Ví dụ bẫy của `em`: nếu thẻ cha có `font-size: 1.2em` và 3 thẻ con lồng nhau đều đặt `1.2em`, kích thước chữ sẽ phình thành `1.2 * 1.2 * 1.2 = 1.728x`. Dùng `rem` luôn tham chiếu 1 mốc cố định là `<html>` nên cực kỳ dễ tính toán và nhất quán.",
+      "deepDive": "Ví dụ bẫy nhân dồn của `em`:\n- Nếu thẻ cha đặt `font-size: 1.2em` và 3 thẻ con lồng nhau đều đặt `1.2em`, kích thước chữ cuối cùng phình thành `1.2 × 1.2 × 1.2 = 1.728` lần.\n- Dùng **`rem`** luôn tham chiếu **1 mốc cố định duy nhất** là `<html>`, nên cực kỳ dễ tính toán, nhất quán và thân thiện với người dùng có thị lực kém.",
       "followUps": [
         "Trên điện thoại di động, đơn vị `100dvh` giải quyết vấn đề gì của `100vh`?"
       ],
@@ -570,7 +846,7 @@
       "difficulty": "Cơ bản",
       "tags": ["CSS", "Rendering", "Layout"],
       "quickAnswer": "`display: none` loại phần tử khỏi Render Tree (không chiếm chỗ, không click được, gây Reflow khi bật/tắt). `visibility: hidden` ẩn phần tử nhưng **vẫn giữ khoảng trống** và không nhận click. `opacity: 0` làm trong suốt hoàn toàn, **vẫn giữ chỗ VÀ vẫn nhận sự kiện click** (nhưng tạo hiệu ứng fade mượt trên GPU).",
-      "deepDive": "Khi làm tooltip hoặc modal có hiệu ứng mờ dần (fade in/out), kết hợp `opacity: 0; pointer-events: none;` (hoặc thêm `visibility: hidden`) giúp vừa có transition mượt mà trên GPU, vừa tránh phần tử vô hình chặn click vào các nút nằm bên dưới.",
+      "deepDive": "Mẹo thực tế khi làm **tooltip** hoặc **modal** có hiệu ứng mờ dần (fade in/out):\n- Kết hợp `opacity: 0; pointer-events: none;` (hoặc đi kèm `visibility: hidden`).\n- Cách này vừa giữ được **transition mượt mà trên GPU**, vừa ngăn phần tử vô hình **chặn cú click** vào các nút nằm bên dưới.",
       "followUps": [
         "Nếu phần tử cha có `visibility: hidden` nhưng phần tử con đặt `visibility: visible`, phần tử con có hiển thị không? (Có! Khác với `display: none` ẩn cả cây con)."
       ],
@@ -618,7 +894,7 @@
       "difficulty": "Cơ bản",
       "tags": ["JavaScript", "ES6", "Syntax"],
       "quickAnswer": "**Destructuring** tách nhanh giá trị từ Object/Array thành biến riêng (`const { name, role = 'intern' } = user`). **Spread (`...`)** trải phẳng phần tử của Array/Object ra để copy nông hoặc gộp (`[...a, ...b]`, `{ ...user, age: 21 }`). **Rest (`...`)** ngược lại — gom các phần tử còn lại thành 1 mảng/object (`function sum(...nums)` hoặc `const { id, ...rest } = user`).",
-      "deepDive": "Dù Spread và Rest đều viết bằng dấu `...`, ngữ cảnh quyết định vai trò của chúng: ở vế phải hoặc lúc gọi hàm là **Spread** (trải ra), ở vế trái destructuring hoặc danh sách tham số hàm là **Rest** (gom lại). Cả hai được dùng liên tục trong React để truyền props và cập nhật state bất biến.",
+      "deepDive": "Dù Spread và Rest đều viết bằng dấu `...`, **vị trí ngữ cảnh** quyết định vai trò:\n- **Spread (trải ra):** Nằm ở vế phải dấu `=` hoặc bên trong lời gọi hàm/mảng/object (`[...a, ...b]`, `Math.max(...nums)`).\n- **Rest (gom lại):** Nằm ở vế trái destructuring hoặc danh sách tham số khai báo hàm (`function sum(...nums)`).\n- Cả hai được dùng liên tục trong React để truyền props và cập nhật state bất biến.",
       "followUps": [
         "Khi gộp 2 object `{ ...objA, ...objB }` có trùng tên thuộc tính, giá trị của object nào sẽ ghi đè? (`objB` đứng sau ghi đè `objA`)."
       ],
@@ -634,7 +910,7 @@
       "difficulty": "Đào sâu",
       "tags": ["JavaScript", "Prototype", "OOP"],
       "quickAnswer": "Mọi Object trong JS đều có một liên kết ẩn `[[Prototype]]` trỏ tới object cha. Khi truy cập `obj.prop`, nếu `obj` không có thuộc tính đó, JS tự động tìm ngược lên chuỗi **Prototype Chain** cho tới `Object.prototype` rồi `null`. Từ khóa **`class`** trong ES6 chỉ là **syntactic sugar (cú pháp gọn đẹp)** bọc trên cơ chế Prototypal Inheritance, không phải cơ chế class biên dịch như Java.",
-      "deepDive": "Nhờ Prototype Chain mà mọi mảng bạn tạo đều dùng chung các hàm `Array.prototype.map`, `Array.prototype.filter` thay vì phải sao chép các hàm đó vào từng instance mảng, giúp tiết kiệm rất nhiều bộ nhớ. Khi viết method trong ES6 `class User { greet() {} }`, JS thực chất gắn `greet` vào `User.prototype`.",
+      "deepDive": "Tại sao JavaScript thiết kế cơ chế này?\n- **Tiết kiệm bộ nhớ:** Mọi mảng bạn tạo đều dùng chung các hàm `Array.prototype.map`, `Array.prototype.filter` thông qua Prototype Chain, thay vì phải nhân bản các hàm đó vào từng biến mảng riêng lẻ.\n- **Bản chất ES6 `class`:** Khi bạn viết `class User { greet() {} }`, JS thực chất vẫn gắn phương thức `greet` vào **`User.prototype`**.",
       "followUps": [
         "`Object.hasOwn(obj, 'key')` (hoặc `hasOwnProperty`) khác gì với toán tử `'key' in obj`? (`in` kiểm tra cả trên Prototype Chain, `Object.hasOwn` chỉ kiểm tra thuộc tính riêng của `obj`)."
       ],
@@ -650,7 +926,7 @@
       "difficulty": "Cơ bản",
       "tags": ["JavaScript", "Array", "Functional"],
       "quickAnswer": "`map()` biến đổi từng phần tử và trả về **mảng mới cùng độ dài**; `filter()` trả về **mảng mới** chỉ gồm phần tử thỏa điều kiện; `reduce()` gộp toàn bộ mảng thành **1 giá trị duy nhất** (tổng, object nhóm...); còn `forEach()` chỉ duyệt để chạy tác vụ phụ (side effect) và luôn trả về **`undefined`**.",
-      "deepDive": "Cả `map`, `filter`, `reduce` đều **không làm thay đổi mảng gốc** (non-mutating), có thể nối chuỗi (chaining) gọn gàng và rất thân thiện với React. Ngược lại `forEach()` không dừng sớm được bằng `break` — nếu cần dừng giữa chừng hãy dùng `for...of`, `find()`, hoặc `some()`.",
+      "deepDive": "Khác biệt thực hành quan trọng:\n- **`map`, `filter`, `reduce`:** Đều **không làm thay đổi mảng gốc** (non-mutating), có thể nối chuỗi (**chaining**) gọn gàng và rất thân thiện với React.\n- **`forEach()`:** Không trả về mảng mới và **không dừng sớm được bằng `break`** — nếu cần dừng giữa chừng, hãy dùng vòng `for...of`, `find()` hoặc `some()`.",
       "codeSnippet": {
         "language": "javascript",
         "title": "Nối chuỗi filter + map + reduce tính tổng đơn hàng đã thanh toán",
@@ -671,7 +947,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["JavaScript", "Fetch", "Async", "HTTP"],
       "quickAnswer": "`fetch()` **KHÔNG reject Promise** khi server trả mã lỗi HTTP `404` hoặc `500` — nó chỉ reject khi lỗi mạng hoặc bị chặn CORS, nên bạn **bắt buộc tự kiểm tra `if (!res.ok) throw new Error(...)`**. Ngược lại, `axios` tự động reject với mọi status code ngoài khoảng `2xx` và tự parse JSON sẵn.",
-      "deepDive": "Ngoài điểm khác biệt về `res.ok`, khi gửi JSON bằng `fetch()` POST bạn phải tự khai báo header `\"Content-Type\": \"application/json\"` và tự gọi `JSON.stringify(payload)`, cũng như thêm `credentials: \"include\"` nếu muốn gửi kèm cookie cross-origin.",
+      "deepDive": "Những việc phải tự làm thêm khi dùng `fetch()` thuần:\n- Khi gửi **POST/PUT JSON**: Tự thêm header `\"Content-Type\": \"application/json\"` và tự chuyển payload bằng `JSON.stringify(payload)`.\n- Khi cần gửi kèm **Cookie cross-origin** (khác domain/port): Phải thêm tùy chọn `credentials: \"include\"`.\n- Khi muốn **hủy request đang chạy**: Truyền `signal` từ `AbortController`.",
       "followUps": [
         "Làm sao để hủy một request `fetch()` đang chạy nếu người dùng chuyển trang hoặc gõ từ khóa mới? (`AbortController`)."
       ],
@@ -687,7 +963,7 @@
       "difficulty": "Cơ bản",
       "tags": ["JavaScript", "ES2020", "Operators"],
       "quickAnswer": "**Optional Chaining (`?.`)** truy cập thuộc tính/phần tử/hàm lồng nhau an toàn — nếu gặp `null` hoặc `undefined` giữa đường thì dừng lại trả `undefined` thay vì ném `TypeError`. **Nullish Coalescing (`??`)** chỉ dùng giá trị dự phòng khi vế trái là **`null` hoặc `undefined`**, còn `||` sẽ fallback với **mọi giá trị Falsy** (kể cả `0`, `\"\"`, `false`).",
-      "deepDive": "Ví dụ thực tế: `const discount = product.discount ?? 0;` giữ nguyên `0` nếu giảm giá là `0%`; còn viết `product.discount || 10` sẽ vô tình biến giảm giá `0%` thành `10%`! Optional Chaining còn gọi được hàm an toàn: `onClose?.()`.",
+      "deepDive": "Ví dụ thực tế dễ dính bug:\n- `const discount = product.discount ?? 0;` → **giữ nguyên `0`** nếu giảm giá là `0%`.\n- `const discount = product.discount || 10;` → vì `0` là Falsy nên vô tình biến giảm giá `0%` thành `10%`!\n- **Mẹo hay:** Optional Chaining còn gọi được hàm callback tùy chọn rất gọn: `onClose?.()`.",
       "followUps": [
         "Kết quả của `\"\" ?? \"default\"` so với `\"\" || \"default\"` là gì?"
       ],
@@ -703,7 +979,7 @@
       "difficulty": "Cơ bản",
       "tags": ["DOM", "Security", "XSS"],
       "quickAnswer": "`textContent` đọc/ghi toàn bộ văn bản thuần (nhanh nhất, bỏ qua CSS, **an toàn chống XSS**). `innerText` chỉ lấy văn bản **đang hiển thị** theo CSS (có thể kích hoạt Reflow nên chậm hơn). `innerHTML` đọc/ghi chuỗi **HTML thật** — nếu gán input từ user vào `innerHTML` (như `<img src=x onerror=alert(1)>`), trình duyệt sẽ thực thi mã độc gây lỗ hổng **XSS**.",
-      "deepDive": "Quy tắc an toàn khi thao tác DOM: luôn ưu tiên `textContent` khi hiển thị chữ; nếu bắt buộc phải render HTML động (ví dụ nội dung rich-text từ CMS), phải lọc sạch qua thư viện sanitize như **DOMPurify** trước khi đưa vào `innerHTML` (hoặc `dangerouslySetInnerHTML` trong React).",
+      "deepDive": "Quy tắc an toàn khi thao tác DOM:\n- **Luôn ưu tiên `textContent`** khi chỉ cần hiển thị văn bản.\n- Nếu bắt buộc phải render **HTML động** (ví dụ nội dung rich-text từ CMS), phải lọc sạch qua thư viện sanitize như **DOMPurify** trước khi đưa vào `innerHTML` (hoặc `dangerouslySetInnerHTML` trong React).",
       "followUps": [
         "`querySelector()` và `getElementById()` khác nhau ở điểm nào về cú pháp và kết quả trả về?"
       ],
@@ -719,7 +995,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["DOM", "Events"],
       "quickAnswer": "`preventDefault()` hủy **hành vi mặc định** của trình duyệt (ngăn form reload, ngăn link chuyển trang), còn `stopPropagation()` chặn sự kiện **lan truyền (bubbling)** lên các thẻ cha. `event.target` là phần tử sâu nhất **nơi sự kiện thực sự xảy ra**, còn `event.currentTarget` là phần tử **đang gắn event listener**.",
-      "deepDive": "Ví dụ kinh điển trong một hộp thoại modal: gắn `onClick={onClose}` lên lớp nền tối bên ngoài (`backdrop`), và gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong để khi user click vào nội dung modal, sự kiện không nổi lên backdrop làm đóng nhầm modal!",
+      "deepDive": "Ví dụ kinh điển trong một **hộp thoại modal**:\n- Gắn `onClick={onClose}` lên lớp nền tối bên ngoài (**backdrop**).\n- Gắn `onClick={(e) => e.stopPropagation()}` lên hộp nội dung modal bên trong.\n- Nhờ vậy, khi user click vào nội dung modal, sự kiện không nổi bọt lên backdrop nên không bị đóng nhầm hộp thoại.",
       "followUps": [
         "Gọi `event.preventDefault()` có tự động dừng Event Bubbling không? (Không — hai cơ chế hoàn toàn độc lập)."
       ],
@@ -735,7 +1011,7 @@
       "difficulty": "Đào sâu",
       "tags": ["JavaScript", "Modules", "Build Tools"],
       "quickAnswer": "**CommonJS** (`require`) là chuẩn cũ của Node.js, nạp module **động (runtime)** và đồng bộ. **ES Modules (ESM)** (`import`/`export`) là chuẩn chính thức của JavaScript chạy được trên cả trình duyệt lẫn Node.js, có cấu trúc **tĩnh (phân tích được lúc build)** và hỗ trợ nạp bất đồng bộ (`import()`). Nhờ tính tĩnh của ESM, bundler (Vite/Rollup/Webpack) mới thực hiện được **Tree Shaking** — tự động loại bỏ các hàm không dùng tới khỏi bundle production.",
-      "deepDive": "Điểm hay hỏi thêm:\n- **Named export** (`export function foo() {}`) cho phép export nhiều thứ trong 1 file và bắt buộc import đúng tên (`import { foo } from './utils'`).\n- **Default export** (`export default App`) chỉ có 1 cái mỗi file và đổi tên tùy ý khi import.\n- **Dynamic `import('./module')`** trả về một Promise — đây chính là nền tảng để làm **Code Splitting / Lazy Loading** trên web hiện đại.",
+      "deepDive": "Điểm hay hỏi thêm:\n- **Named export** (`export function foo() {}`): Cho phép export nhiều thứ trong 1 file và bắt buộc import đúng tên (`import { foo } from './utils'`).\n- **Default export** (`export default App`): Chỉ có 1 cái mỗi file và đổi tên tùy ý khi import.\n- **Dynamic `import('./module')`**: Trả về một Promise — đây chính là nền tảng để làm **Code Splitting / Lazy Loading** trên web hiện đại.",
       "followUps": [
         "Tại sao nên import cụ thể `import { Check } from 'lucide-react'` thay vì import toàn bộ thư viện?"
       ],

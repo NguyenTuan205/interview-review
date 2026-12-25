@@ -37,22 +37,76 @@
       "id": "be-note-http-rest",
       "topicId": "http-rest-api",
       "title": "HTTP Methods, Idempotency & Thiết kế RESTful API chuẩn",
-      "summary": "REST không phải là một protocol mà là kiến trúc xoay quanh **Resource** (danh từ) thao tác qua các **HTTP Methods** tiêu chuẩn và trả về đúng **HTTP Status Code** phản ánh kết quả thực tế.",
+      "summary": "**REST** không phải là một giao thức mạng mà là phong cách kiến trúc thiết kế API xoay quanh **Resource** (tài nguyên dạng danh từ). Giao tiếp chuẩn giữa Frontend và Backend dựa vào **5 HTTP Methods** cốt lõi, tính chất **Safe / Idempotent**, và **5 nhóm HTTP Status Code** phản ánh đúng kết quả xử lý.",
+      "sections": [
+        {
+          "heading": "1. REST API là gì & 5 HTTP Methods cốt lõi",
+          "content": "**REST (Representational State Transfer)** coi mọi thứ trong hệ thống là một **tài nguyên (Resource)** có địa chỉ URL riêng (danh từ số nhiều, ví dụ `/api/v1/orders` thay vì động từ `/getOrders`). Client thao tác lên tài nguyên bằng **HTTP Method**:\n- **`GET`** (Đọc): Lấy 1 tài nguyên (`/orders/42`) hoặc danh sách (`/orders?page=1&limit=20`). Tuyệt đối không gắn body hay làm thay đổi dữ liệu.\n- **`POST`** (Tạo mới / kích hoạt hành động): Gửi dữ liệu trong JSON body để tạo mới tài nguyên (thường trả `201 Created` kèm `Location` trỏ tới tài nguyên vừa tạo).\n- **`PUT`** (Thay thế toàn bộ): Gửi **đầy đủ mọi trường** của tài nguyên để ghi đè lên bản ghi cũ (hoặc tạo mới nếu chưa có — upsert). Trường nào bị bỏ sót có thể bị đặt về `null` hoặc giá trị mặc định.\n- **`PATCH`** (Cập nhật một phần): Chỉ gửi **các trường cần thay đổi** (ví dụ `{\"email\": \"new@mail.com\"}`), giữ nguyên các trường còn lại.\n- **`DELETE`** (Xóa): Xóa tài nguyên được chỉ định (thường trả `204 No Content` không có body)."
+        },
+        {
+          "heading": "2. Safe vs Idempotent & Cách chống tạo trùng cho POST",
+          "content": "Hai tính chất này quyết định liệu trình duyệt, proxy hoặc client có được phép **tự động gửi lại (retry)** request khi mất mạng hay không:\n- **Safe (An toàn — `GET`, `HEAD`, `OPTIONS`):** Chỉ đọc dữ liệu, **không làm thay đổi trạng thái** trên server. Nhờ vậy trình duyệt hoặc CDN có thể cache và prefetch thoải mái.\n- **Idempotent (Lũy đẳng — `GET`, `PUT`, `DELETE`, `HEAD`):** Gọi **1 lần hay lặp lại N lần** đều để lại **cùng một trạng thái cuối** trên server. Ví dụ: gọi `DELETE /orders/5` lần đầu xóa đơn hàng (`204`), gọi lần hai đơn hàng vẫn không tồn tại (`404`) — trạng thái cuối giống hệt nhau.\n- **Tại sao `POST` đặc biệt nguy hiểm?** `POST` vừa **không Safe** vừa **không Idempotent**. Nếu client gửi `POST /payments`, server đã trừ tiền nhưng mạng rớt nên client tưởng lỗi và gửi lại → khách bị trừ tiền 2 lần!\n- **Giải pháp `Idempotency-Key`:** Client sinh 1 mã UUID duy nhất cho mỗi hành động và gắn vào header `Idempotency-Key`. Server lưu `(idempotency_key, status, response_body)` trong DB/Redis có ràng buộc unique. Khi request trùng key đến lại, server trả về ngay kết quả cũ mà không chạy lại nghiệp vụ."
+        },
+        {
+          "heading": "3. 5 nhóm HTTP Status Codes (1xx → 5xx) & Các mã hay nhầm",
+          "content": "Status Code là con số 3 chữ số giúp client, trình duyệt và hệ thống giám sát biết ngay kết quả request mà không phải đoán qua nội dung JSON:\n- **`1xx` (Informational — Thông tin tạm):** Yêu cầu đã được nhận và đang tiếp tục xử lý. Ít gặp trong REST thường, phổ biến nhất là `101 Switching Protocols` khi nâng cấp kết nối HTTP lên WebSocket.\n- **`2xx` (Success — Thành công):** `200 OK` (đọc/cập nhật có trả dữ liệu), `201 Created` (tạo mới thành công bằng `POST`), `204 No Content` (thành công nhưng không cần trả body, thường dùng cho `DELETE`).\n- **`3xx` (Redirection — Chuyển hướng):** `301 Moved Permanently` (chuyển vĩnh viễn sang URL mới), `302 Found` (chuyển tạm thời), `304 Not Modified` (dữ liệu chưa đổi, trình duyệt dùng lại bản cache cục bộ).\n- **`4xx` (Client Error — Lỗi phía người gọi):** `400 Bad Request` (JSON sai cú pháp, thiếu tham số bắt buộc), **`401 Unauthorized`** (chưa đăng nhập hoặc token hết hạn), **`403 Forbidden`** (đã đăng nhập nhưng không đủ quyền truy cập), `404 Not Found` (không tìm thấy tài nguyên), `409 Conflict` (xung đột trạng thái, ví dụ trùng email hoặc optimistic lock), `422 Unprocessable Content` (JSON đúng cú pháp nhưng sai luật nghiệp vụ như `age = -5`), `429 Too Many Requests` (vượt giới hạn tốc độ gọi).\n- **`5xx` (Server Error — Lỗi phía hệ thống):** `500 Internal Server Error` (lỗi code không lường trước), `502 Bad Gateway` (reverse proxy/Nginx nhận phản hồi hỏng từ backend), `503 Service Unavailable` (server quá tải hoặc bảo trì), `504 Gateway Timeout` (backend phía sau xử lý quá lâu)."
+        },
+        {
+          "heading": "4. Quy ước URL, Versioning, Pagination & CORS Preflight",
+          "content": "- **URL & Versioning:** Dùng danh từ số nhiều và phân cấp hợp lý (`/api/v1/users/42/orders`). Tiền tố **`/v1/`** cho phép ra mắt `v2` có thay đổi phá vỡ tương thích (breaking changes) mà không làm sập app mobile cũ đang dùng `v1`.\n- **Pagination (Phân trang):** Không bao giờ trả một lúc 100.000 dòng. Có 2 kiểu: **Offset Pagination** (`?page=2&limit=20` — dễ nhảy trang nhưng chậm dần khi trang sâu vì DB phải quét bỏ qua các dòng trước) và **Cursor Pagination** (`?cursor=xyz&limit=20` — dùng mốc bản ghi cuối của trang trước, tốc độ ổn định và không trùng/sót khi có dữ liệu mới chèn vào).\n- **CORS (Cross-Origin Resource Sharing):** Là cơ chế bảo mật do **trình duyệt** thực thi dựa trên **Same-Origin Policy** (khác `protocol`, `domain` hoặc `port` là khác Origin; Postman không kiểm tra CORS). Với request phức tạp (như `PUT`/`DELETE`, `Content-Type: application/json`, có header `Authorization`), trình duyệt gửi trước một **Preflight request (`OPTIONS`)** để hỏi server có cho phép không qua các header `Access-Control-Allow-*`."
+        }
+      ],
       "keyPoints": [
-        "**Safe method** (`GET`, `HEAD`, `OPTIONS`): chỉ đọc, tuyệt đối không làm thay đổi state trên server nên trình duyệt/proxy có thể cache an toàn.",
-        "**Idempotent method** (`GET`, `PUT`, `DELETE`, `HEAD`): gọi 1 lần hay gọi lặp lại N lần đều để lại **cùng một trạng thái** trên server, giúp client retry an toàn khi mất mạng.",
-        "`POST` vừa **không safe** vừa **không idempotent**: muốn chống tạo trùng đơn hàng/thanh toán khi retry, cần dùng header **`Idempotency-Key`** (UUID) do client gửi lên.",
-        "URI dùng danh từ số nhiều (`/api/v1/users/42/orders`) thay vì động từ (`/getUserOrders`), và phân trang bằng `limit/offset` hoặc `cursor` cho danh sách lớn.",
-        "Không bao giờ trả `200 OK` kèm `{ \"error\": \"Not found\" }` — hãy dùng đúng mã `201 Created`, `204 No Content`, `400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`."
+        "**Safe** (`GET`, `HEAD`, `OPTIONS`): chỉ đọc, không đổi dữ liệu trên server nên cache/prefetch an toàn.",
+        "**Idempotent** (`GET`, `PUT`, `DELETE`, `HEAD`): gọi 1 lần hay N lần đều cho cùng một trạng thái cuối.",
+        "`POST` không safe và không idempotent → gắn header **`Idempotency-Key`** (UUID) để chống tạo trùng đơn hàng khi retry.",
+        "Nhớ kỹ cặp dễ nhầm: **`401`** (chưa xác thực) vs **`403`** (không có quyền); **`400`** (sai cú pháp) vs **`422`** (sai nghiệp vụ); **`502`** (Bad Gateway) vs **`503`** (quá tải/bảo trì).",
+        "**CORS** chỉ do trình duyệt chặn khi khác Origin (protocol/host/port); bật `Allow-Credentials: true` thì không được dùng `*` ở `Allow-Origin`."
       ],
       "comparisonTable": {
-        "headers": ["HTTP Method", "Mục đích CRUD", "Safe?", "Idempotent?", "Status Code phổ biến"],
+        "headers": [
+          "HTTP Method",
+          "Mục đích CRUD",
+          "Safe?",
+          "Idempotent?",
+          "Status Code phổ biến"
+        ],
         "rows": [
-          ["`GET`", "Đọc resource / danh sách", "Có", "Có", "`200 OK`, `304`, `404`"],
-          ["`POST`", "Tạo mới resource / kích hoạt action", "Không", "Không", "`201 Created`, `400`, `409`, `422`"],
-          ["`PUT`", "Thay thế toàn bộ resource (hoặc upsert)", "Không", "Có", "`200 OK`, `204`, `404`"],
-          ["`PATCH`", "Cập nhật một phần resource", "Không", "Không bắt buộc", "`200 OK`, `204`, `400`, `422`"],
-          ["`DELETE`", "Xóa resource", "Không", "Có", "`204 No Content`, `200`, `404`"]
+          [
+            "`GET`",
+            "Đọc resource / danh sách",
+            "Có",
+            "Có",
+            "`200 OK`, `304`, `404`"
+          ],
+          [
+            "`POST`",
+            "Tạo mới resource / kích hoạt action",
+            "Không",
+            "Không",
+            "`201 Created`, `400`, `409`, `422`"
+          ],
+          [
+            "`PUT`",
+            "Thay thế toàn bộ resource (hoặc upsert)",
+            "Không",
+            "Có",
+            "`200 OK`, `204`, `404`"
+          ],
+          [
+            "`PATCH`",
+            "Cập nhật một phần resource",
+            "Không",
+            "Không bắt buộc",
+            "`200 OK`, `204`, `400`, `422`"
+          ],
+          [
+            "`DELETE`",
+            "Xóa resource",
+            "Không",
+            "Có",
+            "`204 No Content`, `200`, `404`"
+          ]
         ]
       },
       "codeSnippet": {
@@ -61,91 +115,204 @@
         "code": "curl -X POST https://api.example.com/v1/orders \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Authorization: Bearer <access_token>\" \\\n  -H \"Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\" \\\n  -d '{\"productId\": 101, \"quantity\": 2}'"
       },
       "pitfalls": [
-        "Dùng `GET` cho action thay đổi dữ liệu (ví dụ `GET /orders/123/delete`) — rất nguy hiểm vì trình duyệt prefetch, bot crawl hoặc refresh trang có thể vô tình xóa dữ liệu.",
-        "Nhầm lẫn giữa `401 Unauthorized` (chưa xác thực / token hết hạn) và `403 Forbidden` (đã đăng nhập nhưng không có quyền truy cập resource)."
+        "Dùng `GET` cho thao tác thay đổi dữ liệu (ví dụ `GET /orders/123/delete`) — rất nguy hiểm vì trình duyệt prefetch, bot crawl hoặc refresh trang có thể vô tình xóa dữ liệu.",
+        "Trả `200 OK` kèm `{ \"error\": \"Not found\" }` khiến API gateway, monitoring và client xử lý sai toàn bộ nhánh bắt lỗi.",
+        "Nhầm lẫn `CORS` là tường lửa bảo vệ backend — kẻ tấn công dùng `curl` hoặc script Python vẫn gọi thẳng API được bình thường."
       ]
     },
     {
       "id": "be-note-auth-security",
       "topicId": "auth-security",
       "title": "Authentication, Session, Cookie Flags & JWT",
-      "summary": "**Cookie** chỉ là cơ chế vận chuyển của trình duyệt, còn **Session** (stateful) và **JWT** (stateless) là hai chiến lược quản lý danh tính người dùng. Chọn sai nơi lưu token hoặc thiếu cờ Cookie dễ dẫn tới lỗ hổng **XSS** và **CSRF**.",
+      "summary": "Nhiều bạn mới hay nhầm **Cookie**, **Session** và **JWT** là 3 thứ ngang hàng nhau. Thực tế, **Cookie** chỉ là phương tiện vận chuyển tự động của trình duyệt, còn **Session** (có trạng thái — stateful) và **JWT** (không trạng thái — stateless) là hai chiến lược quản lý danh tính. Hiểu đúng 3 cờ Cookie giúp phòng tránh **XSS** và **CSRF**.",
+      "sections": [
+        {
+          "heading": "1. Authentication (AuthN) vs Authorization (AuthZ)",
+          "content": "Hai khái niệm luôn đi cặp nhưng phục vụ mục đích hoàn toàn khác nhau:\n- **Authentication (AuthN — Xác thực):** Trả lời câu hỏi **\"Bạn là ai?\"**. Ví dụ: kiểm tra email/mật khẩu khi đăng nhập hoặc kiểm tra chữ ký JWT hợp lệ. Thất bại trả về **`401 Unauthorized`**.\n- **Authorization (AuthZ — Phân quyền):** Trả lời câu hỏi **\"Bạn được làm gì?\"**. Ví dụ: chỉ `ADMIN` mới được xóa tài khoản, hoặc user chỉ được xem đơn hàng do chính mình tạo (**RBAC** — phân quyền theo vai trò, **ABAC** — phân quyền theo thuộc tính/quyền sở hữu). Thất bại trả về **`403 Forbidden`**."
+        },
+        {
+          "heading": "2. Stateful Session vs Stateless JWT",
+          "content": "- **Cookie** chỉ là mẩu dữ liệu nhỏ server gửi qua header `Set-Cookie`, sau đó trình duyệt **tự động đính kèm** lại ở mỗi request tiếp theo.\n- **Session-based (Stateful — có trạng thái):** Server tạo dữ liệu phiên đăng nhập (userId, role, thời điểm login), lưu trong bộ nhớ server (**Redis / Database**), rồi chỉ gửi một mã ngẫu nhiên `session_id` về client. Ưu điểm: **thu hồi (logout / ban user) ngay lập tức** bằng cách xóa key trên Redis. Nhược điểm: tốn bộ nhớ server và cần shared store (Redis) khi chạy nhiều server backend.\n- **JWT-based (Stateless — không trạng thái):** **JSON Web Token** gồm 3 phần `Header.Payload.Signature` nối bởi dấu chấm, mã hóa dạng **Base64URL** (lưu ý: **ai cũng decode đọc được Payload**, nó **không phải mã hóa bí mật**!). Chữ ký (`Signature`) dùng **`HS256`** (khóa bí mật dùng chung — symmetric) hoặc **`RS256`** (cặp private key ký / public key xác minh — asymmetric, rất hợp cho nhiều microservices) để chống giả mạo nội dung. Ưu điểm: server không cần query DB để xác thực, scale ngang tự nhiên. Nhược điểm: không thể tự hủy 1 JWT đang còn hạn.\n- **Giải pháp thực tế để revoke JWT:** Cấp **Access Token sống rất ngắn** (5–15 phút) kèm **Refresh Token** lưu ở DB/Redis (áp dụng **Refresh Token Rotation** — mỗi lần dùng sẽ cấp cặp token mới và vô hiệu hóa cái cũ để phát hiện bị đánh cắp). Nếu cần khóa ngay lập tức (ngân hàng/admin), dùng **Redis Deny-list (Blacklist)** lưu `jti` (mã định danh JWT) với TTL bằng thời gian sống còn lại."
+        },
+        {
+          "heading": "3. 3 cờ bảo mật Cookie: HttpOnly, Secure & SameSite",
+          "content": "Nếu lưu `session_id` hoặc token trong Cookie, luôn gắn đầy đủ 3 cờ bảo vệ sau:\n- **`HttpOnly`:** Cấm hoàn toàn JavaScript đọc/sửa cookie qua `document.cookie`. Dù trang web bị kẻ tấn công chèn mã độc **XSS**, chúng cũng không thể đánh cắp token gửi ra ngoài.\n- **`Secure`:** Trình duyệt chỉ gửi cookie qua kết nối mã hóa **HTTPS** (chặn rò rỉ token dưới dạng plain-text trên Wi-Fi công cộng hoặc tấn công MITM).\n- **`SameSite`:** Kiểm soát việc trình duyệt có tự động gửi cookie khi request xuất phát từ một website khác (cross-site) hay không — đây là lá chắn chính chống **CSRF**. Có 3 mức:\n  1. **`Strict`:** Không gửi cookie trong **mọi** request cross-site (kể cả khi người dùng bấm link thường từ email/Facebook sang web bạn — trải nghiệm hơi bất tiện vì phải đăng nhập lại).\n  2. **`Lax`** (mặc định của trình duyệt hiện đại): Chặn gửi cookie ở cross-site `POST`, form ngầm, iframe, nhưng **vẫn gửi** khi người dùng chủ động bấm link điều hướng `GET` — cân bằng tốt nhất giữa bảo mật và UX.\n  3. **`None`:** Luôn gửi cookie cross-site (chỉ dùng khi thật sự cần tích hợp đa tên miền, và trình duyệt **bắt buộc** đi kèm cờ `Secure`)."
+        },
+        {
+          "heading": "4. XSS vs CSRF & Nơi lưu Token an toàn",
+          "content": "- **XSS (Cross-Site Scripting):** Kẻ tấn công chèn mã **JavaScript độc hại** vào trang web của bạn để chạy trên trình duyệt nạn nhân (đọc trộm token, giả mạo thao tác DOM). Có 3 dạng: **Stored XSS** (mã độc lưu trong DB như bình luận/bio), **Reflected XSS** (dội lại qua tham số URL), **DOM-based XSS** (lỗi JS frontend tự ghi thẳng dữ liệu vào `innerHTML`). **Phòng chống:** escape/sanitize dữ liệu người dùng (React/Django tự escape mặc định), bật **`HttpOnly`** cookie và cấu hình header **`Content-Security-Policy (CSP)`**.\n- **CSRF (Cross-Site Request Forgery):** Kẻ tấn công lừa nạn nhân đang đăng nhập ở trang A bấm vào link/form trên trang độc hại B, khiến trình duyệt **tự động gửi kèm Cookie** của trang A thực hiện hành động ngoài ý muốn (đổi email, chuyển tiền). **Phòng chống:** cờ **`SameSite=Lax/Strict`** và **CSRF Token** (mã ngẫu nhiên bí mật đính kèm trong form/header do server kiểm chứng).\n- **Lưu Token ở đâu?** Tránh lưu token ở `localStorage` vì JS (khi dính XSS) đọc thẳng được bằng `localStorage.getItem(...)`. Lưu trong **`HttpOnly + Secure + SameSite` Cookie** an toàn trước XSS đánh cắp token; nếu dùng header `Authorization: Bearer ...` thì miễn nhiễm với CSRF (trình duyệt không tự đính kèm) nhưng cần quản lý token trong bộ nhớ (in-memory) kết hợp Refresh Token trong HttpOnly Cookie."
+        }
+      ],
       "keyPoints": [
-        "**Authentication (AuthN)** trả lời câu hỏi 'Bạn là ai?' (login, verify password/token); **Authorization (AuthZ)** trả lời 'Bạn được làm gì?' (RBAC, kiểm tra ownership).",
-        "**Stateful Session**: server lưu session trong Redis/DB và chỉ gửi `session_id` ngẫu nhiên về client -> thu hồi (logout/ban) ngay lập tức nhưng tốn bộ nhớ & cần shared store khi scale nhiều instance.",
-        "**Stateless JWT**: gồm 3 phần `Header.Payload.Signature` mã hóa Base64URL. Server chỉ cần verify chữ ký bằng secret/public key, không cần query DB, nhưng khó revoke trước khi hết hạn.",
-        "Lưu token/session ID trong Cookie có đủ 3 cờ: **`HttpOnly`** (chặn JS đọc qua `document.cookie`, chống đánh cắp khi bị XSS), **`Secure`** (chỉ gửi qua HTTPS), **`SameSite=Lax/Strict`** (chặn gửi tự động cross-site, chống CSRF).",
-        "Payload của JWT chỉ được **Base64URL-encode** (ai cũng decode đọc được), **không phải mã hóa** — tuyệt đối không nhét mật khẩu hay thông tin nhạy cảm vào payload."
+        "**AuthN** ('Bạn là ai?' → sai trả `401`) khác **AuthZ** ('Bạn được làm gì?' → sai trả `403`).",
+        "**Session** lưu trạng thái trên server/Redis (dễ revoke ngay); **JWT** lưu trạng thái ở client kèm chữ ký (dễ scale nhưng khó revoke trước khi hết hạn).",
+        "JWT Payload chỉ là **Base64URL-encode** (ai cũng đọc được), tuyệt đối không chứa mật khẩu hay thông tin nhạy cảm.",
+        "3 cờ Cookie bắt buộc nhớ: **`HttpOnly`** (chống JS đọc khi bị XSS), **`Secure`** (chỉ HTTPS), **`SameSite=Lax/Strict`** (chống CSRF)."
       ],
       "comparisonTable": {
-        "headers": ["Tiêu chí", "Session-based (Stateful)", "JWT-based (Stateless)"],
+        "headers": [
+          "Tiêu chí",
+          "Session-based (Stateful)",
+          "JWT-based (Stateless)"
+        ],
         "rows": [
-          ["Lưu trạng thái", "Trên Server (Redis / Database)", "Trên Client (Payload được ký số)"],
-          ["Thu hồi ngay (Logout/Ban)", "Rất dễ — xóa key trong Redis/DB", "Khó — cần Access Token ngắn hạn + Refresh Token / Blacklist"],
-          ["Horizontal Scaling", "Cần shared session store (Redis)", "Tự nhiên — mọi server chỉ cần chung secret/public key"],
-          ["Kích thước gửi mỗi request", "Rất nhỏ (chỉ `session_id`)", "Lớn hơn (Header + Claims + Signature)"]
+          [
+            "Lưu trạng thái",
+            "Trên Server (Redis / Database)",
+            "Trên Client (Payload được ký số)"
+          ],
+          [
+            "Thu hồi ngay (Logout/Ban)",
+            "Rất dễ — xóa key trong Redis/DB",
+            "Khó — cần Access Token ngắn + Refresh Token / Deny-list"
+          ],
+          [
+            "Horizontal Scaling",
+            "Cần shared session store (Redis)",
+            "Tự nhiên — mọi server chỉ cần chung secret/public key"
+          ],
+          [
+            "Kích thước gửi mỗi request",
+            "Rất nhỏ (chỉ `session_id`)",
+            "Lớn hơn (Header + Claims + Signature)"
+          ]
         ]
       },
       "codeSnippet": {
-        "language": "json",
-        "title": "Cấu trúc Payload chuẩn của một JWT (chỉ chứa claims cần thiết, không chứa secret)",
-        "code": "{\n  \"sub\": \"user_42\",\n  \"role\": \"INTERN\",\n  \"iat\": 1735000000,\n  \"exp\": 1735000900\n}"
+        "language": "http",
+        "title": "Header Set-Cookie an toàn kèm đủ 3 cờ bảo mật và cấu trúc JWT",
+        "code": "Set-Cookie: session_id=9f8a7c3d...; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600\n\n// JWT Payload sau khi decode Base64URL (chỉ chứa claims cần thiết):\n{\n  \"sub\": \"user_42\",\n  \"role\": \"INTERN\",\n  \"iat\": 1735000000,\n  \"exp\": 1735000900\n}"
       },
       "pitfalls": [
-        "Lưu JWT Access Token trong `localStorage` khiến bất kỳ đoạn script XSS nào cũng có thể đọc và đánh cắp token (`localStorage.getItem('token')`).",
-        "Đặt `exp` của JWT Access Token quá dài (vài tuần/tháng) mà không có cơ chế Refresh Token Rotation."
+        "Lưu JWT Access Token trong `localStorage` khiến bất kỳ đoạn script XSS nào cũng đánh cắp được token chỉ bằng 1 dòng lệnh.",
+        "Đặt thời hạn (`exp`) của JWT Access Token kéo dài hàng tuần/tháng mà không có Refresh Token Rotation.",
+        "Tưởng rằng dùng JWT thay Session sẽ giúp miễn nhiễm CSRF ngay cả khi bỏ JWT vào Cookie — hễ dùng Cookie là vẫn phải phòng chống CSRF!"
       ]
     },
     {
       "id": "be-note-oop-solid",
       "topicId": "oop-solid-clean-code",
-      "title": "OOP, 5 Nguyên lý SOLID & Composition over Inheritance",
-      "summary": "**SOLID** là 5 nguyên lý thiết kế hướng đối tượng giúp code backend dễ mở rộng, dễ viết unit test và tránh tình trạng sửa một chỗ kéo sập cả hệ thống (fragile code).",
+      "title": "OOP, 5 Nguyên lý SOLID & 4 Design Patterns Backend",
+      "summary": "Nắm chắc **4 tính chất OOP**, **5 nguyên lý SOLID**, tư duy **Composition over Inheritance** và **4 Design Patterns** xuất hiện liên tục trong Spring Boot / Django giúp bạn viết code dễ mở rộng, dễ unit test thay vì học thuộc máy móc.",
+      "sections": [
+        {
+          "heading": "1. 4 tính chất OOP qua ví dụ Backend thực tế",
+          "content": "Thay vì ví dụ Dog/Cat, hãy hình dung trong một hệ thống E-commerce Backend:\n- **Encapsulation (Đóng gói):** Gom dữ liệu và hành vi liên quan vào một class, ẩn các field nội bộ bằng access modifier (`private`) và chỉ cho thay đổi qua method có kiểm tra hợp lệ. Ví dụ: `BankAccount` đặt `private balance`, chỉ cho sửa qua `deposit(amount)` và `withdraw(amount)` kiểm tra `amount > 0` và đủ số dư → đảm bảo số dư không bao giờ âm (giữ vững **invariant**).\n- **Abstraction (Trừu tượng):** Che giấu chi tiết kỹ thuật phức tạp, chỉ lộ ra những hành vi cần thiết qua `interface` hoặc `abstract class`. Ví dụ: interface `NotificationSender` chỉ khai báo `send(to, message)` — người gọi không cần biết bên dưới gửi qua SMTP, AWS SES hay Firebase.\n- **Inheritance (Kế thừa):** Lớp con tái sử dụng thuộc tính và phương thức từ lớp cha (quan hệ **`is-a`**). Ví dụ: `BaseEntity` chứa `id`, `createdAt`, `updatedAt` để `User`, `Order`, `Product` kế thừa.\n- **Polymorphism (Đa hình):** Cùng một interface nhưng mỗi lớp con triển khai hành vi khác nhau lúc runtime. Ví dụ: `OrderService` duyệt danh sách `List<DiscountPolicy>` (Voucher, FlashSale, MemberTier) và gọi `policy.calculate(order)` mà không cần `if/else` kiểm tra từng loại khuyến mãi."
+        },
+        {
+          "heading": "2. 5 nguyên lý SOLID (Giải thích từng nguyên lý)",
+          "content": "**SOLID** giúp giảm phụ thuộc chặt (coupling), tránh sửa 1 chỗ làm hỏng cả hệ thống:\n- **S — Single Responsibility Principle (SRP):** Mỗi class/module chỉ nên có **một lý do duy nhất để thay đổi**. **Vi phạm:** Controller vừa validate input, vừa query SQL, vừa gửi email. **Áp dụng:** tách thành `Controller → Service → Repository`.\n- **O — Open/Closed Principle (OCP):** **Mở để mở rộng, đóng để sửa đổi.** Khi cần thêm cổng thanh toán mới (Momo, VNPay, Stripe), tạo class mới implement `PaymentGateway` thay vì mở file lõi sửa thêm nhánh `if/else`.\n- **L — Liskov Substitution Principle (LSP):** Đối tượng của lớp con phải **thay thế được lớp cha** ở mọi nơi mà không làm sai lệch hành vi mong đợi. **Vi phạm:** lớp con ghi đè method rồi ném lỗi `UnsupportedOperationException` bất ngờ.\n- **I — Interface Segregation Principle (ISP):** Không ép một class phải implement những method nó **không dùng tới**. Thay vì 1 interface `Worker` khổng lồ bắt `Robot` implement `eat()`, hãy tách thành `Workable` và `Eatable`.\n- **D — Dependency Inversion Principle (DIP):** Module cấp cao (`CheckoutService`) không phụ thuộc trực tiếp vào chi tiết cấp thấp (`StripeClient`), cả hai cùng phụ thuộc vào **abstraction** (`PaymentGateway`). Lưu ý mối liên hệ: **DIP** là nguyên lý thiết kế; **IoC** là đảo quyền tạo object cho framework; **DI** (như Constructor Injection) là kỹ thuật cụ thể để đưa phụ thuộc vào."
+        },
+        {
+          "heading": "3. Composition over Inheritance (Ưu tiên Kết hợp hơn Kế thừa)",
+          "content": "- **Nhược điểm của Inheritance (`is-a`):** Gắn chặt lớp con vào chi tiết cài đặt bên trong của lớp cha (sửa lớp cha dễ làm vỡ nhiều lớp con), khó thay đổi hành vi lúc runtime, và Java chỉ cho kế thừa đơn (1 lớp cha).\n- **Sức mạnh của Composition (`has-a`):** Thay vì tạo cây kế thừa sâu `BaseService → EmailService → PaymentAndEmailService`, class `OrderService` chỉ cần **chứa (compose)** các interface `EmailSender` và `PaymentGateway` truyền vào qua constructor. Bạn có thể thay thế implementation lúc runtime và truyền fake/mock object cực dễ khi viết Unit Test.\n- **Khi nào vẫn dùng Inheritance?** Khi thực sự có quan hệ `is-a` bền vững và chia sẻ cấu trúc rõ ràng (ví dụ `BaseEntity` hoặc hệ thống `CustomException`)."
+        },
+        {
+          "heading": "4. 4 Design Patterns xuất hiện liên tục trong Backend",
+          "content": "- **Singleton:** Đảm bảo chỉ có **1 instance duy nhất** dùng chung cho các đối tượng không lưu trạng thái user (Spring `@Service` Bean mặc định, DB connection pool, `ObjectMapper`). **Bẫy:** phải đảm bảo thread-safe, cấm lưu dữ liệu riêng của từng request vào field!\n- **Proxy:** Bọc một lớp đại diện quanh object thật để tự động chèn logic phụ (logging, mở/commit/rollback transaction, kiểm tra quyền, caching) trước và sau khi gọi hàm. Đây chính là cách **Spring AOP & `@Transactional`** hoạt động (và là lý do gọi nội bộ `this.methodB()` trong cùng class làm mất tác dụng `@Transactional`).\n- **Strategy:** Đóng gói từng biến thể thuật toán (tính phí ship, giảm giá, cổng thanh toán) thành các class implement chung 1 interface để hoán đổi linh hoạt lúc runtime thay cho `switch/case` dài.\n- **Factory / Builder:** Đóng gói logic khởi tạo đối tượng phức tạp (hoặc tạo DTO có nhiều trường tùy chọn) giúp code rõ nghĩa và đảm bảo object bất biến (immutable)."
+        }
+      ],
       "keyPoints": [
-        "**S — Single Responsibility Principle (SRP)**: mỗi class/module chỉ nên có **một lý do duy nhất để thay đổi** (ví dụ tách `OrderService`, `PaymentGateway`, `EmailNotifier`).",
-        "**O — Open/Closed Principle (OCP)**: mở để mở rộng (thêm payment provider mới bằng class implement interface), đóng để sửa đổi (không phải sửa chuỗi `if/else` dài trong core logic).",
-        "**L — Liskov Substitution Principle (LSP)**: subclass phải thay thế được superclass mà không phá vỡ hợp đồng hành vi (ví dụ không throw `UnsupportedOperationException` bất ngờ).",
-        "**I — Interface Segregation Principle (ISP)**: chia nhỏ interface thay vì ép class implement những method không dùng tới.",
-        "**D — Dependency Inversion Principle (DIP)**: module cấp cao (`OrderService`) không phụ thuộc trực tiếp vào module cấp thấp (`StripeClient`), cả hai cùng phụ thuộc vào abstraction (`PaymentGateway` interface)."
+        "4 tính chất OOP: **Encapsulation** (ẩn dữ liệu), **Abstraction** (ẩn chi tiết), **Inheritance** (tái sử dụng `is-a`), **Polymorphism** (nhiều hành vi cùng interface).",
+        "5 nguyên lý SOLID: **SRP** (1 lý do đổi), **OCP** (mở rộng không sửa lõi), **LSP** (con thay được cha), **ISP** (interface nhỏ gọn), **DIP** (phụ thuộc abstraction).",
+        "**Composition (`has-a`)** linh hoạt và dễ test hơn **Inheritance (`is-a`)** trong đa số bài toán nghiệp vụ.",
+        "4 pattern Backend hay hỏi: **Singleton**, **Proxy** (`@Transactional`/AOP), **Strategy**, **Factory/Builder**."
       ],
       "comparisonTable": {
-        "headers": ["Nguyên lý", "Vi phạm thường gặp", "Cách áp dụng thực tế"],
+        "headers": [
+          "Nguyên lý",
+          "Vi phạm thường gặp",
+          "Cách áp dụng thực tế"
+        ],
         "rows": [
-          ["**SRP**", "Controller vừa validate, vừa query SQL, vừa gửi email", "Tách tầng Controller -> Service -> Repository"],
-          ["**OCP**", "`if (type == 'VNPAY') ... else if (type == 'MOMO')`", "Dùng Strategy Pattern / Interface `PaymentProcessor`"],
-          ["**LSP**", "Subclass ghi đè method và ném lỗi không tương thích", "Thiết kế hierarchy đúng hành vi hoặc dùng Composition"],
-          ["**ISP**", "Interface `Worker` bắt `Robot` implement `eat()`", "Tách thành `Workable` và `Eatable`"],
-          ["**DIP**", "`new MySqlOrderRepo()` hardcode trong Service", "Inject interface `OrderRepository` qua Constructor (DI)"]
+          [
+            "**SRP**",
+            "Controller vừa validate, vừa query SQL, vừa gửi email",
+            "Tách tầng Controller → Service → Repository"
+          ],
+          [
+            "**OCP**",
+            "`if (type == 'VNPAY') ... else if (type == 'MOMO')`",
+            "Dùng Strategy Pattern / Interface `PaymentGateway`"
+          ],
+          [
+            "**LSP**",
+            "Subclass ghi đè method và ném lỗi không tương thích",
+            "Thiết kế hierarchy đúng hành vi hoặc dùng Composition"
+          ],
+          [
+            "**ISP**",
+            "Interface `Worker` bắt `Robot` implement `eat()`",
+            "Tách thành `Workable` và `Eatable`"
+          ],
+          [
+            "**DIP**",
+            "`new MySqlOrderRepo()` hardcode trong Service",
+            "Inject interface `OrderRepository` qua Constructor (DI)"
+          ]
         ]
       },
       "codeSnippet": {
         "language": "java",
-        "title": "Áp dụng OCP & DIP với Strategy Pattern + Constructor Injection",
+        "title": "Áp dụng OCP, DIP và Strategy Pattern bằng Constructor Injection",
         "code": "public interface PaymentGateway {\n    void charge(long amountVnd, String orderId);\n}\n\npublic class CheckoutService {\n    private final PaymentGateway paymentGateway;\n\n    public CheckoutService(PaymentGateway paymentGateway) {\n        this.paymentGateway = paymentGateway;\n    }\n\n    public void checkout(String orderId, long amountVnd) {\n        paymentGateway.charge(amountVnd, orderId);\n    }\n}"
       },
       "pitfalls": [
-        "Lạm dụng Inheritance (kế thừa nhiều tầng) thay vì **Composition**, làm class con bị dính chặt vào chi tiết triển khai của class cha.",
-        "Over-engineering: tạo interface cho mọi class chỉ có 1 implementation và không bao giờ cần thay thế hay mock."
+        "Lưu state thay đổi theo từng request/user vào field của một Bean **Singleton** gây lỗi dữ liệu đan chéo (race condition) giữa các người dùng.",
+        "Over-engineering: tạo interface cho mọi class chỉ có duy nhất 1 implementation và không bao giờ cần đổi hay mock."
       ]
     },
     {
       "id": "be-note-caching-rate-limiting",
       "topicId": "caching-rate-limiting",
-      "title": "Caching (Redis), Cache-Aside & Rate Limiting",
-      "summary": "**Caching** giảm tải database và hạ độ trễ từ hàng chục ms xuống dưới 1ms, trong khi **Rate Limiting** bảo vệ API khỏi spam, brute-force và traffic đột biến (DDoS/bot).",
+      "title": "Caching (Redis), Rate Limiting & Message Queue",
+      "summary": "Khi traffic tăng cao, Database thường nghẽn đầu tiên. **Caching (Redis)** giảm tải đọc và hạ độ trễ xuống dưới 1ms, **Rate Limiting** chặn spam và brute-force, còn **Message Queue** tách các tác vụ chậm ra xử lý nền để API luôn phản hồi nhanh.",
+      "sections": [
+        {
+          "heading": "1. Caching & 3 chiến lược: Cache-Aside, Write-Through, Write-Back",
+          "content": "**Tại sao cần?** Đọc từ RAM (Redis) nhanh gấp hàng chục lần so với đọc từ ổ cứng Database. **Cache Hit** là thấy sẵn dữ liệu trong cache; **Cache Miss** là không thấy nên phải đọc DB rồi nạp ngược vào cache kèm **TTL (Time-To-Live — thời gian sống)**.\n\n**3 chiến lược phổ biến:**\n- **Cache-Aside (Lazy Loading — phổ biến nhất):** Đọc từ Cache trước; nếu Miss thì đọc DB rồi lưu vào Cache. Khi **ghi/cập nhật**, thực hành chuẩn là **Update DB trước → Delete (invalidate) key trong Cache** để lần đọc sau tự nạp lại bản mới (tránh tốn công ghi dữ liệu ít đọc và giảm race condition 2 request ghi đè dữ liệu cũ lên Redis).\n- **Write-Through:** Ứng dụng ghi đồng thời vào cả Cache và DB trước khi trả thành công. Đảm bảo dữ liệu cache luôn mới nhưng làm tăng độ trễ lúc ghi.\n- **Write-Back (Write-Behind):** Ứng dụng chỉ ghi vào Cache (phản hồi cực nhanh), sau đó worker nền gom và đẩy dần xuống DB. Rủi ro: có thể mất dữ liệu chưa kịp flush nếu node Cache bị sập."
+        },
+        {
+          "heading": "2. Eviction Policies (LRU vs LFU) & 3 sự cố Cache kinh điển",
+          "content": "Bộ nhớ RAM luôn có hạn. Khi Redis đầy, **Eviction Policy** quyết định key nào bị đuổi ra trước:\n- **LRU (Least Recently Used):** Đuổi key **lâu rồi không được truy cập nhất** (phù hợp tin tức mới, session).\n- **LFU (Least Frequently Used):** Đuổi key **có tần suất truy cập thấp nhất** (giữ lại các dữ liệu siêu hot dùng lặp lại).\n\n**3 sự cố phỏng vấn cực hay hỏi:**\n1. **Cache Penetration (Xuyên thủng):** Kẻ xấu gửi liên tục request với ID không tồn tại (ví dụ `id = -1`), nên Cache luôn Miss và mọi request đánh thẳng xuống DB. **Cách sửa:** validate input ở API, cache cả giá trị rỗng (`null`) với TTL ngắn, hoặc dùng **Bloom Filter**.\n2. **Cache Avalanche (Tuyết lở):** Hàng nghìn key đặt cùng 1 TTL nên **hết hạn đúng cùng 1 giây** → cả rừng request đổ xuống DB cùng lúc. **Cách sửa:** cộng thêm **TTL jitter** (random thêm vài chục giây).\n3. **Cache Stampede / Breakdown (Dẫm đạp):** Duy nhất **1 hot key** (như sản phẩm flash sale) vừa hết hạn → hàng nghìn request đồng loạt lao vào DB tính lại đúng key đó. **Cách sửa:** dùng **distributed lock (mutex)** chỉ cho 1 request đi nạp DB, hoặc refresh cache sớm trước khi hết hạn."
+        },
+        {
+          "heading": "3. Rate Limiting & 3 thuật toán phổ biến",
+          "content": "**Là gì?** Giới hạn số lượng request tối đa mà một client (theo IP, User ID hoặc API Key) được phép gọi trong một khoảng thời gian (ví dụ 100 req/phút). Vượt ngưỡng server trả **`429 Too Many Requests`** kèm header **`Retry-After`** cho client biết khi nào nên thử lại. Mục đích: chống brute-force login/OTP, chống bot/DDoS, và chia hạn mức gói Free vs Pro.\n\n**3 thuật toán cần nắm:**\n- **Fixed Window Counter:** Đếm request theo từng khung cố định (ví dụ 12:00–12:01). Đơn giản nhưng bị **lỗi biên (boundary spike)**: client gửi 100 req ở giây 59 và 100 req ở giây 01 → lọt 200 req trong 2 giây!\n- **Token Bucket (Xô token):** Xô chứa tối đa `capacity` token, được nạp đều `refill_rate` token/giây. Mỗi request tiêu 1 token; hết token thì trả `429`. Vừa giữ tốc độ trung bình vừa **cho phép burst ngắn hợp lệ** (dùng bởi AWS, Stripe).\n- **Sliding Window Counter:** Kết hợp trọng số của khung hiện tại và khung liền trước để làm mượt điểm biên mà vẫn tốn ít bộ nhớ.\n\n**Lưu ý:** Khi chạy nhiều backend instance sau Load Balancer, **bắt buộc** đặt bộ đếm trên **Redis** dùng chung (dùng `INCR` + `EXPIRE` atomic hoặc Lua script)."
+        },
+        {
+          "heading": "4. Xử lý bất đồng bộ với Message Queue (Sync vs Async)",
+          "content": "- **Dùng đồng bộ (REST/HTTP)** khi client cần kết quả ngay để đi tiếp (đăng nhập, xem sản phẩm, giữ hàng).\n- **Dùng bất đồng bộ (Message Queue: RabbitMQ, Kafka, Celery/Redis Queue)** cho tác vụ nặng/chậm không cần trả ngay (gửi email, xuất PDF/Excel, xử lý ảnh/video, gửi webhook). API chỉ lưu DB → đẩy event vào Queue → trả `201`/`202` trong vài chục ms.\n- **3 lợi ích:** Giảm độ trễ (**Latency**), giảm phụ thuộc (**Decoupling** — dịch vụ mail sập thì đặt hàng vẫn sống), và san phẳng tải giờ cao điểm (**Traffic Smoothing**).\n- **3 đánh đổi bắt buộc xử lý:** **Eventual Consistency** (kết quả đến sau vài giây), consumer phải **Idempotent** (vì queue thường giao **at-least-once** nên có thể nhận trùng message), và cấu hình **Dead Letter Queue (DLQ)** chứa message lỗi lặp đi lặp lại để kiểm tra sau."
+        }
+      ],
       "keyPoints": [
-        "**Cache-Aside (Lazy Loading)**: đọc từ Cache trước -> nếu **Cache Miss**, đọc DB rồi ghi ngược vào Cache kèm **TTL** (Time-To-Live). Khi ghi/update DB, xóa (invalidate) key tương ứng trong Cache.",
-        "**Eviction Policies** phổ biến: **LRU** (Least Recently Used — loại bỏ key lâu không dùng nhất) và **LFU** (Least Frequently Used — loại bỏ key ít dùng nhất).",
-        "3 sự cố Cache kinh điển: **Cache Penetration** (query ID không tồn tại liên tục lọt xuống DB), **Cache Avalanche** (nhiều key hết hạn cùng lúc), **Cache Stampede/Breakdown** (1 hot key hết hạn gây hàng nghìn request đồng loạt đánh DB).",
-        "**Rate Limiting** trả về `429 Too Many Requests` (kèm header `Retry-After`). Thuật toán phổ biến: **Token Bucket** (cho phép burst ngắn), **Sliding Window Log/Counter** (chính xác hơn Fixed Window).",
-        "Để **Horizontal Scaling** (chạy nhiều server sau Load Balancer), app backend phải **stateless** — chuyển session, cache, rate-limit counter ra **Redis** dùng chung."
+        "**Cache-Aside**: đọc cache → miss mới đọc DB → lưu kèm TTL. Khi ghi: **Update DB rồi Delete Cache** để giảm race condition.",
+        "3 sự cố Cache: **Penetration** (cache null/Bloom Filter), **Avalanche** (TTL jitter), **Stampede** (mutex/refresh sớm).",
+        "**Rate Limiting** trả `429 Too Many Requests` + `Retry-After`; đặt bộ đếm trên **Redis** khi chạy nhiều server.",
+        "**Message Queue** giảm latency, decoupling và san phẳng tải — luôn thiết kế consumer **idempotent** và có **DLQ**."
       ],
       "comparisonTable": {
-        "headers": ["Vấn đề Cache", "Nguyên nhân", "Cách phòng tránh"],
+        "headers": [
+          "Vấn đề Cache",
+          "Nguyên nhân",
+          "Cách phòng tránh"
+        ],
         "rows": [
-          ["**Cache Penetration**", "Request liên tục ID không có trong DB (ví dụ `id = -1`)", "Validate input, cache giá trị rỗng (null) TTL ngắn hoặc dùng Bloom Filter"],
-          ["**Cache Avalanche**", "Hàng nghìn key đặt cùng TTL hết hạn đồng loạt", "Thêm **TTL jitter** (cộng/trừ ngẫu nhiên 10–20% thời gian hết hạn)"],
-          ["**Cache Stampede**", "1 hot key vừa hết hạn -> hàng nghìn request cùng query DB", "Dùng distributed lock (mutex) hoặc refresh sớm trước khi hết hạn"]
+          [
+            "**Cache Penetration**",
+            "Request liên tục ID không có trong DB (ví dụ `id = -1`)",
+            "Validate input, cache `null` TTL ngắn hoặc dùng Bloom Filter"
+          ],
+          [
+            "**Cache Avalanche**",
+            "Hàng nghìn key đặt cùng TTL hết hạn đồng loạt",
+            "Thêm **TTL jitter** (cộng ngẫu nhiên 10–20% TTL)"
+          ],
+          [
+            "**Cache Stampede**",
+            "1 hot key vừa hết hạn → bão request cùng query DB",
+            "Dùng distributed lock (mutex) hoặc refresh sớm"
+          ]
         ]
       },
       "codeSnippet": {
@@ -154,139 +321,410 @@
         "code": "import json, random\n\ndef get_product(product_id: int, redis_client, db):\n    key = f\"product:{product_id}\"\n    cached = redis_client.get(key)\n    if cached is not None:\n        return json.loads(cached)\n\n    product = db.find_product(product_id)\n    if product is not None:\n        ttl = 300 + random.randint(0, 60)  # TTL jitter tránh Cache Avalanche\n        redis_client.setex(key, ttl, json.dumps(product))\n    return product"
       },
       "pitfalls": [
-        "Cache dữ liệu thay đổi liên tục hoặc cần nhất quán tuyệt đối (số dư ví, tồn kho khi trừ hàng) mà không có chiến lược invalidation rõ ràng.",
-        "Dùng in-memory cache (`HashMap`/dict) trên từng server khi chạy nhiều instance sau Load Balancer -> các server trả dữ liệu lệch nhau."
+        "Cache dữ liệu cần nhất quán tuyệt đối (số dư ví, trừ tồn kho flash sale) mà không có khóa DB/Redis hoặc chiến lược invalidation rõ ràng.",
+        "Dùng RAM nội bộ (`HashMap`/`dict`) làm cache hoặc bộ đếm Rate Limit khi chạy nhiều instance sau Load Balancer → dữ liệu lệch nhau giữa các server."
       ]
     },
     {
       "id": "be-note-git-workflow",
       "topicId": "git-workflow-devops",
-      "title": "Git Workflow, Merge vs Rebase & Thực hành Backend chuyên nghiệp",
-      "summary": "Intern khi vào team sẽ làm việc hằng ngày với **Git** (branch, PR, resolve conflict), biến môi trường (`.env`) và **Structured Logging** để debug nhanh mà không lộ secrets.",
+      "title": "Git Workflow, Docker, Biến môi trường & CI/CD",
+      "summary": "Intern khi vào công ty sẽ dùng **Git**, **Docker**, **biến môi trường (`.env`)**, **CI/CD** và **Structured Logging** mỗi ngày. Hiểu đúng bản chất 3 vùng của Git và cách đóng gói môi trường giúp bạn làm việc nhóm an toàn, không ghi đè code đồng đội và không lộ secrets.",
+      "sections": [
+        {
+          "heading": "1. 3 vùng của Git & Merge vs Rebase",
+          "content": "Mọi thao tác Git đều xoay quanh 3 vùng:\n1. **Working Directory:** Thư mục code bạn đang trực tiếp chỉnh sửa.\n2. **Staging Area (Index):** Khu vực chọn lọc các thay đổi đã `git add`, sẵn sàng đóng gói.\n3. **Repository (`HEAD`):** Lịch sử các commit đã lưu chắc chắn.\n\n**`git merge` vs `git rebase`:**\n- **`git merge`:** Giữ nguyên cấu trúc rẽ nhánh và tạo thêm một **merge commit** kết nối 2 lịch sử. An toàn cho nhánh dùng chung (`main`, `develop`).\n- **`git rebase`:** Bứng toàn bộ commit trên nhánh hiện tại đặt nối tiếp lên đỉnh nhánh đích → lịch sử thẳng hàng dễ đọc, **nhưng viết lại SHA-1 commit hash mới**. **Quy tắc vàng:** Tuyệt đối **không rebase** nhánh đã push chung cho nhiều người cùng làm (sẽ gây trùng commit và xung đột hỗn loạn).\n- Khi đẩy lại nhánh feature cá nhân sau khi rebase, dùng **`git push --force-with-lease`** (sẽ dừng báo lỗi nếu có ai vừa đẩy commit mới lên) thay vì `git push --force` mù quáng."
+        },
+        {
+          "heading": "2. Git Reset (3 chế độ) vs Git Revert & Cứu hộ bằng Reflog",
+          "content": "- **`git reset`** di chuyển con trỏ nhánh lùi lại (viết lại lịch sử — chỉ dùng cho commit cá nhân chưa push):\n  1. `--soft HEAD~1`: Lùi `HEAD` 1 commit, **giữ nguyên** code ở cả Staging Area và Working Directory (hay dùng để sửa message hoặc gộp commit).\n  2. `--mixed HEAD~1` (mặc định): Lùi `HEAD`, **gỡ khỏi Staging Area** nhưng giữ file đã sửa ở Working Directory.\n  3. `--hard HEAD~1`: Lùi `HEAD` và **xóa sạch** cả Staging Area lẫn Working Directory (rất dễ mất code chưa commit!).\n- **`git revert <commit>`:** Tạo ra một **commit mới** mang nội dung đảo ngược commit lỗi, giữ nguyên toàn bộ lịch sử cũ. **Bắt buộc dùng lệnh này** nếu commit lỗi đã push lên `main` hoặc production.\n- **Mẹo cứu mạng `git reflog`:** Nếu lỡ tay `reset --hard` làm mất commit đã từng tạo, `git reflog` lưu lại nhật ký di chuyển `HEAD` trong nhiều tuần giúp bạn tìm lại hash cũ và khôi phục."
+        },
+        {
+          "heading": "3. Docker, Biến môi trường (.env) & 12-Factor App",
+          "content": "- **Docker Image vs Container:** **Image** là bản thiết kế chỉ đọc (immutable template) build từ `Dockerfile`; **Container** là một phiên bản (instance) đang chạy từ Image đó. Nhờ đóng gói cả app, runtime và thư viện, Docker xóa sổ lỗi \"trên máy em chạy bình thường\". Khác **Virtual Machine (VM)** (mỗi máy ảo chạy nguyên 1 hệ điều hành riêng nặng hàng GB), Container dùng chung nhân OS (kernel) với máy host nên nhẹ và khởi động trong tích tắc.\n- **`docker compose`:** Dựng nhanh PostgreSQL, Redis, backend giống hệt cấu hình production trên máy local chỉ bằng 1 lệnh.\n- **Quản lý cấu hình (12-Factor App):** Dùng cùng 1 Docker Image cho cả Dev, Staging và Production — chỉ truyền cấu hình khác nhau qua **Environment Variables** (`DATABASE_URL`, `REDIS_HOST`, `JWT_SECRET`). Luôn đưa `.env` vào `.gitignore`, chỉ commit file mẫu `.env.example` không chứa giá trị thật."
+        },
+        {
+          "heading": "4. CI/CD Pipeline & Structured Logging",
+          "content": "- **CI (Continuous Integration — Tích hợp liên tục):** Mỗi khi mở Pull Request hoặc push code, server CI (GitHub Actions, GitLab CI) tự động chạy `lint`, `typecheck`, `unit test`, `integration test` để chặn bug trước khi merge.\n- **CD (Continuous Delivery / Deployment — Triển khai liên tục):** Khi CI xanh, tự động build Docker Image và đẩy lên môi trường staging (hoặc production).\n- **Structured Logging:** Thay `System.out.println` / `print` bằng thư viện log chuẩn có **Log Levels**: `DEBUG` (chi tiết debug local), `INFO` (sự kiện nghiệp vụ bình thường), `WARN` (bất thường nhẹ nhưng app vẫn chạy), `ERROR` (lỗi cần xử lý ngay). Gắn kèm **`requestId` / `correlationId`** vào mỗi dòng log (ưu tiên định dạng JSON trên production) để lần vết trọn vẹn 1 request đi qua nhiều tầng — **tuyệt đối không log mật khẩu, JWT hay số thẻ!**"
+        }
+      ],
       "keyPoints": [
-        "**`git merge`** giữ nguyên lịch sử rẽ nhánh và tạo một **merge commit** (an toàn cho nhánh dùng chung như `main`). **`git rebase`** viết lại lịch sử commit nối tiếp thẳng hàng lên đỉnh nhánh đích (lịch sử gọn, nhưng tuyệt đối không rebase nhánh đã push chung với người khác).",
-        "**`git revert <commit>`** tạo một commit mới đảo ngược thay đổi (an toàn trên `main`). **`git reset --hard`** di chuyển HEAD lùi lại và xóa lịch sử/thay đổi local (chỉ dùng cho nhánh cá nhân chưa push).",
-        "Quản lý cấu hình theo **12-Factor App**: tách secrets (`DB_PASSWORD`, `JWT_SECRET`, API keys) ra biến môi trường (`.env`), không bao giờ commit `.env` lên Git.",
-        "Sử dụng **Log Levels** hợp lý (`DEBUG`, `INFO`, `WARN`, `ERROR`) kèm `requestId`/`correlationId` để trace 1 request xuyên suốt các tầng thay vì dùng `System.out.println` / `print`."
+        "`git merge` giữ lịch sử nhánh (an toàn cho `main`); `git rebase` nối thẳng lịch sử và đổi hash (chỉ dùng cho nhánh cá nhân).",
+        "`git revert` an toàn cho commit đã push; `git reset --hard` chỉ dùng local (cứu được bằng `git reflog`).",
+        "**Docker Image** (bản thiết kế chỉ đọc) → **Container** (instance đang chạy), nhẹ hơn VM vì dùng chung kernel OS.",
+        "Tách secrets ra `.env` (không bao giờ commit `.env`), dùng `requestId` và đúng **Log Levels** (`DEBUG`, `INFO`, `WARN`, `ERROR`)."
       ],
       "comparisonTable": {
-        "headers": ["Lệnh Git", "Tác động lên lịch sử commit", "Khi nào nên dùng"],
+        "headers": [
+          "Lệnh Git",
+          "Tác động lên lịch sử commit",
+          "Khi nào nên dùng"
+        ],
         "rows": [
-          ["`git merge`", "Giữ nguyên nhánh, thêm 1 merge commit", "Gộp feature branch vào `main` / nhánh shared"],
-          ["`git rebase`", "Viết lại hash commit thành đường thẳng", "Cập nhật nhánh feature cá nhân theo `main` trước khi mở PR"],
-          ["`git revert`", "Thêm commit mới để hoàn tác commit cũ", "Rollback bug đã merge lên `main` / production"],
-          ["`git reset`", "Dời con trỏ nhánh lùi lại (có thể mất commit)", "Dọn dẹp commit nháp ở local trước khi push"]
+          [
+            "`git merge`",
+            "Giữ nguyên nhánh, thêm 1 merge commit",
+            "Gộp feature branch vào `main` / nhánh shared"
+          ],
+          [
+            "`git rebase`",
+            "Viết lại hash commit thành đường thẳng",
+            "Cập nhật nhánh feature cá nhân theo `main` trước PR"
+          ],
+          [
+            "`git revert`",
+            "Thêm commit mới đảo ngược commit cũ",
+            "Rollback bug đã merge lên `main` / production"
+          ],
+          [
+            "`git reset`",
+            "Dời con trỏ nhánh lùi lại (có thể mất commit)",
+            "Dọn commit nháp ở local trước khi push"
+          ]
         ]
       },
       "codeSnippet": {
         "language": "bash",
         "title": "Quy trình cập nhật feature branch sạch sẽ trước khi mở Pull Request",
-        "code": "git fetch origin\ngit checkout feat/order-pagination\ngit rebase origin/main\n# Sau khi chạy test pass hết:\ngit push --force-with-lease origin feat/order-pagination"
+        "code": "git fetch origin\ngit checkout feat/order-pagination\ngit rebase origin/main\n# Sau khi xử lý conflict (nếu có) và chạy test pass hết:\ngit push --force-with-lease origin feat/order-pagination"
       },
       "pitfalls": [
-        "Dùng `git push --force` thay vì `git push --force-with-lease`, dễ ghi đè mất code của đồng đội nếu nhánh có commit mới.",
-        "Commit file `.env` hoặc hardcode API key lên GitHub — kể cả khi xóa ở commit sau, secret vẫn còn nằm trong `git log` và phải xoay vòng (rotate) key ngay."
+        "Dùng `git push --force` thay vì `--force-with-lease`, dễ ghi đè mất code đồng đội vừa đẩy lên nhánh.",
+        "Lỡ commit file `.env` hoặc API key lên GitHub — dù có xóa ở commit sau, secret vẫn nằm mãi trong `git log`, bắt buộc phải thu hồi và tạo key mới (**rotate**) ngay lập tức."
       ]
     },
     {
       "id": "be-note-network-http-https",
       "topicId": "http-rest-api",
       "title": "Mạng nền tảng: DNS, TCP vs UDP & HTTP vs HTTPS (TLS)",
-      "summary": "Hiểu hành trình một request từ trình duyệt tới server qua **DNS → TCP → TLS → HTTP** và sự khác nhau giữa **TCP** với **UDP** là kiến thức nền tảng mà phỏng vấn Backend Intern rất hay mở đầu.",
+      "summary": "Mỗi lần bạn gõ một URL vào trình duyệt, hàng loạt tầng mạng phối hợp theo thứ tự **DNS → TCP → TLS → HTTP**. Nắm rõ bản chất từng chặng giúp bạn hiểu vì sao web có độ trễ, khi nào chọn **TCP** hay **UDP**, và **HTTPS** thực sự bảo vệ dữ liệu ở đâu.",
+      "sections": [
+        {
+          "heading": "1. DNS (Domain Name System) là gì?",
+          "content": "**Là gì?** DNS giống như **danh bạ điện thoại của Internet**: con người dễ nhớ tên miền (`api.example.com`), còn máy tính chỉ định tuyến gói tin bằng địa chỉ IP (`93.184.216.34`).\n\n**Hoạt động ra sao?** Để giảm thời gian tra cứu, trình duyệt dò theo nhiều tầng cache từ gần đến xa:\n1. **Browser Cache** & **OS Cache** (máy của bạn vừa vào trang đó trước đó).\n2. **Router** & **ISP DNS Resolver** (máy chủ phân giải của nhà mạng).\n3. Nếu vẫn chưa có (cache miss), Resolver lần lượt hỏi **Root Server** → **TLD Server** (quản lý `.com`, `.vn`) → **Authoritative DNS Server** (nơi giữ bản ghi IP chính thức của tên miền)."
+        },
+        {
+          "heading": "2. TCP vs UDP & Bắt tay 3 bước (3-Way Handshake)",
+          "content": "Cả hai đều là giao thức tầng vận chuyển (Transport Layer) nhưng đánh đổi khác nhau giữa **độ tin cậy** và **tốc độ**:\n- **TCP (Transmission Control Protocol):** Hướng kết nối, đảm bảo mọi gói tin đến **đầy đủ, đúng thứ tự**, tự phát hiện mất gói để gửi lại và kiểm soát tốc độ chống nghẽn. Trước khi gửi dữ liệu, client và server thực hiện **3-Way Handshake**: `SYN` (client xin kết nối) → `SYN-ACK` (server đồng ý và xác nhận) → `ACK` (client xác nhận lại). Dùng cho **HTTP/1.1, HTTP/2, REST API, Database, Email**.\n- **UDP (User Datagram Protocol):** Không thiết lập kết nối, cứ gửi đi liên tục với độ trễ cực thấp nhưng **không đảm bảo** thứ tự hay việc mất gói. Dùng cho **video call, livestream, game online, DNS lookup** — vì trong cuộc gọi video, thà bỏ qua 1 khung hình bị rớt còn hơn khựng lại chờ gửi lại gói tin của 2 giây trước.\n- **Điểm mới của HTTP/3:** Chạy trên **QUIC** (xây trên nền **UDP**), gộp handshake để giảm độ trễ và khắc phục tình trạng 1 gói tin rớt làm kẹt toàn bộ các luồng khác (head-of-line blocking) của TCP."
+        },
+        {
+          "heading": "3. HTTP vs HTTPS (TLS/SSL) & Cơ chế mã hóa lai",
+          "content": "**Vấn đề của HTTP thường:** Dữ liệu đi qua mạng ở dạng văn bản thuần (plain-text) — ai đứng giữa (Wi-Fi công cộng, router bị kiểm soát) đều có thể đọc trộm mật khẩu hoặc sửa đổi nội dung (**tấn công MITM — Man-in-the-Middle**).\n\n**HTTPS = HTTP + TLS (Transport Layer Security)** đảm bảo 3 yếu tố:\n1. **Mã hóa (Encryption):** Người nghe lén chỉ thấy chuỗi byte vô nghĩa.\n2. **Toàn vẹn (Integrity):** Phát hiện ngay nếu gói tin bị sửa trên đường truyền.\n3. **Xác thực (Authentication):** Server xuất trình chứng chỉ số (TLS Certificate do tổ chức CA uy tín ký) chứng minh đúng máy chủ thật chứ không phải server giả mạo.\n\n**Tại sao TLS kết hợp 2 loại mã hóa?** Mã hóa **bất đối xứng** (Public/Private key như RSA/ECDHE) an toàn để trao đổi khóa qua mạng mở nhưng chạy chậm; mã hóa **đối xứng** (cùng 1 khóa như AES) chạy cực nhanh nhưng khó gửi khóa an toàn. Do đó TLS dùng bất đối xứng lúc **TLS Handshake** để thỏa thuận ra 1 khóa phiên bí mật, sau đó dùng khóa đối xứng đó mã hóa toàn bộ HTTP request/response."
+        },
+        {
+          "heading": "4. Toàn cảnh hành trình 1 Request khi gõ URL",
+          "content": "Kết nối toàn bộ bức tranh từ lúc nhấn Enter đến khi thấy giao diện:\n1. **DNS Lookup:** Đổi tên miền thành địa chỉ IP server.\n2. **TCP 3-way Handshake:** Mở kênh truyền tin cậy.\n3. **TLS Handshake:** Xác thực chứng chỉ và chốt khóa mã hóa (nếu dùng HTTPS).\n4. **HTTP Request → Backend:** Đi qua **CDN / Load Balancer / Reverse Proxy (Nginx)** → App Server (Spring Boot / Django) → Database / Redis → trả **HTTP Response**.\n5. **Trình duyệt hiển thị:** Phân tích HTML thành **DOM**, CSS thành **CSSOM**, ghép lại thành **Render Tree**, tính vị trí (**Layout**) và vẽ điểm ảnh lên màn hình (**Paint**)."
+        }
+      ],
       "keyPoints": [
-        "**DNS (Domain Name System)** phân giải tên miền (`api.example.com`) thành địa chỉ IP (`93.184.216.34`) qua các tầng cache (Browser → OS → Router → ISP/Authoritative DNS).",
-        "**TCP** có kết nối (**3-way handshake**: `SYN → SYN-ACK → ACK`), đảm bảo gói tin đến đủ, đúng thứ tự và tự truyền lại khi mất → dùng cho HTTP/HTTPS, Database, Email.",
-        "**UDP** không thiết lập kết nối, gửi cực nhanh nhưng không đảm bảo thứ tự/mất gói → dùng cho video call, livestream, game online, DNS lookup và HTTP/3 (QUIC).",
-        "**HTTPS = HTTP + TLS**: mã hóa dữ liệu trên đường truyền chống nghe lén (MITM), xác thực danh tính server qua chứng chỉ số (SSL/TLS Certificate) và đảm bảo tính toàn vẹn dữ liệu."
+        "**DNS** phân giải tên miền thành địa chỉ IP qua nhiều tầng cache (Browser → OS → Router → ISP → Root/TLD/Authoritative).",
+        "**TCP** tin cậy, đúng thứ tự (bắt tay 3 bước `SYN → SYN-ACK → ACK`); **UDP** nhanh, độ trễ thấp nhưng có thể mất gói.",
+        "**HTTP/1.1 & HTTP/2** chạy trên TCP; **HTTP/3** chạy trên **QUIC (nền UDP)**.",
+        "**HTTPS = HTTP + TLS**: dùng mã hóa bất đối xứng lúc handshake để trao đổi khóa, rồi dùng mã hóa đối xứng truyền dữ liệu thật."
       ],
       "comparisonTable": {
-        "headers": ["Tiêu chí", "TCP", "UDP"],
+        "headers": [
+          "Tiêu chí",
+          "TCP",
+          "UDP"
+        ],
         "rows": [
-          ["Thiết lập kết nối", "Có (3-way handshake)", "Không (Connectionless)"],
-          ["Độ tin cậy & Thứ tự", "Đảm bảo đến đủ và đúng thứ tự", "Không đảm bảo (có thể mất/lệch thứ tự)"],
-          ["Tốc độ / Overhead", "Chậm hơn một chút do kiểm soát lỗi", "Rất nhanh, độ trễ thấp"],
-          ["Ứng dụng tiêu biểu", "HTTP/1.1, HTTP/2, REST API, PostgreSQL", "Video Call, Gaming, DNS, HTTP/3 (QUIC)"]
+          [
+            "Thiết lập kết nối",
+            "Có (`SYN → SYN-ACK → ACK`)",
+            "Không (Connectionless)"
+          ],
+          [
+            "Độ tin cậy & Thứ tự",
+            "Đảm bảo đến đủ và đúng thứ tự",
+            "Không đảm bảo (có thể mất/lệch thứ tự)"
+          ],
+          [
+            "Tốc độ / Overhead",
+            "Chậm hơn một chút do kiểm soát lỗi",
+            "Rất nhanh, độ trễ thấp"
+          ],
+          [
+            "Ứng dụng tiêu biểu",
+            "HTTP/1.1, HTTP/2, REST API, PostgreSQL",
+            "Video Call, Gaming, DNS, HTTP/3 (QUIC)"
+          ]
         ]
       },
+      "codeSnippet": {
+        "language": "http",
+        "title": "Ví dụ một cặp HTTP Request và Response thực tế",
+        "code": "GET /api/v1/products/101 HTTP/1.1\nHost: api.example.com\nAccept: application/json\n\nHTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: max-age=60\n\n{\"id\": 101, \"name\": \"Mechanical Keyboard\", \"price\": 1200000}"
+      },
       "pitfalls": [
-        "Hiểu nhầm HTTPS mã hóa dữ liệu trong Database — HTTPS chỉ mã hóa **trên đường truyền mạng** giữa client và server, còn mật khẩu trong DB vẫn phải băm bằng Argon2/BCrypt."
+        "Hiểu nhầm HTTPS mã hóa dữ liệu trong Database — HTTPS chỉ mã hóa **trên đường truyền mạng** giữa client và server, mật khẩu trong DB vẫn phải băm bằng Argon2id hoặc bcrypt.",
+        "Nhầm lẫn HTTPS chống được XSS hoặc SQL Injection — TLS chỉ bảo vệ tầng truyền tải, không kiểm tra nội dung độc hại bên trong HTTP request hợp lệ."
       ]
     },
     {
       "id": "be-note-owasp-oauth2-sqli",
       "topicId": "auth-security",
-      "title": "Bảo mật API cốt lõi: SQL Injection, OAuth 2.0 / OIDC & OWASP",
-      "summary": "Ngoài XSS và CSRF, Backend Intern cần nắm chắc **SQL Injection**, nguyên lý **Least Privilege**, và phân biệt đúng **OAuth 2.0** (Ủy quyền) với **OpenID Connect** (Xác thực — Đăng nhập bằng Google/GitHub).",
-      "keyPoints": [
-        "**SQL Injection (SQLi)**: xảy ra khi nối trực tiếp input người dùng vào chuỗi câu lệnh SQL. Phòng chống triệt để bằng **Parameterized Queries / Prepared Statements** (mặc định của JPA, Django ORM, JDBC `PreparedStatement`).",
-        "**OAuth 2.0** là giao thức **Authorization** (ủy quyền cho app bên thứ 3 truy cập tài nguyên thay mặt user mà không cần biết mật khẩu); **OpenID Connect (OIDC)** xây trên OAuth 2.0 bổ sung **`ID Token`** (JWT) để làm **Authentication** ('Sign in with Google').",
-        "**IDOR (Insecure Direct Object Reference)**: lỗi quên kiểm tra quyền sở hữu tài nguyên (ví dụ user A đổi URL `GET /orders/999` xem được đơn của user B) — luôn kiểm tra `order.user_id == current_user.id` ở Backend!"
+      "title": "Bảo mật API cốt lõi: SQL Injection, IDOR, Mật khẩu & OAuth 2.0 / OIDC",
+      "summary": "Bên cạnh XSS và CSRF, ứng viên Backend Intern cần hiểu sâu 4 chủ đề bảo mật xuất hiện nhiều nhất trong thực tế: **SQL Injection**, lỗ hổng phân quyền **IDOR**, cách **lưu mật khẩu an toàn**, và phân biệt **OAuth 2.0** với **OpenID Connect (OIDC)**.",
+      "sections": [
+        {
+          "heading": "1. SQL Injection (SQLi) & Parameterized Queries",
+          "content": "**Là gì?** Là lỗ hổng xảy ra khi Backend ghép nối trực tiếp chuỗi input của người dùng vào câu lệnh SQL. Kẻ tấn công nhập chuỗi chứa cú pháp SQL (ví dụ `' OR '1'='1`) khiến điều kiện `WHERE` luôn đúng, từ đó đăng nhập không cần mật khẩu, đọc trộm toàn bộ bảng hoặc xóa dữ liệu.\n\n**Cách phòng chống triệt để:** Luôn dùng **Parameterized Queries / Prepared Statements** (mặc định của JPA/Hibernate, Django ORM, JDBC `PreparedStatement`). Nhờ cơ chế này, Database nhận **cấu trúc câu SQL** và **giá trị tham số** tách biệt hoàn toàn — DB luôn coi input là văn bản thuần, không bao giờ biên dịch thành từ khóa SQL.\n\n**Cạm bẫy khi đã dùng ORM:** Vẫn có thể dính SQLi nếu tự viết Raw/Native SQL nối chuỗi, hoặc gắn trực tiếp tham số `?sort=...` vào `ORDER BY` (vì Prepared Statement không bind được tên cột) → bắt buộc kiểm tra tên cột qua **allowlist/whitelist** cố định."
+        },
+        {
+          "heading": "2. IDOR & Nguyên lý Least Privilege",
+          "content": "**IDOR (Insecure Direct Object Reference):** Là lỗi Backend quên kiểm tra **quyền sở hữu** đối tượng. Ví dụ: đã đăng nhập thành công (qua AuthN), nhưng API `GET /api/v1/orders/999` chỉ truy vấn `SELECT * FROM orders WHERE id = 999` mà quên kiểm tra `AND user_id = current_user.id`. Khi đó User A chỉ cần đổi số `999` thành `1000` là xem hoặc xóa được đơn hàng của User B.\n\n**Nguyên tắc phòng thủ:**\n- **Không bao giờ tin tưởng Frontend:** Ẩn nút Xóa trên giao diện hoàn toàn vô dụng vì bất kỳ ai dùng Postman hay `curl` đều gọi thẳng API được.\n- **Least Privilege (Quyền tối thiểu):** Tài khoản DB của app chỉ cấp quyền cần thiết (`SELECT/INSERT/UPDATE/DELETE` trên bảng ứng dụng, không dùng `root/superuser`); API token chỉ cấp đúng phạm vi (scope) cần dùng."
+        },
+        {
+          "heading": "3. Lưu mật khẩu an toàn: Hashing, Salt & Argon2id / bcrypt",
+          "content": "**Tại sao không mã hóa (Encryption) mà phải băm (Hashing)?** Encryption là quá trình **2 chiều** (có khóa sẽ giải mã lại được mật khẩu gốc). Hashing là quá trình **1 chiều** — backend không bao giờ cần biết mật khẩu thật, khi đăng nhập chỉ cần băm mật khẩu user vừa nhập rồi so sánh với chuỗi băm trong DB.\n\n**Tại sao cấm dùng MD5 / SHA-256 cho mật khẩu?** Các thuật toán đó thiết kế để chạy **cực nhanh**. Kẻ tấn công dùng GPU thử hàng tỷ mật khẩu mỗi giây hoặc tra bảng dựng sẵn (**Rainbow Table**).\n\n**3 yếu tố bắt buộc khi lưu mật khẩu:**\n1. **Salt (Muối):** Chuỗi ngẫu nhiên sinh riêng cho từng user và lưu kèm ngay trong chuỗi hash. Hai user cùng đặt `123456` vẫn có 2 hash khác nhau hoàn toàn → vô hiệu hóa Rainbow Table.\n2. **Thuật toán chậm & tốn bộ nhớ (Cost factor / Memory-hard):** **`Argon2id`** (khuyến nghị số 1 của OWASP, Django hỗ trợ sẵn), **`bcrypt`** (cho phép tăng số vòng `cost`), hoặc **`PBKDF2`**.\n3. **Constant-time comparison:** Khi so sánh hash/API key, dùng hàm thời gian hằng (như `hmac.compare_digest` hoặc `MessageDigest.isEqual`) để tránh **Timing Attack** (đo chênh lệch thời gian so sánh từng ký tự)."
+        },
+        {
+          "heading": "4. OAuth 2.0 vs OpenID Connect (OIDC)",
+          "content": "Hai chuẩn này thường được nhắc chung khi làm chức năng \"Đăng nhập bằng Google/GitHub\":\n- **OAuth 2.0** là giao thức **Ủy quyền (Authorization)**: cho phép ứng dụng bên thứ 3 truy cập một phần tài nguyên (ví dụ đọc Google Calendar) thay mặt user mà user **không phải đưa mật khẩu Google** cho ứng dụng đó. Đầu ra chính là **`Access Token`**.\n- **OpenID Connect (OIDC)** là lớp **Xác thực (Authentication)** xây dựng phía trên OAuth 2.0: trả thêm một **`ID Token`** (dạng JWT chứa `sub`, `email`, `name`, `picture`) giúp app biết chính xác ai vừa đăng nhập.\n\n**Luồng Authorization Code Flow (an toàn nhất cho Web App):**\n1. User bấm \"Đăng nhập bằng Google\" → chuyển sang trang cấp quyền của Google.\n2. User đồng ý → Google redirect về Backend kèm một **`authorization_code`** ngắn hạn (dùng 1 lần).\n3. Backend gọi thẳng máy chủ Google (server-to-server, đính kèm `client_secret` bí mật không bao giờ lộ ra trình duyệt) để đổi `code` lấy **`Access Token`** và **`ID Token`**.\n4. Backend kiểm tra chữ ký `ID Token`, tạo/tìm user trong DB của mình rồi cấp phiên đăng nhập cho user."
+        }
       ],
+      "keyPoints": [
+        "Phòng **SQL Injection** triệt để bằng **Parameterized Queries / Prepared Statements**; kiểm tra tên cột `ORDER BY` qua **whitelist**.",
+        "Luôn kiểm tra quyền sở hữu (`order.user_id == current_user.id`) ở Backend để chặn **IDOR**.",
+        "Lưu mật khẩu bằng **Argon2id / bcrypt / PBKDF2** kèm **Salt** riêng từng user — cấm plain-text và cấm MD5/SHA-256 trần.",
+        "**OAuth 2.0** = Ủy quyền (`Access Token`); **OIDC** = Xác thực (`ID Token` JWT) xây trên OAuth 2.0."
+      ],
+      "comparisonTable": {
+        "headers": [
+          "Cơ chế",
+          "Mục đích chính",
+          "Lưu ý bảo mật cốt lõi"
+        ],
+        "rows": [
+          [
+            "**Prepared Statement**",
+            "Chống SQL Injection",
+            "Tách riêng mã lệnh SQL và giá trị dữ liệu"
+          ],
+          [
+            "**Argon2id / bcrypt**",
+            "Băm mật khẩu 1 chiều",
+            "Có Salt ngẫu nhiên + Cost factor làm chậm brute-force"
+          ],
+          [
+            "**OAuth 2.0**",
+            "Ủy quyền (Authorization)",
+            "Dùng Authorization Code Flow để không lộ token trên URL"
+          ],
+          [
+            "**OIDC**",
+            "Xác thực (Authentication)",
+            "Verify chữ ký `ID Token` (JWT) trước khi tạo phiên"
+          ]
+        ]
+      },
       "codeSnippet": {
         "language": "sql",
         "title": "So sánh chuỗi SQL dễ bị SQL Injection vs Parameterized Query an toàn",
         "code": "-- NGUY HIỂM: nối chuỗi input \"' OR '1'='1\"\n-- SELECT * FROM users WHERE email = '' OR '1'='1';\n\n-- AN TOÀN: Parameterized Query (DB tách riêng mã SQL và dữ liệu tham số)\nSELECT id, email FROM users WHERE email = $1;"
       },
       "pitfalls": [
-        "Chỉ ẩn nút Xóa/Sửa ở Frontend mà quên kiểm tra quyền (Authorization & Ownership) ở Backend API — bất kỳ ai dùng `curl`/Postman đều có thể gọi thẳng endpoint!"
+        "Chỉ ẩn nút Xóa/Sửa trên giao diện Frontend mà quên kiểm tra AuthZ và Ownership ở Backend API.",
+        "Đẩy thẳng `Access Token` qua URL fragment về trình duyệt thay vì dùng Authorization Code Flow đổi token ở phía Backend."
       ]
     },
     {
       "id": "be-note-clean-code-dry-kiss",
       "topicId": "oop-solid-clean-code",
-      "title": "Clean Code (DRY/KISS/YAGNI), Composition & Layered Architecture",
-      "summary": "Viết code chạy được chỉ là bước đầu; viết code dễ đọc, ít phụ thuộc chéo theo **Layered Architecture** và cân bằng hợp lý giữa **DRY / KISS / YAGNI** giúp cả team bảo trì dự án lâu dài.",
-      "keyPoints": [
-        "**DRY (Don't Repeat Yourself)**: không sao chép cùng một quy tắc nghiệp vụ ở nhiều nơi (nhưng tránh gom 2 đoạn code chỉ \"trông giống nhau\" về hình thức nhưng khác lý do thay đổi).",
-        "**KISS (Keep It Simple, Stupid)**: ưu tiên giải pháp đơn giản, dễ hiểu nhất giải quyết đúng bài toán.",
-        "**YAGNI (You Aren't Gonna Need It)**: không viết sẵn tính năng hay abstraction phức tạp cho những yêu cầu tưởng tượng chưa tồn tại.",
-        "**Layered Architecture**: **Controller** (nhận/validate HTTP) → **Service** (nghiệp vụ & transaction) → **Repository** (truy xuất DB) — mỗi tầng chỉ giao tiếp với tầng liền kề."
+      "title": "Clean Code (DRY / KISS / YAGNI) & Kiến trúc phân tầng",
+      "summary": "Code chạy đúng mới là bước khởi đầu; để cả team đọc hiểu nhanh và sửa không làm gãy chỗ khác, Backend hiện đại áp dụng **3 nguyên tắc DRY / KISS / YAGNI** cùng **Layered Architecture** tách bạch rõ vai trò từng tầng.",
+      "sections": [
+        {
+          "heading": "1. 3 nguyên tắc Clean Code: DRY, KISS & YAGNI",
+          "content": "- **DRY (Don't Repeat Yourself — Đừng lặp lại tri thức):** Mỗi quy tắc nghiệp vụ chỉ nên nằm ở **một nguồn sự thật duy nhất** để khi đổi luật chỉ phải sửa 1 chỗ. **Cạm bẫy:** áp dụng DRY quá sớm! Hai đoạn code tình cờ có 3 dòng giống nhau nhưng thuộc 2 nghiệp vụ khác nhau (tính giảm giá đơn hàng vs hoa hồng cộng tác viên) nếu gộp chung sẽ sinh ra hàm đầy cờ `if` cực khó sửa. Nên theo **Rule of Three** (chỉ tách hàm chung khi thực sự lặp cùng ý nghĩa từ lần thứ 3).\n- **KISS (Keep It Simple, Stupid — Giữ mọi thứ đơn giản):** Trong hai giải pháp cùng đúng, luôn chọn giải pháp dễ đọc, dễ debug hơn. Code **ngắn nhất** (nhiều trick lồng nhau) hiếm khi là code **dễ đọc nhất**.\n- **YAGNI (You Aren't Gonna Need It — Bạn chưa cần tới nó đâu):** Không viết sẵn hệ thống plugin, multi-tenant hay abstraction phức tạp cho những yêu cầu tưởng tượng trong tương lai chưa ai đặt ra."
+        },
+        {
+          "heading": "2. Kiến trúc phân tầng (Controller → Service → Repository)",
+          "content": "Mỗi tầng chỉ chịu trách nhiệm cho công việc của mình và giao tiếp với tầng liền kề:\n- **Controller (Presentation Layer):** Tiếp nhận HTTP Request, parse và validate DTO đầu vào (kiểu dữ liệu, không rỗng), gọi Service, rồi đóng gói HTTP Response kèm đúng Status Code. **Không** viết câu SQL hay luật tính tiền tại đây.\n- **Service (Business Logic Layer):** Chứa toàn bộ quy tắc nghiệp vụ (kiểm tra tồn kho, tính giảm giá, đổi trạng thái đơn), quản lý biên **Transaction** (`@Transactional` / `transaction.atomic()`), và điều phối gọi Repository hoặc dịch vụ bên ngoài. Nhờ vậy nếu sau này cần chạy lại cùng nghiệp vụ từ Cronjob/Queue Worker, bạn chỉ cần gọi lại Service.\n- **Repository (Data Access Layer):** Chuyên trách đọc/ghi cơ sở dữ liệu (ORM/SQL). **Không** chứa logic gửi email hay biết về HTTP Status Code."
+        },
+        {
+          "heading": "3. DTO, Fail Fast & Xử lý lỗi rõ ràng",
+          "content": "- **Tách DTO khỏi Database Entity:** Request/Response DTO xác định rõ hợp đồng API (chống lộ cột `passwordHash`, chống user gửi lậu field `role: \"ADMIN\"` — Mass Assignment). Thay đổi tên cột DB không làm vỡ Frontend.\n- **Fail Fast (Lỗi sớm):** Kiểm tra điều kiện đầu vào và ném lỗi nghiệp vụ rõ nghĩa ngay đầu hàm thay vì lồng 5 cấp `if/else`.\n- **Không nuốt lỗi (Swallow Exceptions):** Tuyệt đối tránh khối `catch (Exception e) {}` trống rỗng khiến hệ thống hỏng ngầm mà log không hề có dấu vết — luôn log kèm ngữ cảnh và trả mã lỗi HTTP phù hợp qua trình xử lý lỗi tập trung (Global Exception Handler)."
+        }
       ],
+      "keyPoints": [
+        "**DRY** tránh lặp lại quy tắc nghiệp vụ (tránh gộp sai bằng Rule of Three); **KISS** ưu tiên đơn giản, dễ đọc; **YAGNI** không xây thừa cho tương lai giả định.",
+        "**Controller** lo HTTP/DTO, **Service** lo nghiệp vụ & Transaction, **Repository** lo đọc/ghi DB.",
+        "Luôn tách **DTO** khỏi Entity/Model để bảo vệ hợp đồng API và tránh Mass Assignment."
+      ],
+      "comparisonTable": {
+        "headers": [
+          "Tầng",
+          "Trách nhiệm chính",
+          "Điều KHÔNG nên làm ở tầng này"
+        ],
+        "rows": [
+          [
+            "**Controller**",
+            "Nhận HTTP, validate DTO, trả Status Code",
+            "Viết SQL, kiểm tra tồn kho, quản lý transaction"
+          ],
+          [
+            "**Service**",
+            "Business logic, transaction, gọi repo/client",
+            "Phụ thuộc vào `HttpServletRequest` / JSON response"
+          ],
+          [
+            "**Repository**",
+            "Truy vấn và lưu trữ dữ liệu DB",
+            "Gửi email, tính toán nghiệp vụ, trả HTTP `404`"
+          ]
+        ]
+      },
+      "codeSnippet": {
+        "language": "python",
+        "title": "Minh họa phân tách rõ vai trò Controller → Service → Repository",
+        "code": "# Service: chỉ tập trung nghiệp vụ & fail fast, không dính HTTP hay SQL thô\nclass OrderService:\n    def __init__(self, order_repo, stock_repo):\n        self.order_repo = order_repo\n        self.stock_repo = stock_repo\n\n    def place_order(self, user_id: int, product_id: int, qty: int):\n        if qty <= 0:\n            raise ValueError(\"Số lượng phải lớn hơn 0\")\n        if not self.stock_repo.reserve(product_id, qty):\n            raise InsufficientStockError(\"Sản phẩm đã hết hàng\")\n        return self.order_repo.create(user_id=user_id, product_id=product_id, qty=qty)"
+      },
       "pitfalls": [
-        "Over-abstraction (tạo 5 lớp kế thừa và 10 interface cho 1 chức năng CRUD đơn giản) vi phạm KISS và YAGNI."
+        "Over-abstraction: tạo 5 tầng kế thừa và 10 interface cho 1 API CRUD đơn giản làm vi phạm trực tiếp KISS và YAGNI.",
+        "Gọi thẳng Repository từ Controller → khi nghiệp vụ cần tái sử dụng ở Background Job sẽ phải copy-paste code."
       ]
     },
     {
       "id": "be-note-load-balancing-cdn",
       "topicId": "caching-rate-limiting",
-      "title": "Scaling, Reverse Proxy (Nginx), Load Balancer & Giao tiếp Realtime",
-      "summary": "Khi lượng người dùng tăng, hệ thống Backend mở rộng bằng **Vertical/Horizontal Scaling**, đặt **Nginx / Load Balancer** phía trước nhiều instance stateless, và chọn đúng giao thức (**REST / SSE / WebSocket**) cho các tính năng realtime.",
+      "title": "Scaling, Reverse Proxy (Nginx), Load Balancer & Realtime",
+      "summary": "Khi số người dùng tăng gấp 100 lần, một server duy nhất không còn chịu nổi. Bạn cần hiểu **Vertical vs Horizontal Scaling**, yêu cầu **Stateless**, vai trò của **Nginx / Load Balancer / CDN**, và cách chọn đúng giao thức **Realtime** (**Polling / SSE / WebSocket**).",
+      "sections": [
+        {
+          "heading": "1. Vertical vs Horizontal Scaling & Kiến trúc Stateless",
+          "content": "- **Vertical Scaling (Scale Up):** Nâng cấp CPU, RAM, ổ SSD mạnh hơn cho **1 máy chủ duy nhất**. Ưu điểm: đơn giản, không cần sửa code. Nhược điểm: chi phí tăng phi tuyến tính, có giới hạn phần cứng, và vẫn là **điểm lỗi đơn lẻ (Single Point of Failure)** — máy đó sập là cả hệ thống sập.\n- **Horizontal Scaling (Scale Out):** Chạy thêm **nhiều máy chủ backend song song** phía sau Load Balancer. Mở rộng gần như vô hạn và chịu lỗi cao (1 máy sập các máy khác vẫn phục vụ).\n- **Điều kiện bắt buộc là Stateless (Không giữ trạng thái cục bộ):** Vì mỗi request của cùng một user có thể được gửi sang một server khác nhau, bạn phải đưa **Session / Cache / Rate-limit counter** ra **Redis** dùng chung, đưa **file upload** ra **Object Storage (AWS S3 / Cloudflare R2)**, và tách **Database** thành dịch vụ độc lập."
+        },
+        {
+          "heading": "2. Forward Proxy vs Reverse Proxy (Nginx), Load Balancer & CDN",
+          "content": "- **Forward Proxy:** Đứng phía **client** (ví dụ VPN, proxy công ty) thay mặt client gọi ra internet để ẩn IP client hoặc lọc truy cập.\n- **Reverse Proxy (ví dụ Nginx):** Đứng phía **server** nhận toàn bộ request từ internet trước khi chuyển tiếp vào mạng nội bộ. Nó đảm nhiệm: che giấu IP thật của backend, giải mã HTTPS (**SSL/TLS termination**), nén Gzip/Brotli, phục vụ file tĩnh (JS/CSS/ảnh) và chặn request độc hại.\n- **Load Balancer:** Là một dạng Reverse Proxy chuyên phân phối traffic đều sang nhiều backend server theo thuật toán (**Round Robin** — lần lượt xoay vòng, **Least Connections** — ưu tiên máy đang ít kết nối nhất, **IP Hash** — ghim cùng client về cùng server) và liên tục kiểm tra **`Health Check`** để tự động ngắt server chết.\n- **CDN (Content Delivery Network):** Mạng lưới máy chủ cache đặt khắp toàn cầu (Cloudflare, CloudFront) lưu sẵn ảnh, video, JS/CSS ở gần người dùng nhất → giảm mạnh độ trễ mạng và tiết kiệm băng thông cho server gốc."
+        },
+        {
+          "heading": "3. Giao tiếp Realtime: Short Polling, Long Polling, SSE & WebSocket",
+          "content": "HTTP chuẩn hoạt động theo kiểu Client hỏi → Server đáp. Khi cần cập nhật dữ liệu tức thì (chat, thông báo, AI streaming), có 4 lựa chọn:\n- **Short Polling:** Client tự dùng `setInterval` gọi HTTP định kỳ (mỗi 5–10 giây) hỏi \"có gì mới không?\". Rất đơn giản nhưng lãng phí hàng đống request rỗng khi không có dữ liệu mới.\n- **Long Polling:** Client gửi request, server **giữ kết nối mở** đến khi có dữ liệu mới (hoặc hết timeout) rồi mới trả về; client nhận xong lại mở request mới. Ít request thừa hơn Short Polling nhưng tốn kết nối giữ chờ.\n- **SSE (Server-Sent Events):** Giữ 1 kết nối HTTP dài để **server đẩy dữ liệu 1 chiều** xuống client (ví dụ thông báo live, stream từng chữ trả lời AI). Nhẹ, chạy qua HTTP chuẩn và trình duyệt **tự động reconnect**.\n- **WebSocket:** Nâng cấp từ HTTP (`101 Switching Protocols`) lên kết nối TCP **2 chiều toàn phần (full-duplex)** với độ trễ cực thấp và header siêu nhỏ — lý tưởng cho **chat realtime, game, bảng vẽ cộng tác**."
+        },
+        {
+          "heading": "4. Mở rộng WebSocket khi chạy nhiều server",
+          "content": "Nếu bạn chạy 3 server backend dùng WebSocket, User A kết nối giữ socket vào **Server 1**, còn User B kết nối vào **Server 2**. Nếu Server 1 chỉ giữ danh sách kết nối trong RAM cục bộ, tin nhắn của A không thể tới B. Cách giải quyết chuẩn là đặt **Redis Pub/Sub** (hoặc Message Broker) ở giữa: Server 1 publish sự kiện tin nhắn vào kênh chung, tất cả các server khác subscribe kênh đó và chuyển tới đúng client đang nối với mình."
+        }
+      ],
       "keyPoints": [
-        "**Vertical Scaling (Scale Up)**: nâng CPU/RAM/SSD cho 1 máy chủ — đơn giản nhưng có trần phần cứng và Single Point of Failure.",
-        "**Horizontal Scaling (Scale Out)**: chạy nhiều instance Backend song song sau **Load Balancer** (Round Robin, Least Connections) — đòi hỏi app phải **stateless**.",
-        "**Reverse Proxy (Nginx)** đứng trước Backend để làm SSL/TLS termination, Load Balancing, nén Gzip/Brotli, phục vụ static files và giới hạn tốc độ.",
-        "**Giao tiếp Realtime**: dùng **SSE (Server-Sent Events)** cho đẩy dữ liệu 1 chiều từ server xuống (thông báo, streaming text AI), dùng **WebSockets** cho giao tiếp 2 chiều liên tục (chat, game)."
+        "**Scale Up** (nâng 1 máy, dễ nhưng có trần) vs **Scale Out** (nhiều máy song song, đòi hỏi app **stateless**).",
+        "Biến app thành stateless: session/cache → **Redis**, file upload → **S3/R2**, DB tách riêng.",
+        "**Reverse Proxy (Nginx)** làm TLS termination & file tĩnh; **Load Balancer** phân tải qua Round Robin/Least Connections + Health Check; **CDN** cache tĩnh gần user.",
+        "Realtime: cập nhật thưa → **Polling**; 1 chiều từ server → **SSE**; 2 chiều liên tục → **WebSocket**."
       ],
       "comparisonTable": {
-        "headers": ["Cơ chế", "Chiều dữ liệu", "Ưu điểm", "Phù hợp cho"],
+        "headers": [
+          "Cơ chế",
+          "Chiều dữ liệu",
+          "Ưu điểm",
+          "Phù hợp cho"
+        ],
         "rows": [
-          ["**REST / HTTP**", "Client hỏi → Server đáp", "Đơn giản, cache tốt, stateless", "Hầu hết CRUD API"],
-          ["**SSE**", "1 chiều (Server → Client)", "Chạy trên HTTP thường, tự reconnect", "Thông báo live, AI chat streaming"],
-          ["**WebSocket**", "2 chiều (Full-duplex)", "Độ trễ cực thấp, overhead nhỏ", "Chat realtime, game, cộng tác trực tuyến"]
+          [
+            "**Short Polling**",
+            "Client hỏi định kỳ",
+            "Cực kỳ đơn giản",
+            "Theo dõi trạng thái đơn mỗi 15–30s"
+          ],
+          [
+            "**Long Polling**",
+            "Client giữ kết nối chờ",
+            "Ít request rỗng hơn Short Polling",
+            "Hệ thống cũ không dùng SSE/WS"
+          ],
+          [
+            "**SSE**",
+            "1 chiều (Server → Client)",
+            "HTTP thường, tự reconnect",
+            "Thông báo live, AI chat streaming"
+          ],
+          [
+            "**WebSocket**",
+            "2 chiều (Full-duplex)",
+            "Độ trễ cực thấp, overhead nhỏ",
+            "Chat realtime, game, cộng tác trực tuyến"
+          ]
         ]
       },
+      "codeSnippet": {
+        "language": "nginx",
+        "title": "Cấu hình Nginx làm Reverse Proxy và Load Balancer cho cụm Backend",
+        "code": "upstream backend_pool {\n    server 10.0.0.1:8080;\n    server 10.0.0.2:8080;\n}\n\nserver {\n    listen 443 ssl;\n    location /api/ {\n        proxy_pass http://backend_pool;\n        proxy_set_header Host $host;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    }\n}"
+      },
       "pitfalls": [
-        "Lưu file upload hoặc session user vào ổ đĩa/RAM nội bộ của 1 server rồi chạy 3 instance sau Load Balancer → request kế tiếp rơi sang server khác bị mất session/mất file."
+        "Lưu file upload hoặc session user vào ổ đĩa/RAM nội bộ của 1 server rồi chạy 3 instance sau Load Balancer → request kế tiếp rơi sang server khác sẽ bị mất session hoặc báo `404` file.",
+        "Dùng WebSocket cho tác vụ chỉ cần đẩy 1 chiều (như stream text AI hay thông báo đơn giản) làm phức tạp thêm hạ tầng không cần thiết khi SSE đã giải quyết rất gọn."
       ]
     },
     {
       "id": "be-note-testing-observability",
       "topicId": "git-workflow-devops",
       "title": "Testing Pyramid, Git Thực chiến (fetch/pull/stash) & Health Check",
-      "summary": "Một quy trình phát triển Backend chuyên nghiệp gồm **Testing Pyramid** (nhiều Unit Test, vừa Integration Test, ít E2E), thao tác Git thành thạo (`fetch`, `pull`, `stash`) và endpoint **`/health`** để hạ tầng giám sát server.",
-      "keyPoints": [
-        "**Unit Test**: kiểm tra 1 hàm/class cô lập (mock DB/API ngoài), chạy cực nhanh (mili-giây). **Integration Test**: kiểm tra nhiều thành phần kết hợp (API + DB thật/test DB). **E2E Test**: mô phỏng luồng người dùng hoàn chỉnh từ trình duyệt.",
-        "**`git fetch`** chỉ tải lịch sử mới từ remote về máy (không đụng code bạn đang sửa); **`git pull`** = `git fetch` + `git merge` (hoặc `rebase`).",
-        "**`git stash`** cất tạm các thay đổi chưa commit vào ngăn kéo để chuyển nhánh sửa bug gấp rồi lấy lại bằng `git stash pop`.",
-        "Endpoint **`GET /health`** trả `200 OK` giúp Load Balancer / Docker / Kubernetes biết instance còn sống để định tuyến traffic."
+      "summary": "Quy trình phát triển phần mềm bền vững dựa trên **Testing Pyramid** để tự tin sửa code không phá tính năng cũ, các lệnh Git thực chiến hằng ngày (`fetch`, `pull`, `stash`, `cherry-pick`), và **Health Check / Observability** để biết hệ thống có đang khỏe mạnh trên production.",
+      "sections": [
+        {
+          "heading": "1. Testing Pyramid: Unit, Integration & E2E Test",
+          "content": "Thay vì chỉ bấm test thủ công bằng Postman, **Testing Pyramid (Kim tự tháp kiểm thử)** phân bổ test theo 3 tầng từ nhiều nhất đến ít nhất:\n- **Unit Test (Đáy tháp — nhiều nhất):** Kiểm tra độc lập 1 hàm hoặc 1 class (giả lập/mock DB và API bên ngoài). Chạy cực nhanh (vài mili-giây), chi phí rẻ và chỉ chính xác dòng lỗi. **Lưu ý:** đừng mock quá sâu chi tiết nội bộ (implementation details), nếu không chỉ refactor code đúng cũng làm test đỏ!\n- **Integration Test (Tầng giữa — vừa phải):** Kiểm tra sự phối hợp thực tế giữa nhiều thành phần (Controller + Service + Database test thật qua Testcontainers/Docker). Bắt được các lỗi query SQL, sai cấu hình mapping ORM hay JSON serializer mà Unit Test bỏ sót.\n- **E2E Test (Đỉnh tháp — ít nhất):** Mô phỏng trọn vẹn luồng người dùng từ trình duyệt xuống Backend và DB cho các nghiệp vụ sống còn (đăng nhập, đặt hàng, thanh toán). Đắt, chậm và dễ chập chờn (flaky) nên chỉ viết cho luồng quan trọng nhất."
+        },
+        {
+          "heading": "2. Thao tác Git hằng ngày: fetch vs pull, stash & cherry-pick",
+          "content": "- **`git fetch` vs `git pull`:** **`git fetch`** chỉ tải thông tin commit mới nhất từ remote (`origin`) về máy mà **không động chạm** đến code bạn đang làm — rất an toàn để xem trước thay đổi. **`git pull`** thực chất gộp 2 bước **`git fetch` + `git merge`** (hoặc `rebase` nếu cấu hình) ghi thẳng vào nhánh hiện tại.\n- **`git stash`:** Khi đang sửa code dở dang nhưng cần nhảy gấp sang `main` sửa hotfix, `git stash` cất tạm các thay đổi chưa commit vào ngăn kéo sạch sẽ. Xử lý xong quay lại nhánh cũ: **`git stash pop`** lấy ra và xóa khỏi danh sách stash; **`git stash apply`** lấy ra nhưng vẫn giữ lại bản sao trong stash.\n- **`git cherry-pick <commit>`:** Nhặt **đúng 1 commit cụ thể** từ nhánh khác chép sang nhánh hiện tại (rất hữu ích khi cần vá gấp 1 bugfix từ `develop` sang `release` mà không muốn merge cả nhánh)."
+        },
+        {
+          "heading": "3. Quy trình Pull Request (PR) sạch sẽ cho Intern",
+          "content": "Một PR chuyên nghiệp giúp senior review nhanh và ít bug:\n- Chia nhỏ PR theo đúng 1 mục tiêu duy nhất (tránh PR khổng lồ 2.000 dòng khó đọc).\n- Viết commit message rõ nghĩa (ví dụ theo **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `test:`).\n- Tự xem lại `git diff`, chạy test & lint pass xanh, rồi đính kèm mô tả ngắn (làm gì, tại sao, cách kiểm thử) trước khi gửi review."
+        },
+        {
+          "heading": "4. Health Check (Liveness vs Readiness) & 3 trụ cột Observability",
+          "content": "- **`GET /health` Endpoints:** Giúp Load Balancer, Docker và Kubernetes tự động điều phối traffic:\n  1. **Liveness Probe (`/health/live`):** Kiểm tra tiến trình app còn sống hay bị treo (nếu fail → hệ thống tự restart container).\n  2. **Readiness Probe (`/health/ready`):** Kiểm tra app đã sẵn sàng nhận traffic chưa (ví dụ đã kết nối xong PostgreSQL/Redis chưa — nếu fail → tạm ngừng đẩy request vào máy này, không restart vô ích).\n- **3 trụ cột Observability (Khả năng quan sát hệ thống):** **Logs** (nhật ký chi tiết từng sự kiện/lỗi), **Metrics** (con số tổng hợp theo thời gian như request/giây, tỉ lệ lỗi 5xx, độ trễ p95/p99), và **Traces** (theo dõi đường đi & thời gian tốn ở từng chặng của 1 request xuyên qua nhiều service)."
+        }
       ],
+      "keyPoints": [
+        "**Testing Pyramid**: nhiều **Unit Test** (nhanh, cô lập) → vừa **Integration Test** (kiểm tra kết nối thật) → ít **E2E Test** (luồng sống còn).",
+        "**`git fetch`** chỉ tải lịch sử về xem; **`git pull`** = `fetch` + `merge` (hoặc `rebase`).",
+        "`git stash pop` lấy ra và xóa khỏi ngăn stash; `git stash apply` lấy ra nhưng giữ bản lưu.",
+        "**Liveness** kiểm tra app còn sống (chết thì restart); **Readiness** kiểm tra sẵn sàng nhận traffic (chưa sẵn thì ngừng route)."
+      ],
+      "comparisonTable": {
+        "headers": [
+          "Loại Test",
+          "Phạm vi kiểm tra",
+          "Tốc độ",
+          "Dùng Mock?"
+        ],
+        "rows": [
+          [
+            "**Unit Test**",
+            "1 hàm / class cô lập",
+            "Cực nhanh (ms)",
+            "Có (mock DB, API ngoài)"
+          ],
+          [
+            "**Integration Test**",
+            "Nhiều tầng phối hợp (API + DB)",
+            "Trung bình (giây)",
+            "Ít (thường dùng DB test/container)"
+          ],
+          [
+            "**E2E Test**",
+            "Toàn bộ luồng từ UI → DB",
+            "Chậm (vài chục giây)",
+            "Không (hoặc chỉ mock thanh toán)"
+          ]
+        ]
+      },
       "codeSnippet": {
         "language": "bash",
         "title": "Cất tạm code đang làm dở bằng git stash để sang nhánh hotfix",
-        "code": "git stash push -m \"wip: filter orders\"\ngit checkout main\n# Sau khi xử lý xong và quay lại nhánh cũ:\ngit checkout feat/order-filter\ngit stash pop"
+        "code": "git stash push -m \"wip: filter orders\"\ngit checkout main\n# Sau khi sửa hotfix xong và quay lại nhánh cũ:\ngit checkout feat/order-filter\ngit stash pop"
       },
       "pitfalls": [
-        "Chỉ kiểm thử thủ công bằng Postman mà không có test tự động → mỗi lần sửa 1 chỗ dễ làm gãy tính năng cũ (regression) mà không hay biết."
+        "Chỉ kiểm thử thủ công bằng Postman mà không viết test tự động → mỗi lần sửa 1 chỗ rất dễ làm gãy tính năng cũ (regression) mà không hay biết.",
+        "Cấu hình Readiness Probe fail lại đi restart container → khi DB tạm chập chờn sẽ khiến toàn bộ backend container bị restart dây chuyền."
       ]
     }
   ],
@@ -296,9 +734,14 @@
       "topicId": "http-rest-api",
       "question": "Phân biệt Safe và Idempotent trong HTTP Methods? `PUT` và `PATCH` khác nhau thế nào, và làm sao làm cho `POST` trở nên idempotent?",
       "difficulty": "Hay hỏi",
-      "tags": ["http", "rest-api", "idempotency", "put-vs-patch"],
+      "tags": [
+        "http",
+        "rest-api",
+        "idempotency",
+        "put-vs-patch"
+      ],
       "quickAnswer": "**Safe** (`GET`, `HEAD`) nghĩa là chỉ đọc, không đổi state trên server. **Idempotent** (`GET`, `PUT`, `DELETE`) nghĩa là gọi 1 lần hay nhiều lần giống nhau đều tạo ra cùng một trạng thái cuối. `PUT` thay thế toàn bộ resource (idempotent), còn `PATCH` cập nhật một phần (không bắt buộc idempotent). Để `POST` idempotent khi retry, dùng header **`Idempotency-Key`**.",
-      "deepDive": "Trong thực tế mạng di động hoặc microservices, timeout thường xảy ra: client gửi `POST /payments` nhưng không nhận được response dù server đã trừ tiền. Nếu client retry, `POST` thông thường sẽ trừ tiền lần 2.\n\nCách xử lý chuẩn (Stripe pattern):\n1. Client sinh một UUID duy nhất cho mỗi hành động và gửi qua header `Idempotency-Key`.\n2. Server lưu `(idempotency_key, status, response_body)` vào Redis/DB (có unique constraint).\n3. Nếu request retry với cùng `Idempotency-Key` đến lại, server trả về đúng response đã lưu trước đó mà không thực thi nghiệp vụ lần nữa.\n\nVề `PUT` vs `PATCH`: `PUT /users/1` yêu cầu gửi toàn bộ representation của User (field nào thiếu có thể bị set null/default), còn `PATCH /users/1` chỉ gửi field cần đổi (ví dụ `{\"email\": \"new@mail.com\"}`). Lưu ý `PATCH` có thể không idempotent nếu payload là phép toán tương đối như `{\"incrementBalance\": 100}`.",
+      "deepDive": "Trong thực tế mạng di động hoặc microservices, timeout thường xảy ra: client gửi `POST /payments` nhưng không nhận được response dù server đã trừ tiền. Nếu client retry (gửi lại), `POST` thông thường sẽ trừ tiền lần 2.\n\n**Cách xử lý chuẩn (Stripe pattern):**\n1. Client sinh một UUID duy nhất cho mỗi hành động và gửi qua header `Idempotency-Key`.\n2. Server lưu `(idempotency_key, status, response_body)` vào Redis/DB có ràng buộc **unique constraint** (không cho trùng khóa).\n3. Nếu request retry với cùng `Idempotency-Key` đến lại, server trả về đúng response đã lưu trước đó mà không thực thi nghiệp vụ lần nữa.\n\n**Về `PUT` vs `PATCH`:**\n- `PUT /users/1` yêu cầu gửi toàn bộ **representation** (trạng thái đầy đủ các trường) của User — trường nào thiếu có thể bị đặt về `null`/mặc định.\n- `PATCH /users/1` chỉ gửi trường cần đổi (ví dụ `{\"email\": \"new@mail.com\"}`). Lưu ý `PATCH` có thể không idempotent nếu payload là phép toán tương đối như `{\"incrementBalance\": 100}`.",
       "codeSnippet": {
         "language": "json",
         "title": "So sánh payload PUT (gửi đủ field) vs PATCH (chỉ gửi phần đổi)",
@@ -318,9 +761,13 @@
       "topicId": "http-rest-api",
       "question": "Phân biệt các HTTP Status Code hay nhầm: `401` vs `403`, `400` vs `422`, `200` vs `201` vs `204`, và `500` vs `502` vs `503`?",
       "difficulty": "Cơ bản",
-      "tags": ["http", "status-codes", "rest-api"],
+      "tags": [
+        "http",
+        "status-codes",
+        "rest-api"
+      ],
       "quickAnswer": "`401 Unauthorized` là **chưa xác thực** (thiếu/hết hạn token), còn `403 Forbidden` là **đã xác thực nhưng không có quyền**. `400` là lỗi cú pháp/request hỏng, `422` là cú pháp đúng nhưng sai nghiệp vụ/validation. `201` dùng khi tạo mới resource, `204` khi thành công nhưng không có body trả về. `500` là lỗi nội bộ server, `502` là Bad Gateway (upstream trả lỗi), `503` là server quá tải/bảo trì.",
-      "deepDive": "Sử dụng đúng Status Code giúp frontend, API gateway và hệ thống monitoring phản ứng chính xác:\n- **2xx (Thành công)**: `200 OK` (GET/PUT trả data), `201 Created` (POST tạo mới, nên kèm header `Location`), `204 No Content` (DELETE thành công, không có body).\n- **4xx (Lỗi phía Client)**: `400 Bad Request` (JSON sai format, thiếu param bắt buộc), `401 Unauthorized` (frontend thấy 401 sẽ tự gọi refresh token hoặc chuyển trang login), `403 Forbidden` (user thường gọi API của Admin -> không retry login), `404 Not Found` (resource không tồn tại), `409 Conflict` (trùng email đăng ký hoặc xung đột version optimistic lock), `422 Unprocessable Content` (JSON hợp lệ nhưng `age = -5`), `429 Too Many Requests` (vượt rate limit).\n- **5xx (Lỗi phía Server)**: `500 Internal Server Error` (unhandled exception), `502 Bad Gateway` (Nginx/reverse proxy nhận response lỗi từ backend service), `503 Service Unavailable` (server quá tải hoặc đang bảo trì), `504 Gateway Timeout` (upstream xử lý quá lâu).",
+      "deepDive": "Sử dụng đúng Status Code giúp Frontend, API Gateway và hệ thống giám sát phản ứng chính xác:\n- **1xx (Thông tin tạm)** & **3xx (Chuyển hướng)**: `101 Switching Protocols` (nâng cấp WebSocket), `301`/`302` (redirect), `304 Not Modified` (dùng lại cache).\n- **2xx (Thành công)**: `200 OK` (GET/PUT có trả data), `201 Created` (POST tạo mới, nên kèm header `Location`), `204 No Content` (DELETE thành công, không có body).\n- **4xx (Lỗi phía Client)**:\n  - `400 Bad Request`: JSON sai format, thiếu param bắt buộc.\n  - `401 Unauthorized`: chưa xác thực — frontend thấy 401 sẽ tự refresh token hoặc chuyển trang login.\n  - `403 Forbidden`: đã đăng nhập nhưng không đủ quyền (user thường gọi API Admin → không retry login).\n  - `404 Not Found`: resource không tồn tại.\n  - `409 Conflict`: trùng email đăng ký hoặc xung đột phiên bản dữ liệu (optimistic lock).\n  - `422 Unprocessable Content`: JSON hợp lệ cú pháp nhưng sai luật nghiệp vụ (`age = -5`).\n  - `429 Too Many Requests`: vượt giới hạn tốc độ gọi API (rate limit).\n- **5xx (Lỗi phía Server)**: `500 Internal Server Error` (lỗi code chưa bắt), `502 Bad Gateway` (Nginx nhận phản hồi hỏng từ backend phía sau), `503 Service Unavailable` (server quá tải hoặc bảo trì), `504 Gateway Timeout` (backend phía sau xử lý quá lâu).",
       "followUps": [
         "Nếu user A cố truy cập `GET /orders/999` thuộc về user B, nên trả `403` hay `404` để bảo mật hơn?",
         "Khi API trả `429 Too Many Requests`, header nào nên trả kèm để client biết khi nào thử lại?"
@@ -335,9 +782,14 @@
       "topicId": "http-rest-api",
       "question": "CORS là gì? Tại sao gọi API từ Postman thì chạy nhưng gọi từ trình duyệt lại báo lỗi CORS, và Preflight request (`OPTIONS`) xảy ra khi nào?",
       "difficulty": "Hay hỏi",
-      "tags": ["cors", "http", "security", "browser"],
+      "tags": [
+        "cors",
+        "http",
+        "security",
+        "browser"
+      ],
       "quickAnswer": "**CORS (Cross-Origin Resource Sharing)** là cơ chế bảo mật do **trình duyệt** thực thi dựa trên Same-Origin Policy (khác scheme, domain hoặc port). Postman không phải trình duyệt nên không kiểm tra CORS. Với các request không phải 'simple request' (như `PUT`/`DELETE`, `Content-Type: application/json` hoặc có header `Authorization`), trình duyệt sẽ gửi trước một **Preflight request (`OPTIONS`)** để hỏi server có cho phép không.",
-      "deepDive": "Hai URL khác Origin khi khác ít nhất 1 trong 3 yếu tố: **protocol** (`http` vs `https`), **host/domain** (`app.com` vs `api.app.com`), hoặc **port** (`localhost:5173` vs `localhost:8080`).\n\nQuy trình Preflight:\n1. Trình duyệt tự động gửi request `OPTIONS` kèm `Origin`, `Access-Control-Request-Method`, `Access-Control-Request-Headers`.\n2. Backend phải phản hồi `204` hoặc `200` kèm các header: `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` (và `Access-Control-Max-Age` để cache kết quả preflight).\n3. Nếu hợp lệ, trình duyệt mới gửi request thật.\n\n**Lưu ý quan trọng khi gửi Cookie cross-origin**: Frontend phải bật `credentials: 'include'` (hoặc `withCredentials: true`), và Backend phải trả `Access-Control-Allow-Credentials: true` đồng thời **chỉ định rõ origin** (không được dùng wildcard `*`).",
+      "deepDive": "Hai URL khác **Origin** khi khác ít nhất 1 trong 3 yếu tố: **protocol** (`http` vs `https`), **host/domain** (`app.com` vs `api.app.com`), hoặc **port** (`localhost:5173` vs `localhost:8080`).\n\n**Quy trình Preflight request (`OPTIONS`):**\n1. Trình duyệt tự động gửi request `OPTIONS` kèm `Origin`, `Access-Control-Request-Method`, `Access-Control-Request-Headers` để hỏi trước.\n2. Backend phải phản hồi `204` hoặc `200` kèm các header cho phép: `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` (có thể kèm `Access-Control-Max-Age` để cache kết quả preflight).\n3. Nếu hợp lệ, trình duyệt mới gửi request thật.\n\n**Lưu ý quan trọng khi gửi Cookie cross-origin:**\n- Frontend phải bật `credentials: 'include'` (hoặc `withCredentials: true`).\n- Backend phải trả `Access-Control-Allow-Credentials: true` đồng thời **chỉ định rõ tên miền được phép** (không được dùng dấu đại diện wildcard `*`).",
       "codeSnippet": {
         "language": "json",
         "title": "Các Response Headers tối thiểu backend cần trả cho CORS có kèm Cookie",
@@ -357,9 +809,14 @@
       "topicId": "auth-security",
       "question": "So sánh Session-based Authentication và JWT Authentication? Tại sao JWT khó thu hồi (revoke) và cách xử lý trong thực tế?",
       "difficulty": "Hay hỏi",
-      "tags": ["authentication", "session", "jwt", "security"],
+      "tags": [
+        "authentication",
+        "session",
+        "jwt",
+        "security"
+      ],
       "quickAnswer": "**Session** là stateful (server lưu dữ liệu session ở Redis/DB, client chỉ giữ `session_id`), thu hồi ngay lập tức khi xóa trên server. **JWT** là stateless (thông tin user nằm trong payload được ký số), dễ scale ngang nhưng server không thể tự hủy 1 JWT đang còn hạn. Giải pháp chuẩn là kết hợp **Access Token ngắn hạn** (5–15 phút) + **Refresh Token** lưu ở DB/Redis để có thể thu hồi.",
-      "deepDive": "Điểm hay bị hỏi sâu khi phỏng vấn:\n1. **JWT không mã hóa dữ liệu**: 3 phần `header.payload.signature` chỉ là Base64URL. Ai bắt được token đều đọc được payload, nên chỉ lưu `sub`, `role`, `exp`, không lưu password/PII. Chữ ký (`HS256` dùng secret chung hoặc `RS256` dùng cặp private/public key) chỉ đảm bảo payload **không bị giả mạo**.\n2. **Cách xử lý Logout / Đổi mật khẩu / Ban user với JWT**:\n   - Giữ Access Token sống rất ngắn (5–15 phút).\n   - Lưu Refresh Token (hoặc hash của nó) trong DB/Redis. Khi logout hoặc nghi ngờ bị lộ, xóa Refresh Token (áp dụng **Refresh Token Rotation** để phát hiện token bị dùng lại).\n   - Nếu bắt buộc phải chặn Access Token ngay lập tức (hệ thống ngân hàng/admin), dùng một **Redis Deny-list (Blacklist)** chứa `jti` (JWT ID) với TTL bằng thời gian sống còn lại của token đó.",
+      "deepDive": "Những điểm hay bị hỏi sâu khi phỏng vấn:\n1. **JWT không mã hóa dữ liệu:** 3 phần `header.payload.signature` chỉ là **Base64URL-encode**. Ai bắt được token đều đọc được payload, nên chỉ lưu `sub`, `role`, `exp` — không lưu password hay dữ liệu nhạy cảm. Chữ ký (`HS256` dùng secret chung — **symmetric/đối xứng**; hoặc `RS256` dùng cặp private/public key — **asymmetric/bất đối xứng**) chỉ đảm bảo payload **không bị giả mạo**.\n2. **Cách xử lý Logout / Đổi mật khẩu / Ban user với JWT:**\n   - Giữ Access Token sống rất ngắn (5–15 phút).\n   - Lưu Refresh Token (hoặc bản băm của nó) trong DB/Redis. Khi logout hoặc nghi lộ, xóa Refresh Token (áp dụng **Refresh Token Rotation** — đổi token mới mỗi lần dùng để phát hiện kẻ đánh cắp dùng lại token cũ).\n   - Nếu bắt buộc chặn Access Token ngay lập tức (ngân hàng/admin), dùng **Redis Deny-list (Blacklist)** chứa `jti` (JWT ID) với TTL bằng đúng thời gian sống còn lại của token đó.",
       "followUps": [
         "Sự khác nhau giữa thuật toán ký `HS256` (symmetric) và `RS256` (asymmetric) trong hệ thống có nhiều microservices là gì?",
         "Refresh Token Rotation hoạt động thế nào để phát hiện kẻ tấn công đã đánh cắp Refresh Token?"
@@ -374,9 +831,14 @@
       "topicId": "auth-security",
       "question": "XSS và CSRF khác nhau thế nào? 3 cờ Cookie (`HttpOnly`, `Secure`, `SameSite`) bảo vệ ứng dụng khỏi tấn công nào?",
       "difficulty": "Hay hỏi",
-      "tags": ["security", "xss", "csrf", "cookies"],
+      "tags": [
+        "security",
+        "xss",
+        "csrf",
+        "cookies"
+      ],
       "quickAnswer": "**XSS (Cross-Site Scripting)** là kẻ tấn công chèn JavaScript độc hại chạy trên trang của bạn (đánh cắp token, thao tác DOM). **CSRF (Cross-Site Request Forgery)** là lợi dụng việc trình duyệt **tự động gửi Cookie** khi nạn nhân bấm link/form từ trang độc hại gửi sang server của bạn. **`HttpOnly`** chống đánh cắp cookie qua XSS, **`Secure`** bắt buộc HTTPS, còn **`SameSite=Lax/Strict`** chống CSRF.",
-      "deepDive": "Cơ chế tấn công và phòng thủ chi tiết:\n- **Phòng chống XSS**:\n  1. Escape/sanitize dữ liệu người dùng trước khi render HTML (React/Django Template tự escape mặc định, tránh dùng `dangerouslySetInnerHTML` hoặc `|safe` với input chưa sanitize).\n  2. Dùng **`HttpOnly`** cho session/auth cookie để JS không đọc được `document.cookie`.\n  3. Thiết lập header **Content-Security-Policy (CSP)** để giới hạn nguồn script được phép thực thi.\n- **Phòng chống CSRF**:\n  1. Đặt **`SameSite=Lax`** (mặc định của trình duyệt hiện đại, chặn gửi cookie ở cross-site POST/iframe nhưng vẫn cho điều hướng link GET) hoặc **`SameSite=Strict`**.\n  2. Dùng **CSRF Token** (Synchronizer Token Pattern — như Django `CsrfViewMiddleware` / Spring Security) cho các request thay đổi state (`POST`, `PUT`, `DELETE`).\n  3. Lưu ý: nếu client gửi token qua header `Authorization: Bearer ...` (không tự động đính kèm bởi trình duyệt), API miễn nhiễm với CSRF nhưng lại cần bảo vệ cẩn thận trước XSS.",
+      "deepDive": "Cơ chế tấn công và phòng thủ chi tiết:\n- **Phòng chống XSS (Cross-Site Scripting — chèn mã JS độc hại):**\n  1. **Escape / sanitize** (lọc sạch ký tự HTML nguy hiểm) dữ liệu người dùng trước khi hiển thị (React/Django Template tự escape mặc định; tránh dùng `dangerouslySetInnerHTML` hoặc `|safe` với dữ liệu chưa lọc).\n  2. Gắn **`HttpOnly`** cho auth cookie để JS không đọc được qua `document.cookie`.\n  3. Cấu hình header **`Content-Security-Policy (CSP)`** để chỉ định rõ những nguồn script được phép chạy.\n- **Phòng chống CSRF (Cross-Site Request Forgery — lợi dụng trình duyệt tự gửi Cookie):**\n  1. Đặt **`SameSite=Lax`** (chặn cross-site POST/iframe nhưng vẫn cho bấm link GET bình thường) hoặc **`SameSite=Strict`** (chặn mọi cross-site request).\n  2. Dùng **CSRF Token** (mã bí mật ngẫu nhiên server sinh và kiểm tra lại — như Django `CsrfViewMiddleware` / Spring Security) cho các thao tác đổi dữ liệu (`POST`, `PUT`, `DELETE`).\n  3. Nếu client gửi token qua header `Authorization: Bearer ...` (trình duyệt không tự động đính kèm), API miễn nhiễm với CSRF nhưng lại cần phòng chống kỹ XSS.",
       "codeSnippet": {
         "language": "bash",
         "title": "Kiểm tra header Set-Cookie an toàn bằng curl -i",
@@ -396,7 +858,12 @@
       "topicId": "auth-security",
       "question": "Tại sao không được lưu mật khẩu dạng plain-text hay hash bằng MD5/SHA-256? Nên lưu mật khẩu thế nào cho an toàn?",
       "difficulty": "Cơ bản",
-      "tags": ["security", "hashing", "bcrypt", "argon2"],
+      "tags": [
+        "security",
+        "hashing",
+        "bcrypt",
+        "argon2"
+      ],
       "quickAnswer": "MD5/SHA-256 được thiết kế để chạy **cực nhanh** nên kẻ tấn công dùng GPU có thể brute-force hàng tỷ mật khẩu mỗi giây và tra bảng **Rainbow Table**. Mật khẩu phải được băm bằng thuật toán chậm có **Salt ngẫu nhiên cho từng user** và **Cost factor** điều chỉnh được như **Argon2id**, **bcrypt** hoặc **PBKDF2**.",
       "deepDive": "Các khái niệm cần nắm vững:\n1. **Hashing vs Encryption**: Encryption là 2 chiều (giải mã được bằng key), còn Hashing là **1 chiều** — backend không bao giờ cần biết lại mật khẩu gốc của user; khi đăng nhập chỉ cần hash mật khẩu vừa nhập rồi so sánh với hash trong DB.\n2. **Salt**: chuỗi ngẫu nhiên sinh riêng cho từng user và gắn chung vào chuỗi hash lưu trong DB. Nhờ có Salt, hai user đặt cùng mật khẩu `123456` vẫn có 2 chuỗi hash hoàn toàn khác nhau, vô hiệu hóa Rainbow Table.\n3. **Work Factor / Memory-Hard**: `bcrypt` cho phép tăng số vòng (`cost=12`), còn `Argon2id` (chuẩn khuyến nghị số 1 của OWASP, được Django hỗ trợ) vừa tốn CPU vừa tốn RAM nên chống GPU/ASIC crack hiệu quả nhất.\n4. **Constant-time comparison**: khi so sánh hash hoặc API key, dùng hàm so sánh thời gian hằng (như `MessageDigest.isEqual` hay `hmac.compare_digest`) để tránh Timing Attack.",
       "followUps": [
@@ -413,7 +880,12 @@
       "topicId": "oop-solid-clean-code",
       "question": "Trình bày 4 tính chất của OOP và cho ví dụ thực tế trong backend (không chỉ ví dụ Dog/Cat)?",
       "difficulty": "Cơ bản",
-      "tags": ["oop", "encapsulation", "polymorphism", "abstraction"],
+      "tags": [
+        "oop",
+        "encapsulation",
+        "polymorphism",
+        "abstraction"
+      ],
       "quickAnswer": "4 tính chất OOP gồm: **Encapsulation** (đóng gói dữ liệu & ẩn chi tiết qua access modifier), **Abstraction** (chỉ lộ ra hành vi cần thiết qua interface/abstract class), **Inheritance** (tái sử dụng và mở rộng từ lớp cha), và **Polymorphism** (cùng 1 interface nhưng nhiều cách thực thi khác nhau lúc runtime).",
       "deepDive": "Ví dụ thực tế trong một hệ thống E-commerce Backend:\n- **Encapsulation**: Class `BankAccount` đặt field `balance` là `private`, chỉ cho phép thay đổi qua `deposit(amount)` và `withdraw(amount)` có kiểm tra `amount > 0` và đủ số dư -> đảm bảo invariant không bao giờ bị set số dư âm từ bên ngoài.\n- **Abstraction**: Interface `NotificationSender` chỉ định nghĩa `send(recipient, message)`, che giấu hoàn toàn việc bên dưới gửi qua SMTP, AWS SES hay Firebase Push.\n- **Inheritance**: `BaseEntity` chứa các field chung `id`, `createdAt`, `updatedAt` để `User`, `Order`, `Product` kế thừa (trong JPA/Django Model).\n- **Polymorphism**: `OrderService` nhận danh sách `List<DiscountPolicy>` (Voucher, FlashSale, MemberTier) và gọi `policy.calculateDiscount(order)` mà không cần biết cụ thể loại khuyến mãi nào ở thời điểm compile.",
       "followUps": [
@@ -430,7 +902,11 @@
       "topicId": "oop-solid-clean-code",
       "question": "Giải thích 5 nguyên lý SOLID. Nguyên lý nào bạn hay áp dụng nhất khi viết Spring Boot hoặc Django?",
       "difficulty": "Hay hỏi",
-      "tags": ["solid", "clean-code", "dependency-inversion"],
+      "tags": [
+        "solid",
+        "clean-code",
+        "dependency-inversion"
+      ],
       "quickAnswer": "SOLID gồm **S**ingle Responsibility (1 lý do để thay đổi), **O**pen/Closed (mở rộng mà không sửa code cũ), **L**iskov Substitution (lớp con thay thế được lớp cha), **I**nterface Segregation (interface nhỏ gọn), và **D**ependency Inversion (phụ thuộc vào abstraction). Trong Spring Boot/Django, **SRP** (tách Controller/Service/Repository) và **DIP** (Constructor Injection) được dùng hằng ngày.",
       "deepDive": "Cách trả lời ghi điểm cho Intern là gắn từng nguyên lý với ví dụ cụ thể trong dự án:\n- **SRP**: Không nhét business logic và SQL query vào Controller/View. Controller chỉ parse request & trả response; Service xử lý nghiệp vụ; Repository lo truy vấn DB.\n- **OCP**: Khi thêm cổng thanh toán mới (VNPay, Momo, Stripe), tạo class mới implement `PaymentGateway` và đăng ký bean/registry thay vì sửa hàm `if/else` trong `PaymentService`.\n- **DIP**: `OrderService` khai báo dependency là interface `EmailService` (nhận qua constructor) thay vì `new SmtpEmailService()`. Nhờ vậy khi viết Unit Test, ta dễ dàng truyền vào `FakeEmailService` mà không gửi email thật.\n- **LSP & ISP**: Tránh thiết kế class cha hoặc interface quá phình to khiến class con phải để trống method hoặc ném lỗi `NotImplementedError`.",
       "followUps": [
@@ -447,7 +923,13 @@
       "topicId": "oop-solid-clean-code",
       "question": "Kể tên 3–4 Design Patterns bạn đã gặp hoặc dùng trong dự án Backend (Spring Boot / Django) và mục đích của chúng?",
       "difficulty": "Đào sâu",
-      "tags": ["design-patterns", "strategy", "factory", "proxy", "singleton"],
+      "tags": [
+        "design-patterns",
+        "strategy",
+        "factory",
+        "proxy",
+        "singleton"
+      ],
       "quickAnswer": "4 pattern xuất hiện liên tục trong Backend: **Singleton** (Spring Bean mặc định, DB connection pool), **Proxy** (Spring `@Transactional` / AOP, Django lazy objects), **Strategy** (chọn thuật toán thanh toán/tính phí ship lúc runtime), và **Factory / Builder** (tạo đối tượng phức tạp hoặc DTO rõ ràng, immutable).",
       "deepDive": "Hiểu bản chất giúp bạn không học vẹt:\n1. **Singleton**: Đảm bảo chỉ có 1 instance duy nhất cho các object stateless dùng chung (Service, Repository, ObjectMapper) để tiết kiệm RAM. Lưu ý: Singleton phải **thread-safe** (không lưu mutable user state trong instance field).\n2. **Proxy**: Bọc quanh một object thật để chèn logic phụ (logging, mở/đóng transaction, kiểm tra quyền, caching) trước và sau khi gọi method — đây chính là cách Spring AOP và `@Transactional` hoạt động.\n3. **Strategy**: Đóng gói từng biến thể thuật toán thành các class implement chung 1 interface (ví dụ `PricingStrategy`: ngày thường, lễ, VIP) để thay đổi linh hoạt mà không dùng `switch/case` khổng lồ.\n4. **Repository / Adapter**: Bọc tầng truy xuất dữ liệu hoặc third-party SDK để tách biệt domain logic khỏi chi tiết hạ tầng.",
       "followUps": [
@@ -464,7 +946,12 @@
       "topicId": "caching-rate-limiting",
       "question": "Cache-Aside hoạt động như thế nào? Khi cập nhật dữ liệu trong DB thì nên cập nhật Cache hay xóa (invalidate) Cache?",
       "difficulty": "Hay hỏi",
-      "tags": ["caching", "redis", "cache-aside", "consistency"],
+      "tags": [
+        "caching",
+        "redis",
+        "cache-aside",
+        "consistency"
+      ],
       "quickAnswer": "Trong **Cache-Aside**, ứng dụng đọc từ Cache trước; nếu miss thì đọc DB rồi ghi vào Cache kèm TTL. Khi ghi/cập nhật DB, thực hành phổ biến nhất là **cập nhật DB trước rồi xóa (delete/invalidate) key trong Cache**, để lần đọc tiếp theo tự nạp lại dữ liệu mới nhất — tránh race condition ghi đè dữ liệu cũ.",
       "deepDive": "Tại sao nên **Update DB -> Delete Cache** thay vì Update Cache?\n1. **Tránh lãng phí (Lazy)**: Dữ liệu ghi liên tục nhưng ít được đọc sẽ không tốn công serialize và đẩy lên Redis mỗi lần ghi.\n2. **Giảm Race Condition**: Nếu 2 request A và B cùng update 1 record, request A xong DB trước nhưng đến Redis sau -> sẽ ghi đè dữ liệu cũ lên Cache nếu dùng Update Cache.\n3. **Đặt TTL làm lưới an toàn**: Luôn đặt TTL (ví dụ 5–15 phút) để ngay cả khi lệnh xóa Cache bị lỗi mạng, dữ liệu cũ cũng tự hết hạn (eventual consistency).\n\nCác chiến lược khác cần biết tên: **Write-Through** (ghi đồng thời cả Cache và DB), **Write-Back/Write-Behind** (ghi Cache trước, flush DB bất đồng bộ — nhanh nhưng rủi ro mất dữ liệu nếu Cache crash).",
       "followUps": [
@@ -481,7 +968,12 @@
       "topicId": "caching-rate-limiting",
       "question": "Rate Limiting là gì và hoạt động ra sao? Nêu ngắn gọn thuật toán Token Bucket hoặc Sliding Window.",
       "difficulty": "Hay hỏi",
-      "tags": ["rate-limiting", "scalability", "security", "redis"],
+      "tags": [
+        "rate-limiting",
+        "scalability",
+        "security",
+        "redis"
+      ],
       "quickAnswer": "**Rate Limiting** giới hạn số lượng request mà một client (theo IP, User ID hoặc API Key) được phép gửi trong một khoảng thời gian (ví dụ 100 req/phút); vượt quá sẽ trả về **`429 Too Many Requests`**. **Token Bucket** mô phỏng một xô chứa tối đa `N` token được nạp đều theo thời gian — mỗi request tiêu 1 token, vừa kiểm soát tốc độ trung bình vừa cho phép burst ngắn.",
       "deepDive": "Mục đích của Rate Limiting:\n- Chống **Brute-force** (đăng nhập sai liên tục, dò OTP).\n- Ngăn một client/bot làm cạn kiệt CPU/DB của toàn hệ thống (noisy neighbor / DoS).\n- Áp đặt giới hạn theo gói dịch vụ (Free vs Pro tier).\n\nSo sánh nhanh các thuật toán phổ biến:\n- **Fixed Window Counter**: Đếm số request trong từng khung 1 phút (ví dụ 12:00–12:01). Đơn giản nhưng bị **lỗi biên (boundary spike)**: client có thể gửi 100 req ở giây 59 và 100 req ở giây 01 -> 200 req trong 2 giây.\n- **Token Bucket**: Xô chứa tối đa `capacity` token, nạp `refill_rate` token/giây. Nếu xô còn token thì cho qua và trừ 1; hết token thì trả `429`. Rất phổ biến (AWS API Gateway, Stripe).\n- **Sliding Window Counter**: Dùng Redis kết hợp trọng số của cửa sổ trước và hiện tại để loại bỏ spike ở biên mà vẫn tốn ít bộ nhớ.\n\nTrong hệ thống nhiều server, counter phải đặt tập trung trên **Redis** (dùng Lua script hoặc `INCR` + `EXPIRE` atomic) để tránh race condition.",
       "followUps": [
@@ -498,7 +990,12 @@
       "topicId": "caching-rate-limiting",
       "question": "Khi nào nên xử lý đồng bộ (REST/HTTP) và khi nào nên đẩy sang xử lý bất đồng bộ bằng Message Queue (RabbitMQ / Kafka / Celery)?",
       "difficulty": "Đào sâu",
-      "tags": ["architecture", "message-queue", "async", "scalability"],
+      "tags": [
+        "architecture",
+        "message-queue",
+        "async",
+        "scalability"
+      ],
       "quickAnswer": "Dùng **đồng bộ** khi client cần kết quả ngay để đi tiếp (đăng nhập, lấy chi tiết sản phẩm, kiểm tra tồn kho). Dùng **bất đồng bộ (Message Queue)** cho các tác vụ nặng, tốn thời gian hoặc gọi bên thứ 3 không cần trả ngay (gửi email xác nhận, xuất file PDF/Excel, xử lý ảnh/video, gửi webhook) để giảm latency và chống quá tải giờ cao điểm.",
       "deepDive": "Lợi ích cốt lõi của Message Queue (RabbitMQ, Kafka, Redis Queue/Celery):\n1. **Giảm Response Time**: API `POST /orders` chỉ cần lưu đơn hàng vào DB, bắn event `OrderCreated` vào Queue rồi trả `201 Created` trong 50ms thay vì chờ SMTP gửi email mất 3 giây.\n2. **Decoupling (Giảm phụ thuộc)**: Nếu dịch vụ gửi email bị sập tạm thời, chức năng đặt hàng vẫn hoạt động bình thường; message nằm chờ trong queue và được retry khi dịch vụ sống lại.\n3. **Traffic Smoothing (San phẳng tải)**: Khi flash sale có 10.000 request/giây, Queue đóng vai trò bộ đệm để worker xử lý dần theo năng lực DB thay vì làm sập DB.\n\n**Đánh đổi cần nhớ**: Hệ thống phức tạp hơn (eventual consistency), phải thiết kế consumer **idempotent** (vì queue thường đảm bảo **at-least-once delivery** -> có thể nhận trùng message) và cần **Dead Letter Queue (DLQ)** cho message lỗi liên tục.",
       "followUps": [
@@ -515,7 +1012,12 @@
       "topicId": "git-workflow-devops",
       "question": "Phân biệt `git merge` và `git rebase`? Khi nào tuyệt đối không nên dùng `git rebase`?",
       "difficulty": "Cơ bản",
-      "tags": ["git", "merge", "rebase", "workflow"],
+      "tags": [
+        "git",
+        "merge",
+        "rebase",
+        "workflow"
+      ],
       "quickAnswer": "`git merge` giữ nguyên nhánh và tạo thêm một **merge commit** kết nối 2 lịch sử. `git rebase` bứng toàn bộ commit của nhánh hiện tại đặt nối tiếp lên đỉnh nhánh đích, tạo lịch sử thẳng hàng và **thay đổi commit hash**. Tuyệt đối **không rebase** một nhánh đã push công khai và có người khác đang cùng code (như `main`, `develop`).",
       "deepDive": "Quy tắc vàng của Rebase (**The Golden Rule of Rebasing**): Chỉ rebase các commit ở local hoặc nhánh feature cá nhân của riêng bạn.\n\nTại sao rebase nhánh dùng chung lại nguy hiểm? Vì rebase tạo ra các commit **mới** với SHA-1 hash mới dù nội dung giống hệt. Nếu đồng đội đang pull từ hash cũ, Git sẽ thấy 2 lịch sử phân kỳ hoàn toàn, dẫn tới duplicate commit và conflict hỗn loạn khi họ merge lại.\n\n**Workflow thực tế hay dùng ở công ty**:\n- Khi đang code trên `feat/login`, thường xuyên chạy `git fetch origin && git rebase origin/main` để cập nhật code mới và giải quyết conflict sớm.\n- Khi đẩy lên PR đã rebase, dùng `git push --force-with-lease` (an toàn hơn `--force`).\n- Khi merge PR vào `main`, chọn **Squash and Merge** (gộp thành 1 commit gọn gàng) hoặc **Merge Commit** tùy quy định team.",
       "followUps": [
@@ -532,7 +1034,12 @@
       "topicId": "git-workflow-devops",
       "question": "Phân biệt `git reset` (`--soft`, `--mixed`, `--hard`) và `git revert`? Nếu bạn lỡ push một commit lỗi lên `main` thì dùng lệnh nào?",
       "difficulty": "Hay hỏi",
-      "tags": ["git", "reset", "revert", "rollback"],
+      "tags": [
+        "git",
+        "reset",
+        "revert",
+        "rollback"
+      ],
       "quickAnswer": "`git reset` di chuyển con trỏ HEAD lùi lại (viết lại lịch sử), chỉ nên dùng cho commit cá nhân chưa push. `git revert` tạo một **commit mới** mang nội dung đảo ngược của commit cũ, giữ nguyên lịch sử an toàn. Nếu đã push commit lỗi lên `main`, **bắt buộc dùng `git revert`**.",
       "deepDive": "Hiểu rõ 3 vùng của Git (**Working Directory**, **Staging Area / Index**, **Repository / HEAD**) sẽ nhớ ngay 3 chế độ `git reset`:\n- `git reset --soft HEAD~1`: Dời `HEAD` lùi 1 commit, **giữ nguyên** code ở cả Staging Area và Working Directory (hay dùng để gộp lại hoặc sửa commit message).\n- `git reset --mixed HEAD~1` (mặc định): Dời `HEAD`, **xóa khỏi Staging Area**, nhưng vẫn giữ file đã sửa trong Working Directory.\n- `git reset --hard HEAD~1`: Dời `HEAD` và **xóa sạch** cả Staging Area lẫn Working Directory (rất dễ mất code chưa commit!).\n\nNếu lỡ `reset --hard` nhầm một commit đã từng tồn tại, bạn vẫn có thể cứu lại trong vài chục ngày bằng **`git reflog`** để tìm hash cũ rồi checkout/reset lại.",
       "codeSnippet": {
@@ -554,7 +1061,12 @@
       "topicId": "git-workflow-devops",
       "question": "Tại sao cần Docker và biến môi trường (`.env`) trong phát triển Backend? CI/CD giúp ích gì cho team?",
       "difficulty": "Cơ bản",
-      "tags": ["docker", "ci-cd", "env", "devops"],
+      "tags": [
+        "docker",
+        "ci-cd",
+        "env",
+        "devops"
+      ],
       "quickAnswer": "**Docker** đóng gói ứng dụng cùng runtime và dependencies vào Container giúp loại bỏ lỗi 'chạy trên máy em bình thường' (works on my machine). **Biến môi trường** tách cấu hình/secrets ra khỏi mã nguồn theo từng môi trường (dev/staging/prod). **CI/CD** tự động hóa việc chạy test, lint, build và deploy mỗi khi có Pull Request hoặc merge vào `main`.",
       "deepDive": "Những điểm Intern cần hiểu để làm việc mượt trong team:\n1. **Docker Image vs Container**: Image là bản thiết kế chỉ đọc (immutable template) build từ `Dockerfile`; Container là một instance đang chạy từ Image đó. Khi dev local, `docker compose` giúp dựng nhanh PostgreSQL, Redis giống hệt môi trường production chỉ bằng 1 lệnh.\n2. **Quản lý cấu hình (Config & Secrets)**: Cùng 1 Docker Image phải chạy được ở cả Staging và Production — sự khác biệt duy nhất là Environment Variables (`DATABASE_URL`, `REDIS_HOST`, `JWT_SECRET`). Chỉ commit file mẫu `.env.example` (không có giá trị thật), luôn ignore `.env` trong `.gitignore`.\n3. **CI (Continuous Integration)**: Chạy tự động `typecheck`, `lint`, `unit/integration test` trên mỗi PR để chặn bug sớm.\n4. **CD (Continuous Delivery/Deployment)**: Tự động build artifact/image và triển khai lên môi trường staging/production khi CI xanh.",
       "followUps": [
@@ -571,9 +1083,14 @@
       "topicId": "http-rest-api",
       "question": "Chuyện gì xảy ra từ lúc bạn gõ `https://example.com` vào trình duyệt cho đến khi trang web hiển thị?",
       "difficulty": "Cơ bản",
-      "tags": ["Networking", "DNS", "HTTP", "Fundamentals"],
+      "tags": [
+        "Networking",
+        "DNS",
+        "HTTP",
+        "Fundamentals"
+      ],
       "quickAnswer": "1) **DNS Lookup**: phân giải `example.com` thành địa chỉ IP; 2) **TCP 3-way Handshake** thiết lập kết nối; 3) **TLS Handshake** xác thực chứng chỉ và thỏa thuận khóa mã hóa (HTTPS); 4) Trình duyệt gửi **HTTP Request** và server trả **HTTP Response** (HTML/JSON); 5) Trình duyệt parse HTML/CSS/JS thành DOM/CSSOM và vẽ lên màn hình.",
-      "deepDive": "Đây là câu hỏi mở kinh điển để kiểm tra tư duy toàn cảnh của ứng viên Intern:\n- **DNS**: tìm theo thứ tự Browser cache → OS cache → Router → ISP Resolver → Root/TLD/Authoritative DNS.\n- **TCP + TLS**: thiết lập kênh truyền tin cậy và mã hóa.\n- **Backend**: Request đi qua CDN/Load Balancer/Reverse Proxy (Nginx) → Web Server / App Server (Spring Boot / Django) → Database/Redis → trả Response.\n- **Frontend**: Xây dựng DOM + CSSOM → Render Tree → Layout → Paint.",
+      "deepDive": "Đây là câu hỏi mở kinh điển kiểm tra tư duy toàn cảnh của ứng viên Backend Intern:\n1. **DNS Lookup (Phân giải tên miền):** Trình duyệt đổi tên miền thành IP theo thứ tự cache từ gần đến xa: Browser cache → OS cache → Router → ISP Resolver → Root / TLD / Authoritative DNS.\n2. **TCP + TLS Handshake:** Mở kết nối tin cậy bằng bắt tay 3 bước (`SYN → SYN-ACK → ACK`), sau đó xác thực chứng chỉ số và chốt khóa mã hóa cho HTTPS.\n3. **Luồng xử lý Backend:** Request đi qua **CDN** (nếu lấy file tĩnh) / **Load Balancer** / **Reverse Proxy (Nginx)** → App Server (Spring Boot / Django) → Database / Redis → trả HTTP Response.\n4. **Trình duyệt hiển thị (Rendering):** Phân tích HTML thành **DOM** (cây cấu trúc trang), CSS thành **CSSOM** (cây kiểu dáng) → ghép thành **Render Tree** → tính tọa độ (**Layout**) → vẽ điểm ảnh lên màn hình (**Paint**).",
       "followUps": [
         "TCP 3-way handshake gồm 3 bước nào? (`SYN` → `SYN-ACK` → `ACK`).",
         "CDN (Content Delivery Network) giúp tăng tốc bước nào trong quy trình trên?"
@@ -588,9 +1105,13 @@
       "topicId": "http-rest-api",
       "question": "Phân biệt giao thức **TCP** và **UDP**? HTTP/1.1, HTTP/2 và HTTP/3 chạy trên giao thức nào?",
       "difficulty": "Cơ bản",
-      "tags": ["Networking", "TCP", "UDP"],
+      "tags": [
+        "Networking",
+        "TCP",
+        "UDP"
+      ],
       "quickAnswer": "**TCP** hướng kết nối (3-way handshake), đảm bảo gói tin đến đầy đủ, đúng thứ tự và tự gửi lại khi mất gói (phù hợp cho Web, REST API, Database). **UDP** không kết nối, gửi cực nhanh và độ trễ thấp nhưng không đảm bảo thứ tự/mất gói (phù hợp cho Video call, Livestream, Gaming, DNS). HTTP/1.1 & HTTP/2 chạy trên **TCP**, còn **HTTP/3** chạy trên **QUIC (nền tảng UDP)**.",
-      "deepDive": "TCP phải trả chi phí cho độ tin cậy (handshake, ACK, kiểm soát tắc nghẽn). Trong một cuộc gọi video trực tuyến, thà bỏ qua 1 khung hình bị rớt còn hơn dừng toàn bộ cuộc gọi để chờ gửi lại gói tin cũ từ 2 giây trước — đó là lý do UDP thắng thế ở media realtime.",
+      "deepDive": "Khác biệt cốt lõi nằm ở sự đánh đổi giữa **độ tin cậy** và **độ trễ**:\n- **Chi phí của TCP:** Để đảm bảo không mất gói và đúng thứ tự, TCP phải tốn bước bắt tay 3 bước (`SYN → SYN-ACK → ACK`), gửi gói xác nhận (`ACK`), truyền lại gói hỏng và kiểm soát tắc nghẽn.\n- **Tại sao UDP thắng ở media realtime?** Trong một cuộc gọi video trực tuyến, thà bỏ qua 1 khung hình bị rớt còn hơn dừng toàn bộ cuộc gọi để chờ gửi lại gói tin cũ từ 2 giây trước.\n- **Các phiên bản HTTP:** `HTTP/1.1` và `HTTP/2` chạy trên **TCP**; riêng **`HTTP/3`** chuyển sang **QUIC** (xây trên nền **UDP**) để giảm thời gian bắt tay và tránh 1 gói rớt làm kẹt toàn bộ luồng dữ liệu.",
       "followUps": [
         "Tại sao HTTP/3 chuyển từ TCP sang QUIC (trên UDP)?"
       ],
@@ -604,9 +1125,13 @@
       "topicId": "http-rest-api",
       "question": "HTTP và HTTPS khác nhau thế nào? TLS/SSL kết hợp mã hóa đối xứng và bất đối xứng ra sao?",
       "difficulty": "Cơ bản",
-      "tags": ["HTTPS", "TLS", "Security"],
+      "tags": [
+        "HTTPS",
+        "TLS",
+        "Security"
+      ],
       "quickAnswer": "**HTTP** truyền dữ liệu dạng văn bản thuần (plain-text) dễ bị nghe lén và chỉnh sửa trên mạng công cộng. **HTTPS** bọc HTTP bên trong lớp bảo mật **TLS**, cung cấp 3 đảm bảo: **Mã hóa** (chống nghe lén), **Toàn vẹn** (chống sửa đổi gói tin), và **Xác thực** (nhờ SSL Certificate chứng minh đúng server thật). TLS dùng **mã hóa bất đối xứng** lúc handshake để trao đổi khóa bí mật, sau đó dùng **mã hóa đối xứng** (nhanh hơn nhiều) để mã hóa toàn bộ dữ liệu truyền đi.",
-      "deepDive": "Nếu dùng mã hóa bất đối xứng (RSA/ECDHE) cho toàn bộ dữ liệu thì quá chậm về CPU; còn nếu chỉ dùng mã hóa đối xứng (AES) thì không có cách nào gửi khóa chung an toàn qua mạng mở. Kết hợp cả hai trong TLS Handshake tận dụng ưu điểm của cả hai thế giới.",
+      "deepDive": "TLS giải quyết bài toán kinh điển về tốc độ và an toàn bằng **mã hóa lai (hybrid encryption)**:\n- **Mã hóa bất đối xứng (Asymmetric — ví dụ RSA / ECDHE):** Dùng cặp khóa Public/Private để trao đổi bí mật an toàn trên mạng mở, nhưng tốn nhiều CPU nên **rất chậm** nếu dùng cho toàn bộ dữ liệu.\n- **Mã hóa đối xứng (Symmetric — ví dụ AES):** Dùng chung 1 khóa bí mật, chạy **cực nhanh**, nhưng không có cách nào tự gửi khóa đó an toàn qua mạng mở trước.\n- **Cách TLS kết hợp:** Lúc **TLS Handshake**, client và server xác thực chứng chỉ số và dùng mã hóa bất đối xứng để thỏa thuận ra 1 khóa phiên dùng chung; ngay sau đó toàn bộ dữ liệu HTTP thật được mã hóa bằng **mã hóa đối xứng**.",
       "followUps": [
         "HTTPS có ngăn được tấn công XSS hoặc SQL Injection không? (Không — HTTPS chỉ bảo vệ tầng truyền tải mạng)."
       ],
@@ -620,9 +1145,13 @@
       "topicId": "auth-security",
       "question": "Phân biệt **Authentication (AuthN)** và **Authorization (AuthZ)**? Lỗi IDOR là gì?",
       "difficulty": "Cơ bản",
-      "tags": ["Security", "Authentication", "Authorization"],
+      "tags": [
+        "Security",
+        "Authentication",
+        "Authorization"
+      ],
       "quickAnswer": "**Authentication (AuthN)** xác minh danh tính — \"Bạn là ai?\" (đăng nhập bằng email/password, verify JWT — sai trả `401`). **Authorization (AuthZ)** kiểm tra quyền hạn — \"Bạn được phép làm gì?\" (vai trò Admin/User, quyền sở hữu dữ liệu — sai trả `403`). **IDOR** là lỗ hổng quên kiểm tra AuthZ ở cấp đối tượng, cho phép user A sửa ID trên URL (`/orders/999`) để xem/xóa dữ liệu của user B.",
-      "deepDive": "Trong hầu hết dự án Intern/Fresher, lỗ hổng bảo mật dễ mắc nhất là đã gắn middleware kiểm tra \"đã đăng nhập\" (AuthN) nhưng quên kiểm tra `order.owner_id == request.user.id` (AuthZ) ở câu query DB. Luôn lọc theo `owner_id` ngay ở truy vấn Backend!",
+      "deepDive": "Lỗi **IDOR (Insecure Direct Object Reference)** là lỗ hổng bảo mật dễ mắc nhất trong các đồ án Intern/Fresher:\n- **Tình huống lỗi:** Backend đã gắn middleware kiểm tra \"đã đăng nhập\" (**AuthN**), nhưng ở API `GET /orders/999` lại quên kiểm tra xem đơn hàng `999` có thuộc về người đang gọi hay không (**AuthZ**).\n- **Hệ quả:** User A chỉ cần sửa con số trên URL là xem hoặc xóa được dữ liệu của User B.\n- **Cách phòng chống triệt để:** Luôn gắn điều kiện quyền sở hữu (`owner_id == request.user.id`) ngay trong câu truy vấn Database ở tầng Backend thay vì chỉ ẩn nút ở Frontend.",
       "followUps": [
         "Phân biệt mô hình phân quyền RBAC (Role-Based) và ABAC (Attribute-Based)?"
       ],
@@ -636,9 +1165,13 @@
       "topicId": "auth-security",
       "question": "SQL Injection (SQLi) là gì và làm sao phòng chống triệt để ở Backend?",
       "difficulty": "Cơ bản",
-      "tags": ["Security", "SQL Injection", "OWASP"],
+      "tags": [
+        "Security",
+        "SQL Injection",
+        "OWASP"
+      ],
       "quickAnswer": "**SQL Injection** xảy ra khi Backend nối trực tiếp chuỗi input của người dùng vào câu lệnh SQL, cho phép kẻ tấn công chèn cú pháp SQL độc hại (như `' OR '1'='1`) để vượt qua đăng nhập, đánh cắp hoặc xóa dữ liệu. Cách phòng chống triệt để nhất là luôn dùng **Parameterized Queries / Prepared Statements** (được ORM như JPA/Hibernate và Django ORM dùng mặc định).",
-      "deepDive": "Tại sao Parameterized Query chống được SQLi 100%? Vì Database nhận **cấu trúc câu lệnh SQL** và **giá trị tham số** tách biệt nhau — DB chỉ coi giá trị tham số là dữ liệu thuần chứ không bao giờ biên dịch nó thành từ khóa SQL.\n\n**Lưu ý**: Kể cả khi dùng ORM, bạn vẫn có thể dính SQLi nếu tự viết Native SQL/Raw Query rồi nối chuỗi (`f\"SELECT ... WHERE name = '{q}'\"`) hoặc cho phép user truyền trực tiếp tên cột vào `ORDER BY` mà không kiểm tra qua whitelist!",
+      "deepDive": "**Tại sao Parameterized Query chống được SQLi triệt để?**\n- Database nhận **cấu trúc câu lệnh SQL** và **giá trị tham số** tách biệt hoàn toàn.\n- DB luôn coi tham số là dữ liệu thuần, tuyệt đối không biên dịch nó thành từ khóa hay điều kiện SQL (`' OR '1'='1`).\n\n**Cạm bẫy ngay cả khi đã dùng ORM:**\n- Vẫn dính SQLi nếu tự viết Native/Raw SQL rồi nối chuỗi (`f\"SELECT ... WHERE name = '{q}'\"`).\n- Các vị trí như tên cột trong `ORDER BY` không bind được bằng tham số → bắt buộc kiểm tra qua **allowlist/whitelist** (danh sách tên cột hợp lệ cố định).",
       "followUps": [
         "Nếu API có tham số `?sort=price` để truyền vào `ORDER BY`, tại sao Parameterized Query không bind trực tiếp tên cột được và bạn xử lý an toàn bằng cách nào? (Kiểm tra theo **allowlist/whitelist** các tên cột hợp lệ)."
       ],
@@ -652,9 +1185,13 @@
       "topicId": "auth-security",
       "question": "OAuth 2.0 và OpenID Connect (OIDC) khác nhau thế nào? Luồng \"Đăng nhập bằng Google\" diễn ra ngắn gọn ra sao?",
       "difficulty": "Hay hỏi",
-      "tags": ["OAuth2", "OIDC", "Authentication"],
+      "tags": [
+        "OAuth2",
+        "OIDC",
+        "Authentication"
+      ],
       "quickAnswer": "**OAuth 2.0** là giao thức **Ủy quyền (Authorization)** — cho phép app của bạn truy cập tài nguyên (ví dụ Google Calendar) thay mặt user mà không cần mật khẩu Google. **OpenID Connect (OIDC)** là lớp **Xác thực (Authentication)** xây trên OAuth 2.0, trả thêm **`ID Token`** (JWT chứa email, tên, avatar) dùng cho chức năng \"Đăng nhập bằng Google/GitHub\".",
-      "deepDive": "Luồng chuẩn **Authorization Code Flow** (an toàn nhất cho web app):\n1. User bấm \"Đăng nhập bằng Google\" → chuyển sang trang đăng nhập của Google.\n2. User đồng ý → Google redirect về Backend kèm một **`authorization_code`** ngắn hạn.\n3. Backend gọi thẳng server Google (kèm `client_secret` bí mật ở server) để đổi `code` lấy **`Access Token`** và **`ID Token`**.\n4. Backend verify `ID Token`, tạo/tìm user trong DB của mình rồi cấp phiên đăng nhập (Session/JWT) cho user.",
+      "deepDive": "**Luồng chuẩn Authorization Code Flow (an toàn nhất cho web app):**\n1. User bấm \"Đăng nhập bằng Google\" → trình duyệt chuyển sang trang đăng nhập/cấp quyền của Google.\n2. User đồng ý → Google redirect về Backend kèm một mã **`authorization_code`** ngắn hạn (chỉ dùng 1 lần).\n3. Backend gọi thẳng server Google (giao tiếp **server-to-server**, kèm `client_secret` bí mật không bao giờ lộ ra trình duyệt) để đổi `code` lấy **`Access Token`** (ủy quyền gọi API Google) và **`ID Token`** (JWT chứa thông tin danh tính user).\n4. Backend xác minh chữ ký `ID Token`, tạo/tìm user trong DB của mình rồi cấp phiên đăng nhập (Session/JWT) cho user.\n\n**Tại sao không gửi thẳng `Access Token` trên URL redirect?** Vì URL dễ bị lộ qua lịch sử trình duyệt, log proxy hoặc header `Referer`.",
       "followUps": [
         "Tại sao không gửi thẳng `Access Token` trên URL redirect về trình duyệt mà phải qua bước trung gian `authorization_code`?"
       ],
@@ -668,9 +1205,12 @@
       "topicId": "oop-solid-clean-code",
       "question": "Giải thích 3 nguyên tắc Clean Code kinh điển: **DRY**, **KISS** và **YAGNI**?",
       "difficulty": "Cơ bản",
-      "tags": ["Clean Code", "Principles"],
+      "tags": [
+        "Clean Code",
+        "Principles"
+      ],
       "quickAnswer": "**DRY (Don't Repeat Yourself)**: mỗi tri thức/quy tắc nghiệp vụ chỉ nên có 1 nguồn sự thật duy nhất trong hệ thống. **KISS (Keep It Simple, Stupid)**: luôn chọn thiết kế đơn giản, dễ đọc nhất giải quyết đúng yêu cầu. **YAGNI (You Aren't Gonna Need It)**: đừng code sẵn tính năng cho tương lai giả định chưa ai yêu cầu.",
-      "deepDive": "Cạm bẫy hay gặp ở lập trình viên mới là áp dụng **DRY quá sớm**: thấy 2 hàm có 3 dòng code hơi giống nhau ở 2 nghiệp vụ khác nhau (ví dụ tính giảm giá đơn hàng và tính hoa hồng cộng tác viên) liền gộp chung vào 1 hàm phức tạp đầy cờ `if (isAffiliate)` — sau này 2 nghiệp vụ tiến hóa khác nhau làm code cực kỳ khó sửa. Rule of Three: chỉ tách dùng chung khi thực sự lặp lại cùng 1 ý nghĩa từ lần thứ 3.",
+      "deepDive": "Cạm bẫy phổ biến nhất của người mới là áp dụng **DRY quá sớm**:\n- **Ví dụ sai:** Thấy 2 hàm có 3 dòng code hơi giống nhau ở 2 nghiệp vụ khác nhau (tính giảm giá đơn hàng vs tính hoa hồng cộng tác viên) liền vội gộp chung vào 1 hàm đầy cờ `if (isAffiliate)`.\n- **Hậu quả:** Sau này 2 nghiệp vụ thay đổi theo 2 hướng khác nhau khiến hàm dùng chung trở nên rối rắm, khó sửa và dễ sinh bug dây chuyền.\n- **Nguyên tắc cân bằng (Rule of Three):** Chỉ tách code dùng chung khi thực sự lặp lại cùng một **ý nghĩa nghiệp vụ** từ lần thứ 3. Luôn ưu tiên **KISS** (đơn giản, dễ đọc) và **YAGNI** (chưa cần thì chưa làm).",
       "followUps": [
         "Theo bạn, sự khác nhau giữa code \"ngắn nhất\" và code \"dễ đọc nhất\" là gì?"
       ],
@@ -684,9 +1224,13 @@
       "topicId": "oop-solid-clean-code",
       "question": "Tại sao trong OOP thường khuyên \"Favor Composition over Inheritance\" (ưu tiên Kết hợp hơn Kế thừa)?",
       "difficulty": "Cơ bản",
-      "tags": ["OOP", "Design", "Clean Code"],
+      "tags": [
+        "OOP",
+        "Design",
+        "Clean Code"
+      ],
       "quickAnswer": "**Inheritance (`is-a`)** tạo ra sự phụ thuộc chặt chẽ (tight coupling) giữa lớp con và lớp cha — sửa lớp cha dễ vô tình làm hỏng nhiều lớp con, và Java/C# chỉ cho kế thừa 1 lớp cha. **Composition (`has-a`)** lắp ghép hành vi bằng cách chứa các đối tượng/interface phụ thuộc bên trong, giúp thay đổi hành vi linh hoạt lúc runtime và dễ mock khi viết Unit Test.",
-      "deepDive": "Ví dụ thực tế: Thay vì tạo cây kế thừa `BaseService -> EmailEnabledService -> PaymentAndEmailService`, bạn chỉ cần để `OrderService` **chứa (compose)** `EmailSender` và `PaymentGateway` qua Constructor Injection. Khi cần thêm `SmsSender` hoặc đổi nhà cung cấp thanh toán, không cần đập lại cây kế thừa.",
+      "deepDive": "**Ví dụ thực tế trong Backend:**\n- **Nếu lạm dụng Kế thừa (Inheritance — `is-a`):** Bạn phải tạo cây phân cấp cứng nhắc như `BaseService → EmailEnabledService → PaymentAndEmailService`. Sửa lớp cha rất dễ vô tình làm hỏng nhiều lớp con, và Java chỉ cho kế thừa 1 lớp cha.\n- **Nếu dùng Kết hợp (Composition — `has-a`):** `OrderService` chỉ cần **chứa** các interface `EmailSender` và `PaymentGateway` truyền vào qua Constructor Injection.\n- **Lợi ích:** Khi cần thêm `SmsSender` hay đổi cổng thanh toán, bạn chỉ lắp thêm/thay component mới mà không phải đập lại cả cây kế thừa, đồng thời dễ dàng truyền mock object khi viết Unit Test.",
       "followUps": [
         "Vậy khi nào dùng Inheritance (kế thừa) vẫn là lựa chọn hợp lý? (Khi thực sự có quan hệ `is-a` ổn định và chia sẻ cấu trúc chung như `BaseEntity` hoặc Custom Exception hierarchy)."
       ],
@@ -700,9 +1244,13 @@
       "topicId": "oop-solid-clean-code",
       "question": "Kiến trúc phân tầng (**Controller → Service → Repository**) trong Backend có vai trò gì ở mỗi tầng?",
       "difficulty": "Cơ bản",
-      "tags": ["Architecture", "Backend", "Clean Code"],
+      "tags": [
+        "Architecture",
+        "Backend",
+        "Clean Code"
+      ],
       "quickAnswer": "**Controller (Presentation)** nhận HTTP request, parse/validate input DTO và trả HTTP response. **Service (Business Logic)** xử lý quy tắc nghiệp vụ, điều phối transaction và gọi dịch vụ ngoài. **Repository (Data Access)** chuyên trách đọc/ghi cơ sở dữ liệu. Tách 3 tầng giúp code tuân thủ SRP, dễ tái sử dụng logic và dễ viết Unit Test cô lập từng tầng.",
-      "deepDive": "Dấu hiệu của code vi phạm phân tầng (hay gặp trong đồ án sinh viên):\n- Controller gọi thẳng Repository hoặc viết câu SQL/kiểm tra số dư ngay trong Controller → khi cần gọi lại logic đó từ Celery/Cronjob hoặc một endpoint khác sẽ phải copy-paste.\n- Repository chứa logic nghiệp vụ gửi email hoặc trả về HTTP Status Code.",
+      "deepDive": "Vai trò rõ ràng của 3 tầng giúp code dễ tái sử dụng và dễ test:\n- **Controller:** Nhận HTTP request, kiểm tra định dạng DTO đầu vào, gọi Service và trả HTTP response kèm đúng Status Code.\n- **Service:** Chứa quy tắc nghiệp vụ (kiểm tra tồn kho, tính tiền), quản lý **Transaction**, gọi Repository và dịch vụ bên ngoài.\n- **Repository:** Chỉ chuyên trách truy vấn/ghi dữ liệu xuống Database.\n\n**Dấu hiệu vi phạm phân tầng (hay gặp ở đồ án sinh viên):**\n- Controller gọi thẳng Repository hoặc tự viết logic trừ tiền → khi cần chạy lại nghiệp vụ từ Cronjob/Queue Worker sẽ phải copy-paste code.\n- Repository chứa logic gửi email hoặc trả về mã HTTP Status Code.",
       "followUps": [
         "Tại sao nên đặt `@Transactional` ở tầng **Service** thay vì tầng Controller hay Repository?"
       ],
@@ -716,9 +1264,12 @@
       "topicId": "caching-rate-limiting",
       "question": "Phân biệt **Vertical Scaling (Scale Up)** và **Horizontal Scaling (Scale Out)**? Tại sao Backend cần **stateless** để Scale Out?",
       "difficulty": "Cơ bản",
-      "tags": ["Scalability", "Architecture"],
+      "tags": [
+        "Scalability",
+        "Architecture"
+      ],
       "quickAnswer": "**Vertical Scaling** là nâng cấp phần cứng (CPU, RAM, SSD) cho **1 máy chủ** — dễ làm nhất nhưng đắt dần và có giới hạn trần. **Horizontal Scaling** là chạy thêm **nhiều máy chủ song song** sau Load Balancer — mở rộng gần như không giới hạn và chịu lỗi tốt hơn. Để Scale Out được, ứng dụng phải **stateless** (không lưu session/file/cache cục bộ trong RAM từng server) vì mỗi request của cùng 1 user có thể được điều hướng sang một server khác nhau.",
-      "deepDive": "Cách biến ứng dụng Backend thành stateless trong thực tế:\n- Chuyển **Session / Cache / Rate-limit counter** ra **Redis** dùng chung.\n- Chuyển **File upload (ảnh, PDF)** ra **Object Storage** (AWS S3 / Cloudflare R2) thay vì thư mục cục bộ của server.\n- Chuyển **Database** thành dịch vụ tách biệt thay vì SQLite trên ổ đĩa local.",
+      "deepDive": "Hai hướng mở rộng giải quyết bài toán tăng tải hoàn toàn khác nhau:\n- **Scale Up (Vertical):** Mua CPU/RAM mạnh hơn cho 1 máy — nhanh nhưng sớm chạm trần phần cứng và dễ dính **Single Point of Failure** (1 máy chết là sập toàn bộ).\n- **Scale Out (Horizontal):** Chạy nhiều instance backend song song sau Load Balancer — bền bỉ và mở rộng linh hoạt hơn.\n\n**Cách biến Backend thành Stateless để Scale Out được:**\n- Chuyển **Session / Cache / Rate-limit counter** ra **Redis** dùng chung.\n- Chuyển **File upload** (ảnh, PDF) ra **Object Storage** (AWS S3 / Cloudflare R2) thay vì lưu thư mục trên server.\n- Tách **Database** thành dịch vụ riêng thay vì file SQLite nằm cục bộ.",
       "followUps": [
         "Nếu 1 trong 3 server Backend bị crash trong mô hình Horizontal Scaling + Load Balancer, người dùng có bị gián đoạn không?"
       ],
@@ -732,9 +1283,13 @@
       "topicId": "caching-rate-limiting",
       "question": "**Reverse Proxy (Nginx)** và **Load Balancer** khác nhau thế nào và thường làm những việc gì trước Backend?",
       "difficulty": "Cơ bản",
-      "tags": ["Nginx", "Load Balancer", "Infrastructure"],
+      "tags": [
+        "Nginx",
+        "Load Balancer",
+        "Infrastructure"
+      ],
       "quickAnswer": "**Reverse Proxy** đứng trước 1 hoặc nhiều server để che giấu IP thật của backend, xử lý **SSL/TLS termination**, nén Gzip, cache static files và chặn request xấu. **Load Balancer** là một dạng Reverse Proxy chuyên phân phối lưu lượng đồng đều sang **nhiều server backend** (dùng thuật toán Round Robin, Least Connections) và tự loại bỏ server chết qua **Health Check**.",
-      "deepDive": "Trong thực tế, **Nginx** thường đảm nhiệm cả hai vai trò: nhận HTTPS từ internet trên cổng `443`, giải mã TLS, phục vụ file tĩnh React/Django, rồi chuyển tiếp các request `/api/*` tới cụm Spring Boot / Gunicorn đang chạy ở mạng nội bộ (cổng `8080`/`8000`).",
+      "deepDive": "Phân biệt nhanh vị trí và nhiệm vụ:\n- **Forward Proxy:** Đứng phía **client** (ví dụ VPN, proxy công ty) thay mặt client truy cập internet để ẩn IP hoặc kiểm soát truy cập.\n- **Reverse Proxy (Nginx):** Đứng phía **server** để che giấu IP thật backend, làm **SSL/TLS termination** (giải mã HTTPS), nén Gzip/Brotli và phục vụ file tĩnh.\n- **Load Balancer:** Là một dạng Reverse Proxy chuyên phân phối request đều sang nhiều server backend (theo **Round Robin**, **Least Connections**) và tự loại bỏ server chết nhờ **Health Check**.\n\n**Trong thực tế:** Nginx thường kiêm cả hai — nhận HTTPS ở cổng `443`, giải mã TLS, trả file tĩnh React/Django rồi chuyển `/api/*` tới cụm Spring Boot/Gunicorn ở mạng nội bộ (`8080`/`8000`).",
       "followUps": [
         "Phân biệt **Forward Proxy** (đứng phía client) và **Reverse Proxy** (đứng phía server)?"
       ],
@@ -748,9 +1303,14 @@
       "topicId": "caching-rate-limiting",
       "question": "Phân biệt **Short Polling**, **Long Polling**, **Server-Sent Events (SSE)** và **WebSockets** khi làm tính năng Realtime?",
       "difficulty": "Đào sâu",
-      "tags": ["Realtime", "WebSockets", "SSE", "HTTP"],
+      "tags": [
+        "Realtime",
+        "WebSockets",
+        "SSE",
+        "HTTP"
+      ],
       "quickAnswer": "**Short Polling**: client gửi HTTP định kỳ (mỗi 5s) hỏi có dữ liệu mới chưa (đơn giản nhưng tốn request thừa). **Long Polling**: server giữ kết nối mở cho đến khi có dữ liệu mới rồi trả về. **SSE**: giữ 1 kết nối HTTP để **server đẩy dữ liệu 1 chiều** xuống client (lý tưởng cho thông báo, streaming AI). **WebSockets**: kết nối TCP **2 chiều toàn phần (full-duplex)** độ trễ cực thấp (lý tưởng cho chat realtime, game).",
-      "deepDive": "Cách chọn thực tế cho dự án:\n- Chỉ cần cập nhật trạng thái đơn hàng mỗi 10–30 giây → **Short Polling** là đủ đơn giản.\n- Cần thông báo live, bảng giá chứng khoán, hoặc stream từng chữ trả lời của AI (như ChatGPT) → **SSE** nhẹ, đi qua HTTP/HTTPS chuẩn và trình duyệt tự động reconnect.\n- Cần chat 2 chiều liên tục, gõ đang nhập (typing indicator), vẽ bảng chung → **WebSockets**.",
+      "deepDive": "Cách chọn đúng cơ chế realtime cho từng bài toán thực tế:\n- **Short Polling:** Client tự gọi API định kỳ mỗi 10–30 giây → đơn giản nhất, đủ dùng cho cập nhật trạng thái đơn hàng không đòi hỏi tức thì.\n- **Long Polling:** Server giữ kết nối mở đến khi có dữ liệu mới rồi mới trả về → bớt request rỗng hơn Short Polling nhưng tốn kết nối giữ chờ.\n- **SSE (Server-Sent Events):** Kết nối HTTP **1 chiều** từ server xuống client, trình duyệt tự động reconnect → lý tưởng cho thông báo live, bảng giá, hoặc stream từng chữ trả lời AI (như ChatGPT).\n- **WebSocket:** Kết nối TCP **2 chiều toàn phần (full-duplex)** độ trễ thấp nhất → lý tưởng cho chat realtime, hiển thị \"đang nhập...\", game online hoặc bảng cộng tác.",
       "followUps": [
         "Khi scale nhiều server Backend dùng WebSockets, làm sao user kết nối vào Server A gửi tin nhắn tới user đang kết nối vào Server B? (Dùng Redis Pub/Sub hoặc Message Broker ở giữa)."
       ],
@@ -764,9 +1324,12 @@
       "topicId": "git-workflow-devops",
       "question": "Phân biệt **Unit Test**, **Integration Test** và **End-to-End (E2E) Test**? Mocking dùng khi nào?",
       "difficulty": "Cơ bản",
-      "tags": ["Testing", "Best Practices"],
+      "tags": [
+        "Testing",
+        "Best Practices"
+      ],
       "quickAnswer": "**Unit Test** kiểm tra 1 hàm/class độc lập (mock các phụ thuộc ngoài như DB/API), chạy cực nhanh. **Integration Test** kiểm tra sự phối hợp giữa nhiều thành phần thật (Controller + Service + Database test). **E2E Test** kiểm tra toàn bộ luồng từ giao diện người dùng đến Backend/DB. **Mocking** dùng để giả lập dịch vụ bên ngoài (cổng thanh toán, gửi email) để test chạy nhanh, ổn định và không gây tác dụng phụ thật.",
-      "deepDive": "Theo **Testing Pyramid**, một dự án khỏe mạnh nên có nhiều Unit Test (rẻ, nhanh, định vị lỗi chính xác), một lượng vừa Integration Test (chứng minh các tầng nối với nhau đúng), và một số ít E2E Test cho các luồng sống còn (đăng nhập, đặt hàng, thanh toán).",
+      "deepDive": "Theo **Testing Pyramid (Kim tự tháp kiểm thử)**, phân bổ test hợp lý gồm 3 tầng:\n- **Unit Test (Nhiều nhất):** Kiểm tra 1 hàm/class cô lập (dùng **mock** giả lập DB/API ngoài). Chi phí rẻ, chạy cực nhanh (mili-giây) và chỉ đúng chỗ lỗi.\n- **Integration Test (Vừa phải):** Kiểm tra các tầng phối hợp thật (Controller + Service + DB test) để bắt lỗi SQL, mapping ORM hay serializer.\n- **E2E Test (Ít nhất):** Mô phỏng luồng người dùng hoàn chỉnh từ trình duyệt xuống Backend/DB cho các chức năng sống còn (đăng nhập, đặt hàng, thanh toán).\n\n**Lưu ý khi dùng Mock:** Tránh mock quá sâu chi tiết nội bộ (implementation details) — nếu không mỗi lần refactor code đúng vẫn làm test báo đỏ vô lý.",
       "followUps": [
         "Nếu bạn mock quá nhiều chi tiết nội bộ (implementation details) trong Unit Test thì nhược điểm là gì? (Test trở nên mong manh, refactor code đúng vẫn làm test đỏ)."
       ],
@@ -780,9 +1343,12 @@
       "topicId": "git-workflow-devops",
       "question": "Phân biệt `git fetch` và `git pull`? Lệnh `git stash` dùng trong tình huống thực tế nào?",
       "difficulty": "Cơ bản",
-      "tags": ["Git", "Workflow"],
+      "tags": [
+        "Git",
+        "Workflow"
+      ],
       "quickAnswer": "`git fetch` chỉ tải thông tin commit mới từ remote (`origin`) về máy local mà **không tự động thay đổi code** trong thư mục làm việc — rất an toàn để xem trước đồng đội đã đẩy gì. `git pull` thực chất là `git fetch` + `git merge` (hoặc `rebase`) ngay lập tức vào nhánh hiện tại. `git stash` cất tạm các file đang sửa dở (chưa muốn commit) để chuyển sang nhánh khác xử lý gấp, sau đó lấy lại bằng `git stash pop`.",
-      "deepDive": "Tình huống thực tế Intern gặp hằng ngày: bạn đang code tính năng mới dở dang trên `feat/profile`, bỗng sếp nhờ chuyển sang `main` sửa gấp một lỗi nhỏ. Chạy `git stash` → chuyển nhánh sửa lỗi → quay lại `feat/profile` chạy `git stash pop` là tiếp tục code nguyên vẹn.",
+      "deepDive": "Tình huống thực tế Intern gặp hằng ngày: bạn đang code dở trên `feat/profile`, bỗng sếp nhờ nhảy sang `main` sửa gấp một bug nhỏ.\n- **`git fetch` vs `git pull`:** `fetch` chỉ tải thông tin commit mới từ remote (`origin`) về máy để xem trước mà **không đụng code đang sửa**; `pull` thực chất là `fetch` + `merge` (hoặc `rebase`) gộp thẳng vào nhánh hiện tại.\n- **Cách dùng `git stash`:** Chạy `git stash` để cất tạm các thay đổi chưa commit → chuyển sang `main` sửa bug → quay lại `feat/profile` chạy `git stash pop` để tiếp tục code nguyên vẹn.\n- **`pop` vs `apply`:** `git stash pop` khôi phục code và **xóa** khỏi danh sách stash; `git stash apply` khôi phục code nhưng vẫn **giữ bản lưu** trong stash.",
       "followUps": [
         "`git stash pop` và `git stash apply` khác nhau ở điểm nào? (`pop` lấy ra và xóa khỏi danh sách stash; `apply` lấy ra nhưng vẫn giữ bản lưu trong stash)."
       ],
@@ -796,9 +1362,13 @@
       "topicId": "http-rest-api",
       "question": "Tại sao cần **API Versioning** (`/v1/...`) và **Pagination** khi thiết kế REST API? So sánh Offset và Cursor Pagination?",
       "difficulty": "Hay hỏi",
-      "tags": ["REST API", "Pagination", "API Design"],
+      "tags": [
+        "REST API",
+        "Pagination",
+        "API Design"
+      ],
       "quickAnswer": "**API Versioning** (`/api/v1/orders`) cho phép nâng cấp cấu trúc dữ liệu (breaking changes) ở `v2` mà không làm sập các ứng dụng Mobile/Web cũ đang gọi `v1`. **Pagination** ngăn endpoint trả hàng chục nghìn bản ghi làm quá tải DB/RAM/mạng. **Offset Pagination** (`?page=2&limit=20`) dễ nhảy trang nhưng chậm khi trang sâu; **Cursor Pagination** (`?cursor=xyz`) nhanh ổn định `O(log n)` và không bị trùng/sót dòng khi có dữ liệu mới.",
-      "deepDive": "Nguyên tắc thiết kế API bền vững:\n- **Non-breaking changes** (thêm field tùy chọn mới vào response): không cần tăng version.\n- **Breaking changes** (xóa field, đổi tên field, đổi kiểu dữ liệu từ string sang number): cần tạo version mới (`/v2/`) và thông báo deprecation cho `v1`.\n- Luôn giới hạn `max_limit` (ví dụ tối đa `100` item/request) cho mọi API phân trang.",
+      "deepDive": "Cách chọn giữa **Offset** và **Cursor Pagination** cùng nguyên tắc tăng phiên bản API:\n- **Offset Pagination (`?page=2&limit=20`):** Dễ làm và nhảy thẳng tới trang bất kỳ, nhưng chậm dần khi trang sâu (`OFFSET 100000` vẫn phải quét bỏ qua 100.000 dòng) và dễ trùng/sót dòng nếu có dữ liệu mới chèn vào.\n- **Cursor Pagination (`?cursor=xyz&limit=20`):** Dùng mốc định danh (ví dụ `id` hoặc `created_at` cuối trang trước) kèm index DB → tốc độ ổn định `O(log n)` và không trùng/sót dòng; phù hợp cho infinite scroll (feed, chat).\n- **API Versioning:** Thay đổi **non-breaking** (thêm field tùy chọn mới) không cần tăng version; thay đổi **breaking** (xóa field, đổi tên hoặc đổi kiểu dữ liệu) phải ra version mới (`/v2/`), và luôn đặt giới hạn **`max_limit`** (ví dụ tối đa `100` item/request).",
       "followUps": [
         "Ngoài đặt version trên URL (`/v1/users`), còn cách nào khác để đánh phiên bản REST API? (Header `Accept` hoặc query param `?version=1`)."
       ],

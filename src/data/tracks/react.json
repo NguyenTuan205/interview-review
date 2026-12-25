@@ -36,133 +36,325 @@
     {
       "id": "react-note-props-state",
       "topicId": "components-props-state",
-      "title": "Props vs State, Immutability & Automatic Batching",
-      "summary": "React mô tả UI như một **hàm thuần của State và Props**: `UI = f(state, props)`. **Props** truyền dữ liệu từ cha xuống con (read-only), còn **State** là bộ nhớ nội bộ của component. Gọi `setState` không sửa biến ngay lập tức mà xếp hàng một lần **re-render** mới với snapshot state kế tiếp.",
+      "title": "Props vs State, Immutability, Batching & Form (Controlled/Uncontrolled)",
+      "summary": "React mô tả giao diện như một **hàm thuần của dữ liệu**: `UI = f(state, props)`. Hiểu rõ **Props**, **State**, **tính bất biến (Immutability)**, cơ chế gom cập nhật (**Automatic Batching**), **Functional Updater** và hai kiểu quản lý Form (**Controlled / Uncontrolled**) là nền móng bắt buộc cho mọi bài phỏng vấn React.",
+      "sections": [
+        {
+          "heading": "1. Component, Props và State (One-way Data Flow)",
+          "content": "- **Component là gì?** Là một hàm JavaScript/TypeScript trả về giao diện (JSX), giúp chia nhỏ trang web thành các khối độc lập, dễ tái sử dụng (như `<Navbar />`, `<ProductCard />`).\n- **Props (Properties — Dữ liệu đầu vào):** Là tham số do component **cha truyền xuống con** (giống tham số của hàm). Props có tính **read-only (chỉ đọc)** — component con không được tự ý sửa props nhận được.\n- **State (Trạng thái nội bộ):** Là **bộ nhớ riêng** của một component để lưu dữ liệu thay đổi theo thời gian (số lượng trong giỏ hàng, từ khóa ô tìm kiếm, trạng thái mở/đóng modal). Mỗi khi State thay đổi qua hàm setter (`setState`), React sẽ tự động **re-render** (gọi lại hàm component) để cập nhật giao diện.\n- **One-way Data Flow (Luồng dữ liệu một chiều):** Dữ liệu trong React chỉ chảy **từ trên xuống dưới** (cha → con qua Props). Muốn con báo ngược lên cha, cha truyền một **hàm callback** xuống qua Props để con gọi khi có sự kiện."
+        },
+        {
+          "heading": "2. Immutability (Tính bất biến) — Tại sao không được sửa trực tiếp State?",
+          "content": "**Là gì?** Immutability nghĩa là **không bao giờ chỉnh sửa trực tiếp (mutate)** object hoặc array cũ đang nằm trong state (ví dụ cấm `arr.push(x)` hoặc `user.name = 'B'`). Thay vào đó, luôn **tạo bản sao mới** có giá trị đã thay đổi (`[...arr, x]`, `{ ...user, name: 'B' }`).\n\n**Tại sao React bắt buộc điều này?** Khi bạn gọi hàm setter, React kiểm tra xem state có thực sự thay đổi hay không bằng phép so sánh tham chiếu **`Object.is(oldState, newState)`** (so sánh địa chỉ ô nhớ chứ không duyệt sâu từng field bên trong). Nếu bạn sửa trực tiếp object cũ rồi truyền lại chính biến đó, địa chỉ ô nhớ **giống hệt cũ** → React tưởng không có gì đổi và **bỏ qua re-render**, khiến UI đứng im!\n\n- Thêm phần tử vào mảng: `setItems((prev) => [...prev, newItem])`\n- Xóa phần tử khỏi mảng: `setItems((prev) => prev.filter((item) => item.id !== id))`\n- Sửa 1 phần tử trong mảng: `setItems((prev) => prev.map((item) => item.id === id ? { ...item, done: true } : item))`",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Cập nhật object lồng nhau bất biến bằng spread operator",
+            "code": "const [user, setUser] = useState({ name: \"An\", address: { city: \"HCM\" } });\n\n// SAI: mutate trực tiếp, địa chỉ tham chiếu user không đổi\n// user.address.city = \"HN\";\n// setUser(user);\n\n// ĐÚNG: tạo bản sao mới cho từng tầng bị thay đổi\nsetUser((prev) => ({\n  ...prev,\n  address: { ...prev.address, city: \"HN\" },\n}));"
+          }
+        },
+        {
+          "heading": "3. State Snapshot, Automatic Batching & Functional Updater",
+          "content": "- **State as a Snapshot (Ảnh chụp tại 1 lần render):** Trong mỗi lần render, biến `count` là một **hằng số cố định**. Khi bạn gọi `setCount(count + 1)`, React không sửa ngay biến `count` của dòng hiện tại mà xếp lịch một lần render tiếp theo với giá trị mới.\n- **Automatic Batching (Gom nhóm cập nhật — React 18+):** Khi bạn gọi nhiều lệnh `setState` liên tiếp trong cùng một event handler, `Promise.then`, `setTimeout` hay native event listener, React tự động **gom tất cả lại thành đúng 1 lần re-render duy nhất** để tối ưu hiệu năng và tránh giao diện bị hiển thị nửa vời.\n- **Functional Updater (`prev => next`):** Nếu gọi `setCount(count + 1)` 3 lần khi `count = 0`, cả 3 lệnh đều xếp hàng `0 + 1 = 1` nên kết quả cuối vẫn là `1`. Dùng dạng hàm `setCount((prev) => prev + 1)` giúp React truyền **giá trị mới nhất vừa xếp hàng** vào tham số `prev`, cho kết quả đúng là `3`."
+        },
+        {
+          "heading": "4. Controlled vs Uncontrolled Component (Làm việc với Form)",
+          "content": "Khi xử lý thẻ `<input>`, `<select>`, `<textarea>`, có 2 cách quản lý giá trị:\n- **Controlled Component (React kiểm soát):** Giá trị của input được lưu trong `useState` (**single source of truth** — một nguồn chân lý duy nhất), gắn qua `value={text}` và cập nhật qua `onChange={(e) => setText(e.target.value)}`. **Ưu điểm:** dễ validate ngay từng ký tự gõ, format số điện thoại/tiền tệ, bật/tắt nút Submit tức thì. **Nhược điểm:** component re-render mỗi khi gõ 1 phím.\n- **Uncontrolled Component (DOM tự kiểm soát):** Để trình duyệt tự giữ giá trị trong thẻ input, React chỉ đọc giá trị khi cần (thường lúc submit form) bằng **`useRef`** (`inputRef.current?.value`) hoặc **`new FormData(e.currentTarget)`**. **Ưu điểm:** ít re-render hơn, phù hợp form rất lớn (kết hợp thư viện **React Hook Form**).\n- **Lưu ý đặc biệt:** Thẻ **`<input type=\"file\" />`** luôn luôn là Uncontrolled vì trình duyệt cấm JavaScript tự gán giá trị đường dẫn file trên máy người dùng."
+        }
+      ],
       "keyPoints": [
-        "**State phải là immutable**: không sửa trực tiếp `arr.push(x)` hay `obj.name = 'B'` — luôn tạo bản sao mới (`[...arr, x]`, `{ ...obj, name: 'B' }`) để React phát hiện thay đổi qua `Object.is()`.",
-        "**Automatic Batching (React 18+)**: nhiều lệnh `setState` trong cùng event handler, `Promise`, hay `setTimeout` được gom lại thành **1 lần re-render duy nhất**.",
-        "Khi state mới phụ thuộc state cũ, dùng **Functional Updater** (`setCount(prev => prev + 1)`) để tránh đọc nhầm giá trị cũ (stale state)."
+        "**Props** truyền từ cha xuống con (read-only); **State** là bộ nhớ nội bộ thay đổi qua setter (`setState`) theo **luồng dữ liệu một chiều**.",
+        "**Immutability**: luôn tạo bản sao mới (`[...arr]`, `{ ...obj }`) thay vì sửa trực tiếp vì React so sánh tham chiếu bằng `Object.is()`.",
+        "**Automatic Batching (React 18+)** gom nhiều lệnh `setState` thành 1 lần re-render; dùng **Functional Updater** (`prev => prev + 1`) khi state mới phụ thuộc state cũ.",
+        "**Controlled Form** dùng `value` + `onChange` (validate tức thì); **Uncontrolled Form** dùng `useRef`/`FormData` (ít re-render)."
       ],
       "comparisonTable": {
         "headers": ["Tiêu chí", "Props", "State"],
         "rows": [
           ["Nguồn gốc", "Truyền từ Component cha xuống", "Khởi tạo và quản lý nội bộ bên trong Component"],
           ["Khả năng thay đổi", "Read-only (component con không được sửa)", "Thay đổi qua hàm setter (`setState`)"],
-          ["Vai trò", "Cấu hình & giao tiếp giữa các component", "Lưu trạng thái tương tác thay đổi theo thời gian"]
+          ["Vai trò", "Cấu hình & giao tiếp cha → con", "Lưu trạng thái tương tác thay đổi theo thời gian"]
         ]
       },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Functional update khi tăng state nhiều lần liên tiếp",
-        "code": "function handleTripleIncrement() {\n  // Đúng: luôn đọc giá trị mới nhất trong hàng đợi\n  setCount((prev) => prev + 1);\n  setCount((prev) => prev + 1);\n  setCount((prev) => prev + 1);\n}"
+        "code": "function handleTripleIncrement() {\n  // SAI: cả 3 lệnh đều đọc cùng snapshot count cũ (0 -> 1)\n  // setCount(count + 1); setCount(count + 1); setCount(count + 1);\n\n  // ĐÚNG: luôn đọc giá trị mới nhất trong hàng đợi (0 -> 3)\n  setCount((prev) => prev + 1);\n  setCount((prev) => prev + 1);\n  setCount((prev) => prev + 1);\n}"
       },
       "pitfalls": [
         "Gọi `setCount(count + 1)` rồi `console.log(count)` ngay dòng sau vẫn in ra giá trị cũ vì `count` trong lần render hiện tại là hằng số snapshot.",
-        "Lưu dữ liệu dẫn xuất (derived state) bằng `useState` + `useEffect` (ví dụ `filteredItems`) thay vì tính thẳng trong lúc render → gây thừa 1 vòng re-render và dễ lệch dữ liệu!"
+        "Lưu dữ liệu dẫn xuất (derived state) bằng `useState` + `useEffect` (ví dụ `filteredItems`) thay vì tính thẳng trong lúc render → gây thừa 1 vòng re-render và dễ lệch dữ liệu!",
+        "Quên gắn `onChange` khi đã truyền `value={text}` vào `<input>` khiến người dùng gõ phím nhưng ô nhập bị khóa cứng."
       ]
     },
     {
       "id": "react-note-vdom-keys",
       "topicId": "rendering-vdom-keys",
-      "title": "Virtual DOM, Reconciliation & Vai trò của `key`",
-      "summary": "**Virtual DOM** là cây biểu diễn giao diện nhẹ bằng object JavaScript trong RAM. Khi state đổi, React tạo cây Virtual DOM mới, so sánh (**Reconciliation / Diffing**) với cây cũ để tìm đúng những thay đổi tối thiểu rồi mới cập nhật (**Commit**) lên Real DOM.",
-      "keyPoints": [
-        "Component re-render khi: (1) State của chính nó thay đổi; (2) Component cha re-render (mặc định con cũng re-render trừ khi bọc `React.memo`); (3) Context nó đang dùng thay đổi.",
-        "**`key`** giúp React nhận diện danh tính từng phần tử trong danh sách qua các lần render. Dùng `index` làm `key` sẽ gây lỗi giữ nhầm state của phần tử cũ khi thêm/xóa/đảo thứ tự!",
-        "Đổi `key` của một component bất kỳ là mẹo chuẩn của React để **reset toàn bộ state** của component đó về ban đầu (như cách ta reset `FlashcardDeck` khi đổi Topic!)."
+      "title": "Virtual DOM, Reconciliation (Diffing), Re-render & Vai trò của key",
+      "summary": "**Virtual DOM** là bản mô phỏng nhẹ của giao diện bằng object JavaScript trong RAM. Hiểu cách React so sánh cây cũ với cây mới (**Reconciliation**), 3 nguyên nhân gây **re-render**, và tại sao **`key`** quyết định danh tính của phần tử danh sách sẽ giúp bạn tránh hàng loạt bug giao diện khó hiểu.",
+      "sections": [
+        {
+          "heading": "1. Virtual DOM là gì và tại sao React cần nó?",
+          "content": "- **Real DOM là gì?** Là cây các phần tử HTML thật trên trình duyệt. Mỗi lần sửa trực tiếp Real DOM nhiều chỗ rời rạc, trình duyệt phải tính toán lại bố cục (**Layout/Reflow**) và vẽ lại pixel (**Paint**) khá tốn kém.\n- **Virtual DOM là gì?** Là một **cây object JavaScript nhẹ** nằm trong bộ nhớ RAM mô tả giao diện mong muốn (ví dụ `{ type: 'button', props: { className: 'primary', children: 'Lưu' } }`).\n- **Tại sao cần nó?** Thay vì bắt lập trình viên tự tìm đúng thẻ HTML để `appendChild`/`remove` thủ công, bạn chỉ cần khai báo giao diện theo state (**declarative UI**). Khi state đổi, React tự tính toán phần khác biệt trên Virtual DOM rồi mới cập nhật đúng chỗ cần sửa lên Real DOM.\n- **Đính chính hiểu nhầm:** Virtual DOM **không phải** lúc nào cũng nhanh hơn JS thuần viết tay siêu tối ưu; giá trị lớn nhất của nó là giúp code dễ bảo trì mà vẫn đủ nhanh cho đa số ứng dụng web."
+        },
+        {
+          "heading": "2. Reconciliation (Thuật toán Diffing) hoạt động ra sao?",
+          "content": "**Reconciliation** là quá trình React so sánh cây Virtual DOM cũ và cây mới để tìm ra danh sách thay đổi tối thiểu cần áp dụng lên Real DOM. Thuật toán so sánh tổng quát hai cây mất độ phức tạp O(n³) (quá chậm), nên React dùng **2 giả định thực tế** để rút xuống còn **O(n)**:\n1. **Khác loại phần tử (element type):** Nếu thẻ đổi từ `<div>` sang `<section>` (hoặc từ `<UserCard />` sang `<AdminCard />`), React **hủy toàn bộ nhánh cây cũ** (xóa DOM + reset sạch state con) và dựng nhánh mới từ đầu.\n2. **Cùng loại phần tử:** React giữ nguyên DOM node hiện có, chỉ cập nhật các thuộc tính (props/className/style) bị thay đổi, rồi đệ quy so sánh các con bên trong. Với danh sách phần tử anh em, React dựa vào prop **`key`** để khớp phần tử cũ với phần tử mới."
+        },
+        {
+          "heading": "3. Khi nào một Component re-render? (Và có vẽ lại Real DOM hết không?)",
+          "content": "Một component sẽ **re-render** (React gọi lại hàm của component đó) khi gặp 1 trong 3 điều kiện:\n1. **State nội bộ của chính nó thay đổi** (qua `setState` hoặc `dispatch`).\n2. **Component cha re-render** — mặc định mọi component con bên trong đều re-render theo dù props truyền vào không đổi (trừ khi con được bọc `React.memo`).\n3. **Context mà component đang đọc (`useContext`) thay đổi giá trị.**\n\n**Lưu ý cực quan trọng:** **Re-render KHÔNG đồng nghĩa với việc Real DOM bị vẽ lại toàn bộ!** React chỉ gọi lại hàm JS để dựng cây Virtual DOM mới. Nếu kết quả Virtual DOM giống hệt cây cũ, ở bước **Commit** React sẽ **không chạm vào Real DOM** chút nào."
+        },
+        {
+          "heading": "4. Lists & key — Tại sao KHÔNG dùng index hoặc Math.random() làm key?",
+          "content": "**`key`** là mã định danh duy nhất giữa các phần tử anh em trong một danh sách (tạo bằng `.map()`), giúp React nhận biết phần tử nào vừa được thêm, xóa hoặc đổi chỗ.\n- **Tại sao dùng `index` gây bug?** Ví dụ danh sách có 2 ô nhập `[A, B]` với `key=0, key=1`. Nếu bạn **xóa phần tử A ở đầu**, B trượt lên thành `index = 0`. React thấy `key=0` vẫn còn ở đó nên **giữ nhầm state nội bộ** (chữ đang gõ dở, checkbox đã tick) của ô A cũ gán sang cho B!\n- **Khi nào chấp nhận được `index`?** Chỉ khi danh sách **hoàn toàn tĩnh** (không bao giờ thêm/xóa/lọc/sắp xếp lại) và dữ liệu không có ID.\n- **Tại sao cấm `key={Math.random()}`?** Mỗi lần render sinh một key mới → React tưởng tất cả phần tử đều bị thay thế, nên **xóa và tạo lại toàn bộ DOM**, làm mất focus ô input và giảm nặng hiệu năng.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Dùng ID ổn định làm key khi render danh sách động",
+            "code": "// SAI: xóa/sắp xếp sẽ ghép nhầm state vào phần tử khác\n// {todos.map((todo, index) => <TodoItem key={index} todo={todo} />)}\n\n// ĐÚNG: ID gắn chặt với dữ liệu của từng phần tử\n<ul>\n  {todos.map((todo) => (\n    <TodoItem key={todo.id} todo={todo} />\n  ))}\n</ul>"
+          }
+        }
       ],
+      "keyPoints": [
+        "**Virtual DOM** giúp viết UI khai báo (declarative); React dùng **Reconciliation O(n)** để tìm thay đổi tối thiểu rồi mới **Commit** lên Real DOM.",
+        "3 lý do re-render: (1) State chính nó đổi; (2) Cha re-render; (3) Context đang dùng đổi. Re-render chỉ là chạy lại hàm JS, chưa chắc sửa Real DOM.",
+        "Luôn dùng **ID ổn định** (từ DB hoặc `crypto.randomUUID()` tạo lúc thêm mới) làm **`key`** cho danh sách động.",
+        "Đổi **`key`** của một component bất kỳ là mẹo chuẩn để **reset sạch toàn bộ state** của nó."
+      ],
+      "comparisonTable": {
+        "headers": ["Cách đặt key", "Hành vi khi thêm/xóa/đảo vị trí", "Khuyến nghị"],
+        "rows": [
+          ["ID ổn định (`todo.id`)", "React khớp đúng phần tử cũ, giữ đúng state nội bộ", "Luôn ưu tiên dùng"],
+          ["`index` của mảng", "Ghép nhầm state khi danh sách thay đổi thứ tự hoặc xóa đầu/giữa", "Chỉ dùng cho danh sách hoàn toàn tĩnh"],
+          ["`Math.random()` / `Date.now()`", "Key đổi mỗi render → hủy và dựng lại DOM liên tục, mất state", "Tuyệt đối tránh"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Dùng ID ổn định làm key khi render danh sách",
         "code": "<ul>\n  {todos.map((todo) => (\n    <TodoItem key={todo.id} todo={todo} />\n  ))}\n</ul>"
       },
       "pitfalls": [
-        "Dùng `key={Math.random()}` khiến React hủy và tạo mới toàn bộ DOM + mất sạch state con ở mỗi lần render!"
+        "Tạo `key={crypto.randomUUID()}` ngay bên trong `.map()` lúc render — giống hệt `Math.random()`, khiến React unmount/remount toàn bộ item mỗi lần render! Phải tạo ID 1 lần lúc tạo dữ liệu mới.",
+        "Đánh đồng `component re-render` với `Real DOM bị vẽ lại hết`."
       ]
     },
     {
       "id": "react-note-core-hooks",
       "topicId": "core-hooks",
-      "title": "Làm chủ `useEffect`, `useRef` & Rules of Hooks",
-      "summary": "**`useEffect`** dùng để đồng bộ component với **hệ thống bên ngoài React** (fetch API, event listener, timer, WebSocket). **`useRef`** giữ một hộp mutable `.current` tồn tại xuyên suốt các lần render mà **không kích hoạt re-render** khi thay đổi (rất hợp cho DOM node hoặc `timerId`).",
-      "keyPoints": [
-        "Dependency array của `useEffect`: không truyền → chạy sau mọi render; `[]` → chạy 1 lần sau mount; `[a, b]` → chạy sau mount và mỗi khi `a` hoặc `b` đổi.",
-        "**Cleanup function** (`return () => ...`) chạy trước khi effect chạy lại lần kế tiếp VÀ khi component unmount — bắt buộc dùng để `clearTimeout`, `removeEventListener`, hoặc `abort()` fetch.",
-        "**Rules of Hooks**: Chỉ gọi Hook ở **top-level** (không đặt trong `if`, `for`, hàm lồng nhau) vì React dựa vào **thứ tự gọi cố định** của Hooks để ánh xạ đúng state."
+      "title": "Core Hooks: useEffect, Stale Closure, useRef & Rules of Hooks",
+      "summary": "**`useEffect`** dùng để đồng bộ component với **hệ thống bên ngoài React** (fetch API, timer, event listener, WebSocket). **`useRef`** giữ một hộp mutable `.current` tồn tại qua mọi lần render mà **không gây re-render**. Nắm vững 2 Hook này cùng **Rules of Hooks** sẽ giúp bạn xử lý mượt các bài toán thực tế và câu hỏi bẫy.",
+      "sections": [
+        {
+          "heading": "1. Side Effect là gì và tại sao cần useEffect?",
+          "content": "Trong React, thân hàm component phải **thuần (pure)**: cùng props và state đầu vào thì trả về cùng JSX, không gây tác dụng phụ lúc đang render (như gọi API, sửa `document.title`, hay đặt `setInterval`).\n\nMọi tương tác với **hệ thống bên ngoài React** được gọi là **Side Effect** (gọi HTTP API, đăng ký `window.addEventListener`, chạy `setTimeout`/`setInterval`, mở WebSocket, thao tác thư viện biểu đồ ngoài). **`useEffect`** là nơi an toàn để chạy các tác vụ đó **sau khi** React đã cập nhật DOM và trình duyệt đã vẽ giao diện lên màn hình."
+        },
+        {
+          "heading": "2. 3 dạng Dependency Array & Cleanup Function của useEffect",
+          "content": "Tham số thứ 2 của `useEffect(setup, deps)` là **dependency array (mảng phụ thuộc)** quyết định khi nào effect chạy lại:\n1. **Không truyền mảng phụ thuộc** (`useEffect(() => { ... })`): chạy lại sau **mọi lần render** (rất hiếm dùng, dễ gây chậm hoặc vòng lặp vô hạn nếu gọi `setState` bên trong).\n2. **Mảng rỗng `[]`** (`useEffect(() => { ... }, [])`): chạy **1 lần duy nhất** sau khi component mount lên màn hình (lưu ý ở Dev có `<StrictMode>` sẽ chạy 2 lần để kiểm tra cleanup).\n3. **Có giá trị `[a, b]`**: chạy sau lần mount đầu tiên **và** mỗi khi `a` hoặc `b` thay đổi (so sánh bằng `Object.is`).\n\n**Cleanup Function (`return () => { ... }`):** Là hàm tùy chọn trả về từ `useEffect`. React gọi hàm cleanup vào **2 thời điểm**: (a) **ngay trước khi effect chạy lại** ở lần dependency đổi tiếp theo, và (b) **khi component bị unmount (gỡ khỏi DOM)**. Dùng để dọn dẹp: `clearInterval`, `removeEventListener`, ngắt WebSocket, hoặc `controller.abort()` hủy request fetch cũ."
+        },
+        {
+          "heading": "3. Stale Closure là gì và cách khắc phục?",
+          "content": "**Là gì?** Trong JavaScript, một hàm (closure) ghi nhớ các biến xung quanh tại thời điểm nó được tạo ra. **Stale Closure (Closure bị cũ)** xảy ra khi callback trong `useEffect(..., [])` chụp lại giá trị `count = 0` của lần render đầu tiên và **đọc mãi số `0`** dù state thật đã thay đổi.\n\n**Ví dụ kinh điển:** Viết `setInterval(() => setCount(count + 1), 1000)` trong `useEffect(..., [])` → đồng hồ chỉ nhảy từ `0` lên `1` rồi đứng im mãi!\n\n**Cách sửa:** (1) Đưa đầy đủ biến đã dùng vào dependency array (nghe theo cảnh báo ESLint `react-hooks/exhaustive-deps`); hoặc (2) dùng **Functional Updater** `setCount((prev) => prev + 1)` để không phải đọc biến `count` từ closure cũ nữa.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Tránh Stale Closure trong setInterval và dọn dẹp bằng cleanup",
+            "code": "useEffect(() => {\n  const id = setInterval(() => {\n    // ĐÚNG: luôn lấy giá trị mới nhất, không cần đưa seconds vào deps\n    setSeconds((prev) => prev + 1);\n  }, 1000);\n\n  // Cleanup: hủy interval khi component unmount\n  return () => clearInterval(id);\n}, []);"
+          }
+        },
+        {
+          "heading": "4. useRef — DOM Ref vs Mutable Value không gây re-render",
+          "content": "**Là gì?** `useRef(initialValue)` trả về một object cố định duy nhất dạng `{ current: initialValue }` tồn tại xuyên suốt vòng đời component.\n\n**Khác gì `useState` và biến `let` thường?**\n- Biến `let count = 0` khai báo trong thân component sẽ **bị reset về `0`** mỗi lần component re-render.\n- **`useState`** giữ được giá trị qua các lần render và **kích hoạt re-render** khi cập nhật (dùng cho dữ liệu hiển thị trên UI).\n- **`useRef`** giữ được giá trị qua các lần render nhưng gán `ref.current = x` **KHÔNG kích hoạt re-render**.\n\n**2 trường hợp sử dụng chính:**\n1. **DOM Ref (trỏ tới phần tử HTML thật):** Gắn `<input ref={inputRef} />` rồi gọi `inputRef.current?.focus()` hoặc `element.scrollIntoView()`.\n2. **Mutable Value (biến tạm bền vững):** Lưu `timerId` của `setTimeout`, cờ `isFirstRender`, hoặc giá trị prop ở lần render trước.\n\n**Lưu ý:** Không đọc hoặc ghi `ref.current` trực tiếp trong lúc render JSX — hãy thao tác trong event handler hoặc `useEffect`."
+        },
+        {
+          "heading": "5. Rules of Hooks — Tại sao cấm gọi Hook trong if / for?",
+          "content": "React quy định 2 luật bắt buộc (**Rules of Hooks**):\n1. **Chỉ gọi Hook ở top-level** của component (tuyệt đối không đặt bên trong `if`, `for`, `while`, câu lệnh `return` sớm phía trước, hay hàm callback lồng nhau).\n2. **Chỉ gọi Hook từ React Function Component hoặc Custom Hook** (không gọi trong hàm JS thuần bình thường).\n\n**Tại sao phải nghiêm ngặt vậy?** Bên dưới, React không lưu state theo tên biến (`name`, `age`) mà lưu trong một **danh sách liên kết (array/linked list) dựa đúng vào thứ tự gọi Hook** ở mỗi lần render:\n- Lần 1: Hook #1 = `name`, Hook #2 = `age`, Hook #3 = `effect`.\n- Nếu bạn bọc Hook #2 trong `if (showAge)` và lần 2 `showAge === false`, React gọi Hook #1 rồi nhảy thẳng tới `effect` nhưng lại tưởng nó là Hook #2 (`age`) → **toàn bộ state bị lệch chéo nhau và crash app!**"
+        }
       ],
+      "keyPoints": [
+        "`useEffect` đồng bộ component với hệ thống ngoài; nhớ 3 dạng dependency array (bỏ trống / `[]` / `[a, b]`) và luôn viết **cleanup function** cho listener/timer/fetch.",
+        "Tránh **Stale Closure** bằng cách khai báo đủ dependency hoặc dùng **Functional Updater** (`prev => prev + 1`).",
+        "**`useRef`** giữ giá trị `.current` xuyên suốt render mà **không gây re-render** (dùng cho DOM node hoặc `timerId`).",
+        "**Rules of Hooks**: chỉ gọi Hook ở top-level vì React ánh xạ state theo **thứ tự gọi cố định**."
+      ],
+      "comparisonTable": {
+        "headers": ["Cơ chế lưu trữ", "Giữ giá trị qua re-render?", "Kích hoạt re-render khi đổi?", "Dùng khi nào?"],
+        "rows": [
+          ["Biến `let` trong component", "Không (reset mỗi render)", "Không", "Tính toán tạm thời chỉ dùng trong 1 lần render"],
+          ["`useState`", "Có", "Có", "Dữ liệu ảnh hưởng trực tiếp đến giao diện UI"],
+          ["`useRef`", "Có", "Không", "Tham chiếu DOM node, lưu `timerId`, giá trị nội bộ"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Fetch dữ liệu an toàn chống Race Condition với AbortController",
         "code": "useEffect(() => {\n  const controller = new AbortController();\n  fetch(`/api/users/${userId}`, { signal: controller.signal })\n    .then((res) => res.json())\n    .then((data) => setUser(data))\n    .catch((err) => {\n      if (err.name !== \"AbortError\") setError(err.message);\n    });\n  return () => controller.abort();\n}, [userId]);"
       },
       "pitfalls": [
-        "Bỏ sót dependency trong `useEffect` dẫn đến **Stale Closure** (effect đọc mãi giá trị state cũ).",
-        "Lạm dụng `useEffect` để tính toán dữ liệu thuần hoặc xử lý sự kiện click (đọc bài \"You Might Not Need an Effect\" của React Docs)."
+        "Bỏ sót dependency trong `useEffect` hoặc lạm dụng `eslint-disable-next-line react-hooks/exhaustive-deps` dẫn đến **Stale Closure**.",
+        "Dùng `useEffect` để tính toán dữ liệu dẫn xuất hoặc xử lý sự kiện click (nên tính thẳng khi render hoặc đặt trong event handler).",
+        "Gọi `setState` bên trong `useEffect` không có dependency array → tạo vòng lặp vô hạn (infinite re-render loop)!"
       ]
     },
     {
       "id": "react-note-performance",
       "topicId": "performance-memo",
-      "title": "Tối ưu hiệu năng: `React.memo`, `useMemo`, `useCallback` & Code Splitting",
-      "summary": "Trong JavaScript, mỗi lần component re-render, mọi object `{}` và arrow function `() => {}` tạo mới bên trong đều có **địa chỉ tham chiếu mới**. `useMemo`, `useCallback` và `React.memo` giúp giữ ổn định giá trị/tham chiếu giữa các lần render khi thực sự có điểm nghẽn hiệu năng.",
+      "title": "Tối ưu hiệu năng: React.memo, useMemo, useCallback & Code Splitting",
+      "summary": "Trong JavaScript, mỗi lần component re-render, mọi object `{}`, array `[]` và hàm `() => {}` khai báo bên trong đều mang **địa chỉ tham chiếu mới**. **`React.memo`**, **`useMemo`**, **`useCallback`** giúp giữ ổn định kết quả/tham chiếu, còn **Code Splitting (`React.lazy` + `Suspense`)** giúp giảm dung lượng tải trang ban đầu.",
+      "sections": [
+        {
+          "heading": "1. Gốc rễ vấn đề: So sánh tham chiếu (Reference Equality) khi Re-render",
+          "content": "Trong JavaScript, hai kiểu dữ liệu nguyên thủy giống nhau thì bằng nhau (`1 === 1` là `true`), nhưng hai object hay hai hàm tạo riêng thì **luôn khác nhau về địa chỉ ô nhớ** (`{} === {}` là `false`, `(() => {}) === (() => {})` là `false`).\n\nVì thế mỗi khi component cha re-render, bất kỳ biến `const options = { sort: 'asc' }` hay hàm `const handleClick = () => ...` nào nằm bên trong cha đều được **tạo lại với địa chỉ mới**. Khi truyền xuống component con hoặc đưa vào dependency array của `useEffect`, React thấy địa chỉ khác cũ nên coi như \"prop đã thay đổi\"."
+        },
+        {
+          "heading": "2. Phân biệt React.memo, useMemo và useCallback",
+          "content": "- **`React.memo(Component)`:** Là **Higher-Order Component (HOC)** bọc bên ngoài component con. Mỗi khi cha re-render, React so sánh nông (shallow compare bằng `Object.is`) từng prop cũ và mới; nếu **tất cả props giống nhau**, React bỏ qua không gọi lại component con.\n- **`useMemo(() => compute(a), [a])`:** **Cache giá trị kết quả** của một phép tính tốn kém (như lọc/sắp xếp 5.000 dòng dữ liệu) hoặc giữ ổn định tham chiếu của một object/array prop. Chỉ tính lại khi `a` đổi.\n- **`useCallback(fn, [deps])`:** **Cache chính tham chiếu của hàm `fn`** (thực chất tương đương `useMemo(() => fn, [deps])`), để hàm giữ nguyên địa chỉ ô nhớ giữa các lần render khi `deps` không đổi.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Kết hợp React.memo và useCallback đúng cách",
+            "code": "// 1. Component con PHẢI bọc React.memo thì useCallback mới có tác dụng\nconst ExpensiveRow = React.memo(function ExpensiveRow({ onSelect }: { onSelect: (id: string) => void }) {\n  return <button onClick={() => onSelect(\"1\")}>Chọn</button>;\n});\n\n// 2. Component cha giữ ổn định tham chiếu hàm onSelect\nfunction ParentList() {\n  const [search, setSearch] = useState(\"\");\n  const handleSelect = useCallback((id: string) => {\n    console.log(\"Selected:\", id);\n  }, []);\n\n  return (\n    <>\n      <input value={search} onChange={(e) => setSearch(e.target.value)} />\n      <ExpensiveRow onSelect={handleSelect} />\n    </>\n  );\n}"
+          }
+        },
+        {
+          "heading": "3. Khi nào KHÔNG nên Memoize? (Tránh tối ưu sớm)",
+          "content": "Memoization **không miễn phí** — nó tốn thêm bộ nhớ RAM lưu giá trị cũ và tốn thời gian CPU so sánh dependency ở mỗi lần render. Những tình huống **không nên** bọc bừa:\n1. **Phép tính quá nhẹ** (cộng trừ số, nối chuỗi ngắn, lọc mảng 10 phần tử).\n2. **Bọc `useCallback` nhưng truyền vào thẻ HTML thường (`<button>`) hoặc component con KHÔNG bọc `React.memo`:** Hoàn toàn vô tác dụng vì con vẫn re-render theo cha!\n3. **Component con bọc `React.memo` nhưng nhận object/arrow inline:** Ví dụ `<Child style={{ color: 'red' }} />` phá vỡ `React.memo` vì `{ color: 'red' }` luôn tạo địa chỉ mới mỗi render.\n4. **Ưu tiên mẹo kiến trúc trước:** Đẩy state xuống component con nhỏ nhất cần nó (state colocation) hoặc truyền phần giao diện nặng qua prop `children`. Chỉ gắn memo sau khi đã đo thực tế bằng **React DevTools Profiler**."
+        },
+        {
+          "heading": "4. Code Splitting với React.lazy & Suspense",
+          "content": "**Vấn đề:** Khi ứng dụng lớn lên, công cụ build gom toàn bộ mã nguồn vào 1 file JS duy nhất (bundle nặng vài MB). Người dùng vừa vào trang Đăng nhập vẫn phải tải cả code của trang Quản trị (Admin) và thư viện biểu đồ nặng → **First Load chậm**.\n\n**Giải pháp (Code Splitting — Tách mã):** Tách bundle thành nhiều file nhỏ (**chunk**) và chỉ tải khi người dùng thực sự mở đến màn hình đó:\n- **`React.lazy(() => import('./AdminPage'))`**: báo cho bundler (Vite/Webpack) tách `AdminPage` ra thành chunk riêng và chỉ tải bằng dynamic import lúc cần render.\n- **`<Suspense fallback={<Spinner />}>`**: bọc quanh component lazy để hiển thị giao diện chờ (loading) trong lúc trình duyệt đang tải file chunk từ mạng.\n- **Lưu ý thực chiến:** Nên bọc thêm `<ErrorBoundary>` bên ngoài `<Suspense>` để hiện thông báo thân thiện nếu người dùng rớt mạng khiến chunk không tải được.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Tách bundle theo route bằng React.lazy và Suspense",
+            "code": "import { lazy, Suspense } from \"react\";\n\nconst AdminDashboard = lazy(() => import(\"./pages/AdminDashboard\"));\n\nexport function AppRoutes() {\n  return (\n    <Suspense fallback={<p>Đang tải trang quản trị...</p>}>\n      <AdminDashboard />\n    </Suspense>\n  );\n}"
+          }
+        }
+      ],
       "keyPoints": [
-        "**`useMemo(() => compute(a), [a])`**: cache **kết quả** của phép tính nặng.",
-        "**`useCallback(fn, [deps])`**: cache **tham chiếu hàm** (tương đương `useMemo(() => fn, [deps])`), hữu ích khi truyền callback xuống component con đã bọc `React.memo` hoặc đưa vào dependency của `useEffect`.",
-        "**`React.memo(Component)`**: bỏ qua re-render component con nếu toàn bộ props so sánh nông (shallow equal) không đổi.",
-        "**Code Splitting** (`React.lazy` + `<Suspense>`) tách bundle theo route/màn hình nặng để giảm thời gian tải trang ban đầu."
+        "**`useMemo`** cache **kết quả tính toán**; **`useCallback`** cache **tham chiếu hàm**; **`React.memo`** bỏ qua re-render component con nếu props shallow equal không đổi.",
+        "`useCallback` chỉ có ý nghĩa khi truyền xuống component con **đã bọc `React.memo`** hoặc đưa vào dependency của `useEffect`.",
+        "Luôn ưu tiên **state colocation** và đo bằng **React DevTools Profiler** trước khi vội thêm memoization.",
+        "**Code Splitting** (`React.lazy` + `<Suspense>`) tách chunk theo route/màn hình nặng để tăng tốc tải trang ban đầu."
       ],
       "comparisonTable": {
         "headers": ["Công cụ", "Cache cái gì?", "Dùng khi nào?"],
         "rows": [
           ["`useMemo`", "Giá trị trả về của hàm tính toán", "Lọc/sắp xếp danh sách lớn, hoặc giữ ổn định object prop"],
           ["`useCallback`", "Chính tham chiếu hàm (function reference)", "Truyền callback cho component con bọc `React.memo`"],
-          ["`React.memo`", "Kết quả render của Component", "Component con render nặng, nhận props ít thay đổi"]
+          ["`React.memo`", "Kết quả render của Component", "Component con render nặng, nhận props ít thay đổi"],
+          ["`React.lazy` + `Suspense`", "Không cache state — tách file JS bundle", "Route hiếm mở, biểu đồ/editor nặng làm chậm First Load"]
         ]
       },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Kết hợp useMemo cho bộ lọc danh sách lớn",
         "code": "const filteredUsers = useMemo(\n  () => users.filter((u) => u.name.toLowerCase().includes(query.toLowerCase())),\n  [users, query]\n);"
       },
       "pitfalls": [
         "Bọc `useCallback` cho hàm rồi truyền vào component con KHÔNG bọc `React.memo` → hoàn toàn vô ích vì con vẫn re-render khi cha re-render!",
-        "Lạm dụng memoization khắp nơi khi chưa đo hiệu năng (React DevTools Profiler) làm code rối và tốn thêm bộ nhớ so sánh dependency."
+        "Truyền `style={{ margin: 8 }}` hoặc `onClick={() => doSomething()}` inline vào component đã bọc `React.memo` khiến cơ chế memo mất tác dụng."
       ]
     },
     {
       "id": "react-note-state-context",
       "topicId": "state-context-patterns",
-      "title": "Quản lý State: Lifting State Up, Context API & `useReducer`",
-      "summary": "Bắt đầu với state cục bộ (`useState`) ở gần nơi sử dụng nhất; khi 2 component anh em cần chia sẻ dữ liệu thì đưa lên cha chung gần nhất (**Lifting State Up**). Khi cần truyền dữ liệu xuyên nhiều tầng (Theme, Current User, Locale) tránh **Prop Drilling**, ta dùng **Context API** (hoặc thư viện như Zustand / Redux Toolkit / TanStack Query cho server state).",
-      "keyPoints": [
-        "**Context API** không phải là công cụ tối ưu hiệu năng: khi giá trị `Provider value` thay đổi, **mọi component gọi `useContext`** đó đều re-render.",
-        "Nên tách **Server State** (cache API, loading, retry, invalidation — dùng TanStack Query / SWR) khỏi **Client UI State** (`useState`, Context, Zustand).",
-        "`useReducer` rất sạch khi nhiều state chuyển đổi liên kết nhau theo các action rõ ràng."
+      "title": "Quản lý State: Lifting State Up, Context API, useReducer, Redux/Zustand & Race Condition",
+      "summary": "Từ state cục bộ (`useState`) đến chia sẻ dữ liệu xuyên nhiều tầng (**Lifting State Up**, **Context API**), quản lý chuyển đổi phức tạp (**`useReducer`**), các thư viện hiện đại (**Zustand**, **Redux Toolkit**, **TanStack Query**) và cách chặn **Race Condition** khi gọi API.",
+      "sections": [
+        {
+          "heading": "1. State cục bộ, Lifting State Up & Prop Drilling",
+          "content": "- **Nguyên tắc đầu tiên (Colocation):** Đặt state bằng `useState` ngay tại component thấp nhất thực sự cần nó.\n- **Lifting State Up (Đẩy state lên cha chung):** Khi 2 component anh em cần đồng bộ dữ liệu (ví dụ ô tìm kiếm `<SearchBar />` và danh sách `<ProductList />`), ta chuyển state lên component cha chung gần nhất rồi truyền giá trị + hàm cập nhật xuống cả 2 qua props.\n- **Prop Drilling (Khoan props qua nhiều tầng):** Xảy ra khi dữ liệu ở component cấp 1 cần dùng ở component cấp 5, buộc các component cấp 2, 3, 4 ở giữa phải nhận rồi truyền tiếp dù bản thân chúng không hề dùng tới dữ liệu đó → code rối và khó bảo trì."
+        },
+        {
+          "heading": "2. Context API là gì và nhược điểm hiệu năng cần lưu ý?",
+          "content": "**Là gì?** **Context API** (gồm `createContext`, `<Context.Provider value={...}>` và `useContext`) tạo một kênh truyền dữ liệu thẳng từ component tổ tiên xuống bất kỳ hậu duệ nào bên dưới mà không cần chuyền props qua các tầng trung gian.\n\n**Nhược điểm hiệu năng:** Context API **không phải công cụ tối ưu render** (không có selector). Mỗi khi giá trị `value` ở Provider thay đổi, **tất cả component nào đang gọi `useContext` đó đều bị re-render** — kể cả component chỉ cần dùng 1 field nhỏ không liên quan!\n\n**Cách khắc phục:**\n1. Bọc object `value` trong `useMemo` để Provider cha re-render không vô tình tạo object mới.\n2. Tách thành các Context nhỏ theo tần suất thay đổi (ví dụ tách `AuthStateContext` và `AuthActionsContext`).\n3. Chỉ dùng Context cho dữ liệu **ít thay đổi** (Theme Dark/Light, ngôn ngữ, thông tin User đang đăng nhập)."
+        },
+        {
+          "heading": "3. useReducer — Quản lý các trạng thái chuyển đổi phức tạp",
+          "content": "**Là gì?** `useReducer(reducer, initialState)` là cách quản lý state thay thế `useState` theo mô hình **State + Action → Pure Reducer Function**: component gọi `dispatch({ type: 'ADD_ITEM', item })`, còn hàm `reducer(state, action)` tập trung mọi luật tính ra state mới.\n\n**Tại sao nên dùng?** Khi một màn hình có nhiều biến `useState` phụ thuộc chặt nhau (như giỏ hàng hoặc luồng gọi API gồm `isLoading`, `error`, `data`), dùng riêng lẻ dễ sinh ra **trạng thái vô lý** (vừa `isLoading: true` vừa `error: 'Lỗi'`). Gom vào `useReducer` giúp chuyển trạng thái rõ ràng, chặt chẽ và rất dễ viết unit test cho hàm reducer thuần.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Dùng useReducer để tránh các trạng thái tải dữ liệu mâu thuẫn",
+            "code": "type State = { status: \"idle\" | \"loading\" | \"success\" | \"error\"; error?: string };\ntype Action = { type: \"FETCH\" } | { type: \"SUCCESS\" } | { type: \"FAIL\"; error: string };\n\nfunction fetchReducer(state: State, action: Action): State {\n  switch (action.type) {\n    case \"FETCH\":\n      return { status: \"loading\" };\n    case \"SUCCESS\":\n      return { status: \"success\" };\n    case \"FAIL\":\n      return { status: \"error\", error: action.error };\n  }\n}"
+          }
+        },
+        {
+          "heading": "4. Khi nào chọn Context API, Zustand, Redux Toolkit hay TanStack Query?",
+          "content": "- **Context API (có sẵn trong React):** Phù hợp dữ liệu toàn cục **ít thay đổi** (Theme, Locale, Auth user). Không cần cài thêm thư viện.\n- **Zustand (Thư viện Client State gọn nhẹ):** Rất ít code boilerplate, không cần bọc Provider. Điểm ăn tiền là hỗ trợ **selector** (`useStore(s => s.count)`) → chỉ component dùng đúng field `count` mới re-render khi `count` đổi.\n- **Redux Toolkit (RTK — Chuẩn cho dự án rất lớn):** Quản lý Client State theo kiến trúc nghiêm ngặt (Store, Slice, Action, Middleware), có công cụ DevTools time-travel debug cực mạnh. Phù hợp đội ngũ đông, nghiệp vụ client cực kỳ phức tạp nhưng nhiều cấu trúc hơn Zustand.\n- **TanStack Query (React Query) / SWR:** Chuyên trị **Server State** (dữ liệu lấy từ API backend). Tự động lo caching, gộp request trùng, background refetch, loading/error, retry và chống race condition theo cơ chế **stale-while-revalidate**."
+        },
+        {
+          "heading": "5. Race Condition khi fetch dữ liệu trong useEffect",
+          "content": "**Là gì?** Xảy ra khi user bấm chuyển nhanh từ Tab A sang Tab B: Request A gửi trước nhưng mạng chậm nên **trả về sau** Request B → kết quả của Tab A **ghi đè lên màn hình Tab B**!\n\n**Cách khắc phục:** Trong cleanup function của `useEffect`, gọi **`controller.abort()`** (dùng `AbortController`) hoặc bật cờ **`let ignore = true`** để hủy/bỏ qua kết quả của request cũ mỗi khi tham số `userId` hoặc tab thay đổi."
+        }
       ],
+      "keyPoints": [
+        "Thứ tự chọn công cụ state: `useState` cục bộ → **Lifting State Up** → **Composition (`children`)** → **Context API** (dữ liệu ít đổi) → **Zustand / Redux Toolkit** (client state phức tạp có selector).",
+        "**Context API** khiến **mọi consumer re-render** khi `Provider value` đổi — luôn bọc `value` bằng `useMemo` và tách nhỏ Context.",
+        "**`useReducer`** rất sạch khi nhiều biến state chuyển đổi gắn chặt nhau theo action rõ ràng.",
+        "Luôn dùng **`AbortController`** (hoặc cờ `ignore`) trong cleanup của `useEffect` để chặn **Race Condition**; ưu tiên **TanStack Query** cho Server State."
+      ],
+      "comparisonTable": {
+        "headers": ["Công cụ", "Loại dữ liệu phù hợp", "Cơ chế chống re-render thừa", "Điểm nổi bật"],
+        "rows": [
+          ["Context API", "Client State ít đổi (Theme, Locale, Auth)", "Không có selector (tách nhỏ Context)", "Có sẵn trong React, zero dependency"],
+          ["Zustand", "Client State vừa–lớn đổi thường xuyên", "Có selector (`s => s.field`)", "Rất gọn nhẹ, không cần bọc Provider"],
+          ["Redux Toolkit", "Client State cực phức tạp, team lớn", "Có selector (`useSelector`)", "Quy chuẩn chặt chẽ, middleware, DevTools mạnh"],
+          ["TanStack Query", "Server State (cache API từ backend)", "Theo dõi từng query key riêng", "Tự caching, retry, background refetch, chống race"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Tránh tạo object value mới vô tình trong Context Provider",
         "code": "const authValue = useMemo(() => ({ user, login, logout }), [user, login, logout]);\nreturn <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>;"
       },
       "pitfalls": [
-        "Nhồi toàn bộ state ứng dụng (cả biến gõ ô input đổi liên tục) vào 1 Context chung ở root → mỗi lần gõ 1 ký tự làm cả ứng dụng re-render!"
+        "Nhồi toàn bộ state ứng dụng (cả biến gõ ô input đổi liên tục) vào 1 Context chung ở root → mỗi lần gõ 1 ký tự làm cả ứng dụng re-render!",
+        "Tự viết `useEffect` + `useState` để fetch và cache hàng chục API mà quên cleanup → rất dễ bị Race Condition và lặp code."
       ]
     },
     {
       "id": "react-note-jsx-conditional-lists",
       "topicId": "components-props-state",
-      "title": "JSX, Fragment, Conditional Rendering & Composition với `children`",
-      "summary": "**JSX** là cú pháp mở rộng cho phép viết giao diện giống HTML ngay trong JS/TS (được biên dịch thành lời gọi `React.createElement` / `jsx()`). Nắm chắc quy tắc JSX, Fragment, Conditional Rendering và prop **`children`** giúp viết component gọn sạch và tái sử dụng cao.",
-      "keyPoints": [
-        "Mỗi component phải trả về **1 phần tử gốc duy nhất** — dùng **Fragment (`<>...</>`)** để bọc nhiều thẻ mà không tạo thêm `<div>` thừa trong DOM.",
-        "**Conditional Rendering**: dùng toán tử 3 ngôi (`cond ? <A /> : <B />`) hoặc `&&`. Cẩn thận bẫy `{items.length && <List />}`: khi `items.length === 0`, React sẽ **in số `0` ra màn hình**! Luôn viết `items.length > 0 && <List />`.",
-        "**Prop `children`** cho phép lồng JSX tùy ý vào trong một component khung (Card, Modal, Layout) theo tư duy **Composition**.",
-        "**Lazy Initial State**: `useState(() => JSON.parse(localStorage.getItem('k') ?? '{}'))` chỉ chạy hàm khởi tạo nặng **1 lần duy nhất lúc mount** thay vì chạy lại ở mọi lần re-render."
+      "title": "JSX, Fragment, Conditional Rendering, Composition (children) & Lazy State",
+      "summary": "**JSX** là cú pháp viết giao diện giống HTML ngay trong file JS/TS. Hiểu rõ cách JSX được biên dịch, dùng **Fragment**, tránh bẫy số `0` khi **Conditional Rendering**, tận dụng prop **`children`** và **Lazy Initial State** giúp code gọn sạch và tránh bug ngớ ngẩn.",
+      "sections": [
+        {
+          "heading": "1. JSX là gì và quy tắc bắt buộc cần nhớ",
+          "content": "**Là gì?** **JSX (JavaScript XML)** là cú pháp mở rộng cho phép bạn viết thẻ giao diện giống HTML ngay trong mã JavaScript/TypeScript. **Trình duyệt không hiểu trực tiếp JSX** — công cụ build (Vite, Babel, SWC) sẽ biên dịch JSX thành các lời gọi hàm JS thuần (ví dụ `jsx(\"h1\", { children: \"Xin chào\" })`) tạo ra **React Element**.\n\n**4 quy tắc JSX hay gặp trong phỏng vấn:**\n1. Luôn dùng **`className`** thay cho `class`, **`htmlFor`** thay cho `for` (vì `class` và `for` là từ khóa dành riêng của JS).\n2. Thuộc tính sự kiện và CSS viết theo **camelCase**: `onClick`, `onChange`, `backgroundColor`.\n3. **Mọi thẻ đều phải được đóng** kể cả thẻ đơn (`<img />`, `<input />`, `<br />`).\n4. Chèn biểu thức JS (biến, phép toán, `.map()`, toán tử 3 ngôi) bên trong cặp dấu ngoặc nhọn **`{ ... }`** (không đặt câu lệnh `if`/`for` trực tiếp bên trong `{}`). "
+        },
+        {
+          "heading": "2. React Fragment (<>...</> vs <Fragment key={...}>)",
+          "content": "**Tại sao cần?** Một hàm component chỉ có thể trả về **1 phần tử gốc (root element) duy nhất** (vì hàm JS chỉ return được 1 giá trị). Nếu bạn bọc nhiều thẻ ngang hàng bằng `<div>`, DOM sẽ bị đội thêm hàng loạt thẻ `<div>` rác làm **hỏng bố cục Flexbox/Grid** hoặc cấu trúc hợp lệ của thẻ `<table>` (`<tr>` không được nằm trong `<div>`!).\n\n**Giải pháp:** Dùng **Fragment (`<>...</>`)** để nhóm nhiều phần tử mà **không sinh ra bất kỳ thẻ DOM nào**.\n- Cú pháp ngắn `<>...</>`: dùng bình thường.\n- Cú pháp đầy đủ `<Fragment key={item.id}>...</Fragment>`: **bắt buộc** dùng khi cần truyền **`key`** bên trong vòng lặp `.map()`."
+        },
+        {
+          "heading": "3. Conditional Rendering & Bẫy kinh điển in nhầm số 0",
+          "content": "3 cách hiển thị có điều kiện phổ biến:\n1. **Early return bằng `if`:** Thoát sớm với UI loading/error giúp code phẳng, dễ đọc.\n2. **Toán tử 3 ngôi (`cond ? <A /> : <B />`):** Dùng khi có rõ 2 nhánh hiển thị khác nhau.\n3. **Toán tử logic `&&` (`cond && <A />`):** Dùng khi chỉ muốn hiện hoặc ẩn 1 phần tử.\n\n**Bẫy số 0 cực kỳ nguy hiểm:** React ẩn đi `false`, `null`, `undefined`, và `\"\"`, nhưng **lại in thẳng số `0` ra màn hình!** Khi viết `{items.length && <List />}`, nếu mảng rỗng (`items.length === 0`), JS trả về số `0` → giao diện hiện một chữ số `0` lơ lửng!\n- **Cách sửa:** Luôn ép vế trái thành **boolean rõ ràng**: `{items.length > 0 && <List />}` hoặc `Boolean(count) && <Badge />`."
+        },
+        {
+          "heading": "4. Component Composition với prop children (và named slots)",
+          "content": "**Là gì?** **`children`** là prop đặc biệt của React chứa toàn bộ JSX nằm giữa cặp thẻ mở và đóng của một component (ví dụ `<Card><UserInfo /></Card>`). Ngoài `children`, bạn cũng có thể truyền JSX qua các prop đặt tên như `<Layout header={<Header />} sidebar={<Sidebar />} />` (gọi là pattern **slots**).\n\n**Tại sao rất mạnh?**\n1. **Giảm Prop Drilling:** `<Modal>` hay `<Card>` chỉ làm nhiệm vụ khung viền/bố cục, không cần nhận và truyền tiếp hàng chục prop của nội dung bên trong.\n2. **Tối ưu hiệu năng miễn phí:** Nếu `<ScrollBox>` có state `scrollY` đổi liên tục nhưng nhận `<HeavyPage />` qua `children`, thì `<HeavyPage />` **không bị re-render** khi `scrollY` thay đổi vì nó được tạo ở component cha phía trên!"
+        },
+        {
+          "heading": "5. Lazy Initial State trong useState",
+          "content": "**Vấn đề:** Nếu viết `useState(loadFromLocalStorage())`, dấu ngoặc `()` khiến hàm `loadFromLocalStorage()` **bị gọi lại ở MỌI lần re-render**, dù React chỉ dùng kết quả của nó đúng 1 lần lúc mount!\n\n**Giải pháp (Lazy Initializer):** Truyền một **arrow function** không gọi ngay: `useState(() => loadFromLocalStorage())`. React sẽ chỉ chạy hàm đó **đúng 1 lần duy nhất lúc mount**. Rất hữu ích khi đọc & `JSON.parse` từ `localStorage` hoặc tạo mảng lớn ban đầu."
+        }
       ],
+      "keyPoints": [
+        "**JSX** biên dịch thành lời gọi JS tạo React Element; nhớ dùng `className`, `htmlFor` và đóng mọi thẻ.",
+        "Dùng **Fragment (`<>...</>`)** để tránh thêm `<div>` thừa; dùng `<Fragment key={id}>` khi cần truyền `key` trong `.map()`.",
+        "Luôn viết **`items.length > 0 && <List />`** để tránh React **in thẳng số `0`** ra giao diện.",
+        "Tận dụng **`children`** để thiết kế component linh hoạt và **Lazy Initial State** (`useState(() => init())`) cho giá trị khởi tạo nặng."
+      ],
+      "comparisonTable": {
+        "headers": ["Giá trị trả về trong JSX", "React hiển thị gì lên màn hình?"],
+        "rows": [
+          ["`false`, `null`, `undefined`, `\"\"`", "Không hiển thị gì (bị ẩn hoàn toàn)"],
+          ["`0` hoặc `NaN`", "Hiển thị nguyên văn ký tự `0` hoặc `NaN` (bẫy hay gặp!)"],
+          ["`true`", "Không hiển thị gì"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
-        "title": "Tránh in nhầm số 0 khi Conditional Rendering và dùng Lazy Initial State",
-        "code": "const [saved, setSaved] = useState(() => loadFromStorage());\n\nreturn (\n  <>\n    {items.length > 0 && <ItemList items={items} />}\n  </>\n);"
+        "language": "tsx",
+        "title": "Tránh in nhầm số 0 và dùng Lazy Initial State",
+        "code": "const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem(\"draft\") ?? \"{}\"));\n\nreturn (\n  <>\n    {items.length > 0 ? <ItemList items={items} /> : <p>Chưa có dữ liệu</p>}\n  </>\n);"
       },
       "pitfalls": [
         "Viết `{count && <Badge count={count} />}` khi `count = 0` → màn hình hiển thị chữ số `0` lơ lửng.",
@@ -172,81 +364,182 @@
     {
       "id": "react-note-strictmode-lifecycle",
       "topicId": "rendering-vdom-keys",
-      "title": "Chu trình Component, StrictMode & Quy tắc giữ/reset State",
-      "summary": "React không gắn state vào tên biến mà gắn vào **vị trí của component trong cây UI** (cùng kiểu component + `key`). Hiểu quy tắc này cùng hành vi của **`<StrictMode>`** giúp tránh hàng loạt bug state bị giữ nhầm hoặc bị reset bất ngờ.",
+      "title": "Chu trình Trigger → Render → Commit, StrictMode & Quy tắc giữ/reset State",
+      "summary": "React không gắn state vào tên biến mà gắn vào **vị trí của component trong cây UI** (cùng loại component + cùng `key`). Hiểu rõ chu trình 3 giai đoạn hiển thị và hành vi kiểm tra 2 lần của **`<StrictMode>`** sẽ giúp bạn giải thích đúng gần như mọi bug liên quan đến mất/dính state.",
+      "sections": [
+        {
+          "heading": "1. Chu trình 3 giai đoạn: Trigger → Render → Commit",
+          "content": "Mỗi lần giao diện React cập nhật đều đi qua đúng 3 bước:\n1. **Trigger (Kích hoạt):** Xảy ra khi ứng dụng **mount lần đầu** hoặc khi bạn gọi **`setState`** (của chính component hoặc tổ tiên).\n2. **Render (Tính toán):** React gọi hàm component để tính ra cây **Virtual DOM mới** và so sánh (diffing) với cây cũ. Lưu ý: bước này chỉ tính toán JS, **phải thuần (pure)** và không sửa DOM.\n3. **Commit (Áp dụng):** React chỉ ghi những thay đổi tối thiểu xuống **Real DOM**.\n\nSau khi Commit xong, **trình duyệt mới Paint** (vẽ pixel lên màn hình) cho người dùng thấy."
+        },
+        {
+          "heading": "2. <StrictMode> là gì và tại sao code bị gọi 2 lần lúc Dev?",
+          "content": "**Là gì?** `<StrictMode>` là component bọc chẩn đoán (thường nằm ở `main.tsx`) **chỉ hoạt động ở môi trường Development** và tự động vô hiệu ở bản Production.\n\n**Tại sao chạy 2 lần?** Trong Development, React cố tình:\n- Gọi hàm component **2 lần** để phát hiện component không thuần (ví dụ lỡ mutate biến ngoài hoặc đẩy phần tử vào mảng prop lúc render).\n- Chạy chu trình **`useEffect` setup → cleanup → setup** thêm một lần ngay sau khi mount để phơi bày lỗi **quên viết cleanup function** (gây nhân đôi event listener, rò rỉ timer, hoặc request fetch bị chồng chéo).\n\n**Lưu ý:** Tuyệt đối **không xóa `<StrictMode>`** khi thấy API gọi 2 lần lúc dev! Cách làm đúng là bổ sung cleanup (`AbortController.abort()`, `clearInterval()`)."
+        },
+        {
+          "heading": "3. Quy tắc giữ lại (Preserve) hay xóa sạch (Reset) State",
+          "content": "React quản lý state theo **vị trí của component trong cây UI**, không phải theo tên biến:\n- **Giữ nguyên state (Preserve):** Nếu lần render sau, tại **cùng vị trí đó** vẫn là **cùng loại component** và **cùng `key`** → React giữ nguyên toàn bộ state cũ.\n- **Reset sạch state (Destroy & Remount):** Xảy ra khi component bị gỡ khỏi cây, đổi sang loại component khác (`<div>` → `<section>` hoặc `<FormA />` → `<FormB />`), hoặc **thay đổi giá trị `key`**.\n\n**Ứng dụng thực tế cực gọn:** Khi chuyển giữa trang chat/chỉnh sửa của User A sang User B dùng chung 1 component `<EditProfileForm user={selectedUser} />`, nếu không gắn `key`, dữ liệu đang gõ dở của User A sẽ bị dính sang User B! Chỉ cần thêm **`key={selectedUser.id}`** là React tự reset sạch state mà không cần viết `useEffect` thủ công.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Dùng key để reset sạch state form khi chuyển sang user khác",
+            "code": "<EditProfileForm key={selectedUser.id} user={selectedUser} />"
+          }
+        },
+        {
+          "heading": "4. Bẫy kinh điển: Định nghĩa Component con bên trong thân Component cha",
+          "content": "**Chuyện gì xảy ra?** Nếu bạn viết `function InnerInput() { return <input />; }` **ngay bên trong** hàm `function Parent()`, thì mỗi lần `Parent` re-render, JavaScript tạo ra một hàm `InnerInput` **mới với địa chỉ ô nhớ mới**. React so sánh kiểu component thấy khác cũ → **unmount toàn bộ nhánh DOM cũ** và **mount lại từ đầu** sau mỗi lần đổi state!\n\nHậu quả người dùng thấy ngay: gõ đúng 1 ký tự vào ô input là **con trỏ chuột bị nhảy mất focus** và state con bị reset về 0. **Cách sửa:** Luôn khai báo mọi Component ở **top-level của file (bên ngoài component khác)** và truyền dữ liệu qua props."
+        }
+      ],
       "keyPoints": [
-        "3 giai đoạn hiển thị: **Trigger** (có `setState` hoặc lần mount đầu) → **Render** (React gọi hàm component tính Virtual DOM) → **Commit** (cập nhật tối thiểu lên Real DOM).",
-        "**`<StrictMode>`** (chỉ ở Development): cố tình gọi hàm component và chạy `useEffect` + cleanup **2 lần** để phát hiện sớm component không thuần (impure) hoặc quên viết cleanup function. Bản Production chỉ chạy đúng 1 lần.",
-        "**Giữ vs Reset State**: Cùng vị trí + cùng loại component → React **giữ state**; đổi loại component (`<div>` sang `<section>`) hoặc đổi **`key`** → React hủy nhánh cũ và **reset sạch state**.",
-        "Tuyệt đối **không định nghĩa component con bên trong thân component cha** — mỗi lần cha re-render sẽ tạo một hàm component mới, khiến React unmount/remount con liên tục và mất focus ô input!"
+        "Chu trình React: **Trigger** → **Render** (tính VDOM) → **Commit** (sửa tối thiểu Real DOM) → Browser Paint.",
+        "**`<StrictMode>`** chỉ chạy ở Dev: gọi render và `useEffect` + cleanup **2 lần** để phát hiện lỗi; Production chỉ chạy 1 lần.",
+        "Cùng vị trí + cùng loại component + cùng `key` → **giữ state**; đổi loại component hoặc đổi **`key`** → **reset state**.",
+        "Không bao giờ định nghĩa component con **bên trong thân component cha**."
       ],
       "codeSnippet": {
-        "language": "typescript",
-        "title": "Dùng key để reset sạch state form khi chuyển sang user khác",
-        "code": "<EditProfileForm key={selectedUser.id} user={selectedUser} />"
+        "language": "tsx",
+        "title": "Tránh định nghĩa component con bên trong component cha",
+        "code": "// SAI: ChildRow bị unmount/remount mỗi lần ParentTable re-render\n// function ParentTable() {\n//   function ChildRow() { return <div>...</div>; }\n//   return <ChildRow />;\n// }\n\n// ĐÚNG: khai báo ở top-level của module và truyền dữ liệu qua props\nfunction ChildRow({ label }: { label: string }) {\n  return <div>{label}</div>;\n}\n\nexport function ParentTable() {\n  return <ChildRow label=\"Hàng 1\" />;\n}"
       },
       "pitfalls": [
-        "Định nghĩa `function InnerRow() { ... }` ngay bên trong `function ParentTable()` → mỗi lần `ParentTable` render lại, toàn bộ state và DOM của `InnerRow` bị hủy và dựng mới!"
+        "Xóa `<StrictMode>` vì tưởng React bị lỗi khi thấy `console.log` hoặc `fetch` chạy 2 lần ở chế độ Development.",
+        "Dùng `useEffect(() => setForm(initial), [userId])` để reset form khi đổi user (gây 2 lần render và nháy dữ liệu cũ) thay vì gắn `key={userId}`."
       ]
     },
     {
       "id": "react-note-custom-hooks",
       "topicId": "core-hooks",
       "title": "Custom Hooks & So sánh useEffect vs useLayoutEffect",
-      "summary": "**Custom Hook** là hàm JavaScript bắt đầu bằng tiền tố `use` cho phép tách và tái sử dụng logic có state (debounce, fetch, localStorage, media query) giữa nhiều component mà **mỗi component vẫn giữ state riêng độc lập**.",
-      "keyPoints": [
-        "Tên Custom Hook bắt buộc bắt đầu bằng **`use`** (như `useDebounce`, `useFetch`) để React và ESLint kiểm tra Rules of Hooks.",
-        "Custom Hook chia sẻ **logic có trạng thái**, KHÔNG chia sẻ dữ liệu giữa 2 component (muốn chia sẻ dữ liệu thì Lift State Up hoặc dùng Context/Store).",
-        "**`useEffect`** chạy **bất đồng bộ sau khi trình duyệt đã Paint** giao diện lên màn hình (dùng cho 99% trường hợp: fetch API, event listener, logging).",
-        "**`useLayoutEffect`** chạy **đồng bộ sau khi DOM cập nhật nhưng TRƯỚC khi trình duyệt Paint** — chỉ dùng khi cần đo kích thước DOM (`getBoundingClientRect`) rồi chỉnh ngay vị trí tooltip/popover để tránh bị nháy (flicker)."
+      "summary": "**Custom Hook** là hàm JavaScript bắt đầu bằng tiền tố `use` cho phép đóng gói và tái sử dụng logic có state giữa nhiều component. Bên cạnh đó, phân biệt đúng thời điểm chạy của **`useEffect`** và **`useLayoutEffect`** giúp bạn xử lý dứt điểm lỗi giao diện bị giật nháy (flicker) khi đo đạc DOM.",
+      "sections": [
+        {
+          "heading": "1. Custom Hook là gì và giải quyết vấn đề gì?",
+          "content": "**Là gì?** Là một hàm JavaScript bình thường **bắt đầu bằng chữ `use`** (như `useDebounce`, `useFetch`, `useLocalStorage`, `useMediaQuery`) và bên trong có gọi ít nhất một Hook chuẩn của React (`useState`, `useEffect`, `useRef`...).\n\n**Tại sao cần?** Trước khi có Hooks, để tái sử dụng logic có trạng thái (như theo dõi kích thước cửa sổ hay debounce ô tìm kiếm), lập trình viên phải dùng Higher-Order Component (HOC) hoặc Render Props lồng nhau rất khó đọc (**Wrapper Hell**). Custom Hook giúp gom gọn toàn bộ logic vào 1 hàm sạch sẽ, dùng lại ở bất kỳ component nào chỉ với 1 dòng."
+        },
+        {
+          "heading": "2. Quy tắc đặt tên & Hiểu nhầm phổ biến về Custom Hook",
+          "content": "- **Bắt buộc bắt đầu bằng `use`:** Để React và plugin ESLint (`eslint-plugin-react-hooks`) nhận diện đây là Hook và tự động kiểm tra **Rules of Hooks** bên trong nó.\n- **Hiểu nhầm cực hay bị hỏi:** \"2 component cùng gọi `useCounter()` thì có dùng chung giá trị `count` không?\" → **KHÔNG!** Custom Hook chỉ chia sẻ **logic có state**, KHÔNG chia sẻ dữ liệu. Mỗi lần gọi tạo ra một bộ state hoàn toàn độc lập. Muốn chia sẻ dữ liệu giữa 2 component, hãy dùng **Lifting State Up**, **Context API** hoặc store như **Zustand**.\n- **Khi nào KHÔNG đặt tên `use...`?** Nếu hàm tiện ích hoàn toàn không gọi Hook nào bên trong (như `formatCurrency(amount)`), hãy viết hàm JS thuần bình thường.",
+          "codeSnippet": {
+            "language": "tsx",
+            "title": "Viết Custom Hook useDebounce gọn sạch cho ô tìm kiếm",
+            "code": "export function useDebounce<T>(value: T, delay = 300): T {\n  const [debounced, setDebounced] = useState(value);\n\n  useEffect(() => {\n    const id = setTimeout(() => setDebounced(value), delay);\n    return () => clearTimeout(id);\n  }, [value, delay]);\n\n  return debounced;\n}"
+          }
+        },
+        {
+          "heading": "3. useEffect vs useLayoutEffect — Khác nhau ở thời điểm chạy",
+          "content": "Hai Hook có cú pháp giống hệt nhau, chỉ khác **thời điểm thực thi** so với bước vẽ màn hình (**Browser Paint**) của trình duyệt:\n\n`Render → Commit Real DOM → [useLayoutEffect chạy đồng bộ] → Browser Paint → [useEffect chạy bất đồng bộ]`\n\n- **`useEffect` (dùng cho 99% tác vụ):** Chạy **bất đồng bộ sau khi** người dùng đã nhìn thấy giao diện trên màn hình → không làm khựng/chặn việc hiển thị. Hợp cho fetch API, event listener, logging, timer.\n- **`useLayoutEffect` (dùng rất hiếm):** Chạy **đồng bộ ngay sau Commit nhưng TRƯỚC khi trình duyệt Paint**. Vì nó chặn màn hình vẽ lại, chỉ dùng khi cần **đo kích thước/tọa độ DOM thật** (`getBoundingClientRect()`) rồi cập nhật ngay vị trí tooltip/popover/modal trước khi vẽ, giúp người dùng **không thấy bị giật nháy (flicker)**.\n- **Lưu ý SSR (Next.js):** Trên server không có DOM để đo layout nên `useLayoutEffect` sẽ phát cảnh báo khi chạy SSR."
+        }
       ],
+      "keyPoints": [
+        "Tên **Custom Hook** bắt buộc bắt đầu bằng **`use`** để ESLint kiểm tra Rules of Hooks; không đặt `use` cho hàm thuần không gọi Hook.",
+        "Custom Hook chia sẻ **logic**, KHÔNG chia sẻ **state** (mỗi component giữ bản sao state riêng độc lập).",
+        "**`useEffect`** chạy **sau Paint** (không chặn hiển thị, dùng cho 99% trường hợp).",
+        "**`useLayoutEffect`** chạy **trước Paint** (chặn hiển thị) — chỉ dùng khi đo DOM và sửa layout ngay để tránh flicker."
+      ],
+      "comparisonTable": {
+        "headers": ["Tiêu chí", "useEffect", "useLayoutEffect"],
+        "rows": [
+          ["Thời điểm chạy", "Sau khi Browser đã Paint", "Sau Commit DOM, **trước** khi Browser Paint"],
+          ["Kiểu thực thi", "Bất đồng bộ (không chặn vẽ UI)", "Đồng bộ (chặn vẽ UI cho đến khi chạy xong)"],
+          ["Trường hợp dùng", "Fetch API, listener, timer, analytics", "Đo `getBoundingClientRect()` chỉnh vị trí tooltip/popover"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
-        "title": "Viết Custom Hook useDebounce gọn sạch cho ô tìm kiếm",
-        "code": "export function useDebounce<T>(value: T, delay = 300): T {\n  const [debounced, setDebounced] = useState(value);\n\n  useEffect(() => {\n    const id = setTimeout(() => setDebounced(value), delay);\n    return () => clearTimeout(id);\n  }, [value, delay]);\n\n  return debounced;\n}"
+        "language": "tsx",
+        "title": "Dùng useDebounce trong component tìm kiếm",
+        "code": "function SearchBox({ onSearch }: { onSearch: (q: string) => void }) {\n  const [keyword, setKeyword] = useState(\"\");\n  const debouncedKeyword = useDebounce(keyword, 300);\n\n  useEffect(() => {\n    onSearch(debouncedKeyword);\n  }, [debouncedKeyword, onSearch]);\n\n  return <input value={keyword} onChange={(e) => setKeyword(e.target.value)} />;\n}"
       },
       "pitfalls": [
-        "Dùng `useLayoutEffect` để fetch API hoặc tính toán nặng → chặn trình duyệt vẽ màn hình làm UI khựng lag."
+        "Dùng `useLayoutEffect` để gọi API hoặc tính toán nặng → chặn trình duyệt vẽ màn hình làm giao diện đơ lag.",
+        "Nghĩ rằng tách state vào Custom Hook sẽ giúp 2 component khác nhau tự đồng bộ dữ liệu với nhau."
       ]
     },
     {
       "id": "react-note-error-boundary-devtools",
       "topicId": "performance-memo",
-      "title": "Error Boundary, React DevTools & Tối ưu Danh sách lớn",
-      "summary": "Khi một component gặp lỗi runtime lúc render, nếu không có **Error Boundary** thì toàn bộ ứng dụng React sẽ sập thành màn hình trắng. Kết hợp **Pagination / Virtualization** và **React DevTools Profiler** giúp ứng dụng vừa bền bỉ vừa mượt mà.",
-      "keyPoints": [
-        "**Error Boundary** bắt lỗi JavaScript trong lúc **render**, lifecycle và constructor của cây component con để hiển thị giao diện dự phòng (fallback UI) thay vì sập cả trang.",
-        "Error Boundary **không** bắt được lỗi bên trong **event handler** (`onClick` — dùng `try/catch` thường) hoặc **async code** (`setTimeout`, `Promise`).",
-        "Với danh sách hàng nghìn dòng: ưu tiên **Server-side Pagination** (tốt nhất), hoặc dùng **List Virtualization** (`@tanstack/react-virtual` / `react-window`) để chỉ render ~15–20 dòng đang lọt trong khung nhìn viewport.",
-        "Luôn đo thực tế bằng **React DevTools Profiler** trước khi vội gắn `React.memo` / `useMemo`."
+      "title": "Error Boundaries, React DevTools Profiler & Tối ưu Danh sách lớn",
+      "summary": "Một lỗi runtime nhỏ lúc render có thể làm sập cả ứng dụng React thành màn hình trắng nếu thiếu **Error Boundary**. Kết hợp **Server-side Pagination / List Virtualization** cho dữ liệu lớn và đo thực tế bằng **React DevTools Profiler** sẽ giúp ứng dụng của bạn vừa bền bỉ vừa mượt mà.",
+      "sections": [
+        {
+          "heading": "1. Error Boundary là gì và cách triển khai?",
+          "content": "**Là gì?** **Error Boundary** là một component đặc biệt bọc quanh một nhánh giao diện để \"bắt\" các lỗi JavaScript phát sinh bên dưới và hiển thị **giao diện dự phòng (fallback UI)** (ví dụ: \"Không tải được biểu đồ, thử lại\") thay vì làm sập trắng toàn bộ trang web.\n\n**Tại sao hay dùng thư viện `react-error-boundary`?** Hiện tại React vẫn yêu cầu Error Boundary sử dụng lifecycle `getDerivedStateFromError` hoặc `componentDidCatch` của Class Component (chưa có Hook thay thế trực tiếp). Trong dự án thực tế, cài gói gọn nhẹ `react-error-boundary` giúp dùng ngay dạng `<ErrorBoundary fallback={...}>` kèm nút `resetErrorBoundary` rất sạch.\n\n**Mẹo kiến trúc:** Nên đặt **nhiều Error Boundary nhỏ** quanh từng khu vực độc lập (biểu đồ, sidebar, widget chat) thay vì chỉ đặt 1 cái ở ngoài cùng `<App />` — nếu 1 widget hỏng, phần còn lại của trang vẫn hoạt động bình thường."
+        },
+        {
+          "heading": "2. Error Boundary bắt được lỗi nào & KHÔNG bắt được lỗi nào?",
+          "content": "**BẮT ĐƯỢC:**\n- Lỗi JavaScript xảy ra trong lúc **render** của các component con.\n- Lỗi trong lifecycle method và constructor của component con.\n\n**KHÔNG BẮT ĐƯỢC (phải xử lý bằng `try/catch` + error state):**\n- Lỗi bên trong **event handler** (`onClick`, `onSubmit` — vì React không gọi render khi handler chạy).\n- Lỗi trong **code bất đồng bộ** (`setTimeout`, `requestAnimationFrame`, `Promise` / `fetch`).\n- Lỗi khi render trên **Server (SSR)** hoặc lỗi xảy ra ngay bên trong chính component Error Boundary đó."
+        },
+        {
+          "heading": "3. Tối ưu danh sách lớn (10.000 dòng): Pagination vs Virtualization",
+          "content": "**Vấn đề:** Đưa thẳng 10.000 thẻ `<tr>` vào DOM cùng lúc khiến bộ nhớ trình duyệt phình to, thao tác cuộn/lọc bị giật đơ vì trình duyệt phải tính Layout và Paint cho toàn bộ hàng nghìn node nằm ngoài màn hình.\n\n**2 giải pháp chuẩn:**\n1. **Server-side Pagination (Ưu tiên hàng đầu):** Chỉ lấy và render 20–50 dòng mỗi trang từ API backend. Nhẹ cho cả Database, đường truyền mạng lẫn trình duyệt.\n2. **List Virtualization / Windowing:** Khi buộc phải cuộn mượt một danh sách dài không phân trang, dùng thư viện **`@tanstack/react-virtual`** hoặc **`react-window`**. Kỹ thuật này giả lập chiều cao tổng để giữ thanh cuộn thật, nhưng **trong DOM chỉ tồn tại đúng ~15–20 dòng** đang lọt vào khung nhìn màn hình (viewport). Kết hợp thêm **debounce** cho ô tìm kiếm để giảm số lần lọc."
+        },
+        {
+          "heading": "4. Quy trình đo hiệu năng bằng React DevTools Profiler",
+          "content": "Thay vì đoán mò và rải `React.memo` / `useMemo` khắp code, hãy đo đúng điểm nghẽn theo 4 bước:\n1. Mở **React DevTools** trên trình duyệt → chọn tab **Profiler**.\n2. Bấm nút **Record**, thực hiện đúng thao tác bị lag (ví dụ gõ phím vào ô search), rồi bấm **Stop**.\n3. Quan sát **Flamegraph**: các thanh màu vàng/cam là component tốn nhiều ms nhất; di chuột vào từng thanh để xem **\"Why did this render?\"** (do state, props nào, hay cha re-render).\n4. Chỉ tối ưu đúng các component thực sự chậm (đẩy state xuống, dùng `children`, hoặc bọc `React.memo`/`useMemo`)."
+        }
       ],
+      "keyPoints": [
+        "**Error Boundary** chỉ bắt lỗi lúc **render/lifecycle/constructor** của con; không bắt lỗi trong event handler hay async (`try/catch`).",
+        "Đặt nhiều Error Boundary quanh từng widget độc lập (dùng thư viện `react-error-boundary`).",
+        "Với 10.000 dòng: ưu tiên **Server-side Pagination**; nếu phải cuộn dài thì dùng **List Virtualization** (`@tanstack/react-virtual`, `react-window`).",
+        "Luôn đo bằng **React DevTools Profiler** trước khi tối ưu."
+      ],
+      "comparisonTable": {
+        "headers": ["Loại lỗi", "ErrorBoundary bắt được?", "Cách xử lý chuẩn"],
+        "rows": [
+          ["Lỗi JS trong lúc render JSX / lifecycle con", "Có", "Bọc `<ErrorBoundary fallback={...}>`"],
+          ["Lỗi trong event handler (`onClick`, `onSubmit`)", "Không", "Dùng `try/catch` + `useState` hiển thị thông báo"],
+          ["Lỗi trong async (`fetch`, `Promise`, `setTimeout`)", "Không", "Dùng `try/catch` hoặc `.catch()` / TanStack Query"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Bọc ErrorBoundary quanh khu vực độc lập bằng react-error-boundary",
         "code": "<ErrorBoundary fallback={<p>Đã có lỗi hiển thị mục này. Vui lòng thử lại.</p>}>\n  <AnalyticsChart />\n</ErrorBoundary>"
       },
       "pitfalls": [
-        "Render trực tiếp 10.000 phần tử `<tr>` vào DOM cùng lúc làm trình duyệt đơ cứng khi cuộn hoặc gõ filter."
+        "Render trực tiếp 10.000 phần tử `<tr>` vào DOM cùng lúc làm trình duyệt đơ cứng khi cuộn hoặc gõ filter.",
+        "Nghĩ rằng bọc `<ErrorBoundary>` ở root sẽ tự bắt được lỗi `fetch()` thất bại mà không cần `try/catch`."
       ]
     },
     {
       "id": "react-note-routing-forms-spa",
       "topicId": "state-context-patterns",
-      "title": "SPA Routing, Tách Client/Server State & Tổ chức Dự án React",
-      "summary": "Ứng dụng React SPA chuyển trang không reload toàn bộ HTML nhờ **Client-side Routing** (History API hoặc Hash Routing). Tổ chức thư mục rõ ràng và tách bạch **Client State** khỏi **Server State** giúp dự án dễ mở rộng và dễ kiểm thử.",
-      "keyPoints": [
-        "**Client-side Routing** (React Router / TanStack Router) dùng `history.pushState` (hoặc `location.hash` cho static hosting như GitHub Pages) để đổi URL và hoán đổi component mà không tải lại file HTML/JS/CSS.",
-        "**Client State**: trạng thái chỉ tồn tại ở trình duyệt (modal mở/đóng, theme, từ khóa đang gõ, tab đang chọn) → quản lý bằng `useState`, URL params, Context hoặc Zustand.",
-        "**Server State**: dữ liệu sở hữu bởi backend (danh sách sản phẩm, thông tin user) có loading/error/cache/stale → ưu tiên **TanStack Query** / SWR.",
-        "Cấu trúc thư mục sạch theo feature hoặc layer: `components/` (UI tái sử dụng), `hooks/` (Custom Hooks), `services/` hoặc `domain/` (API & pure logic dễ unit test), `pages/`."
+      "title": "React Router (SPA Routing), Phân loại State & Kiến trúc Dự án React",
+      "summary": "Ứng dụng React SPA chuyển trang mượt mà không tải lại HTML nhờ **Client-side Routing** (React Router). Tổ chức dự án sạch sẽ bằng cách tách bạch **Client State**, **Server State**, **URL State** và tách riêng hàm pure/API khỏi UI giúp code dễ bảo trì và dễ viết test.",
+      "sections": [
+        {
+          "heading": "1. Client-side Routing (React Router) vs Website truyền thống (MPA)",
+          "content": "- **MPA truyền thống (Multi-Page App):** Mỗi lần bấm thẻ `<a href=\"/about\">`, trình duyệt gửi request lên server và **tải lại toàn bộ HTML, CSS, JS** từ đầu → có độ trễ chớp trắng và mất state trên trang.\n- **SPA (Single-Page App — React Router):** Thư viện Router chặn click trên thẻ **`<Link to=\"/about\">`**, gọi **History API (`history.pushState`)** (hoặc đổi URL Hash `#/about`) để thay đổi thanh địa chỉ trình duyệt rồi **chỉ hoán đổi component tương ứng** ngay trên client → mượt mà, giữ nguyên Header/Sidebar và state chung.\n- **Bẫy F5 lỗi `404 Not Found` khi deploy:** Ở History mode (`/orders/42`), khi user bấm F5 trình duyệt sẽ hỏi server file `/orders/42`. Nếu static host (Nginx, Vercel, GitHub Pages) không được cấu hình **fallback rewrite mọi URL về `index.html`**, server sẽ trả lỗi `404`! Trên host tĩnh không cấu hình được rewrite (như GitHub Pages), ta dùng **Hash Routing (`#...`)**."
+        },
+        {
+          "heading": "2. Phân loại 3 kiểu State: Client State, Server State & URL State",
+          "content": "Tư duy React hiện đại không nhồi mọi dữ liệu vào 1 store duy nhất mà tách rõ 3 nhóm:\n1. **Client State (Trạng thái chỉ ở trình duyệt):** Modal mở/đóng, theme Dark/Light, nội dung đang gõ dở trong form → quản lý bằng `useState`, Context API hoặc Zustand.\n2. **Server State (Dữ liệu sở hữu bởi Backend):** Danh sách sản phẩm, hồ sơ user, đơn hàng. Dữ liệu này **bất đồng bộ**, có thể cũ đi (stale) do người khác sửa và cần caching/retry → ưu tiên **TanStack Query (React Query)** hoặc **SWR**.\n3. **URL State (Trạng thái đồng bộ lên thanh địa chỉ):** Trang hiện tại (`?page=2`), từ khóa tìm kiếm (`?q=react`), bộ lọc, tab đang mở → quản lý qua **`useSearchParams`**. Lợi ích: user bấm F5 không mất bộ lọc và có thể **copy link gửi cho người khác** mở ra đúng trạng thái đó!"
+        },
+        {
+          "heading": "3. Tổ chức thư mục & Tách logic dễ kiểm thử",
+          "content": "Thay vì nhét toàn bộ code gọi API, lọc dữ liệu phức tạp và render JSX vào 1 file component dài 800 dòng, hãy tách rõ 3 tầng:\n- **`services/` hoặc `domain/` (Pure JS/TS):** Chứa hàm gọi API (`fetch`), lọc/tính toán thuần túy không phụ thuộc React → cực dễ viết unit test nhanh bằng Vitest/Jest.\n- **`hooks/` (Custom Hooks):** Đóng gói logic có state và `useEffect` tái sử dụng được nhiều nơi.\n- **`components/` & `pages/` (UI Layer):** Component nhỏ gọn, chỉ nhận props để hiển thị và đẩy sự kiện người dùng ra ngoài.\n- **Nguyên tắc viết test (React Testing Library):** Kiểm thử theo **hành vi người dùng nhìn thấy** (truy vấn bằng `getByRole`, `getByLabelText`, mô phỏng bằng `userEvent.click`) thay vì phụ thuộc tên class CSS hay biến state nội bộ."
+        }
       ],
+      "keyPoints": [
+        "**React Router** dùng `<Link to>` và History API (hoặc Hash `#...`) để đổi trang không reload HTML; nhớ cấu hình fallback rewrite về `index.html` khi deploy.",
+        "Phân tách rõ **Client State** (`useState`/Context/Zustand), **Server State** (TanStack Query/SWR) và **URL State** (`useSearchParams`).",
+        "Tách dự án thành 3 tầng: **Pure domain/API** → **Custom Hooks** → **UI Components** để dễ đọc và dễ test."
+      ],
+      "comparisonTable": {
+        "headers": ["Loại State", "Ví dụ thực tế", "Công cụ khuyến nghị"],
+        "rows": [
+          ["Client State", "Modal mở/đóng, theme, giá trị input đang gõ", "`useState`, Context API, Zustand"],
+          ["Server State", "Danh sách đơn hàng, thông tin tài khoản từ API", "TanStack Query (React Query) / SWR"],
+          ["URL State", "Trang hiện tại, từ khóa tìm kiếm, bộ lọc, tab", "`useSearchParams` (React Router) / Hash"]
+        ]
+      },
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Tách riêng logic gọi API khỏi UI Component để dễ test và tái sử dụng",
         "code": "// services/userApi.ts\nexport async function fetchUserById(id: string, signal?: AbortSignal) {\n  const res = await fetch(`/api/users/${id}`, { signal });\n  if (!res.ok) throw new Error(`HTTP ${res.status}`);\n  return res.json();\n}"
       },
       "pitfalls": [
-        "Lưu trạng thái bộ lọc/tab quan trọng chỉ trong `useState` thay vì đồng bộ lên URL (`searchParams` / hash) khiến user bấm F5 hoặc gửi link cho người khác bị mất trạng thái."
+        "Dùng thẻ `<a href=\"/about\">` thay vì `<Link to=\"/about\">` trong React Router làm trình duyệt tải lại toàn bộ trang và mất sạch state.",
+        "Lưu bộ lọc/tab quan trọng chỉ trong `useState` thay vì đồng bộ lên URL (`searchParams` / hash) khiến user bấm F5 hoặc gửi link cho người khác bị mất trạng thái."
       ]
     }
   ],
@@ -258,7 +551,7 @@
       "difficulty": "Cơ bản",
       "tags": ["React", "Props", "State"],
       "quickAnswer": "**Props** là dữ liệu truyền từ cha xuống con và chỉ đọc (read-only); **State** là dữ liệu nội bộ do component tự quản lý và thay đổi qua setter. State phải cập nhật bất biến (tạo object/array mới thay vì mutate) vì React so sánh tham chiếu bằng `Object.is()` — nếu mutate tại chỗ, tham chiếu không đổi nên React sẽ bỏ qua re-render.",
-      "deepDive": "Tính bất biến còn giúp `React.memo`, `useMemo` và `useEffect` so sánh dependency trong O(1) (chỉ so sánh tham chiếu thay vì duyệt sâu toàn bộ cây object), đồng thời hỗ trợ các tính năng như undo/redo và React DevTools time-travel debugging.",
+      "deepDive": "Ngoài việc kích hoạt re-render đúng, **Immutability (tính bất biến)** còn mang lại 3 lợi ích lớn:\n1. **So sánh nhanh O(1):** `React.memo`, `useMemo` và `useEffect` chỉ cần so sánh địa chỉ tham chiếu (`Object.is`) thay vì phải duyệt đệ quy từng field bên trong object.\n2. **Tránh bug ngầm:** Không vô tình làm thay đổi dữ liệu mà component khác đang đọc chung.\n3. **Dễ debug & hoàn tác:** Dễ xây dựng tính năng undo/redo (giữ lại các snapshot cũ) và hỗ trợ React DevTools theo dõi lịch sử state.",
       "followUps": [
         "Làm sao để cập nhật một thuộc tính lồng sâu trong state object mà không mutate bản gốc?"
       ],
@@ -274,7 +567,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["State", "Batching", "Closure"],
       "quickAnswer": "Vì trong 1 lần render, `count` là một **hằng số snapshot** (ví dụ `0`). Gọi `setCount(count + 1)` 3 lần thực chất đều xếp hàng `setCount(0 + 1)` và được React gom nhóm (**Batching**) thành 1 lần re-render ra kết quả `1`. Cách sửa: dùng **Functional Updater** `setCount(prev => prev + 1)` để mỗi lệnh đọc giá trị mới nhất trong hàng đợi.",
-      "deepDive": "Từ React 18, Automatic Batching áp dụng cho cả event handler, `Promise.then`, `setTimeout` và native event listener — giúp giảm số lần render thừa và ngăn giao diện hiển thị trạng thái \"nửa vời\" (half-finished state).",
+      "deepDive": "Từ React 18, **Automatic Batching (gom nhóm cập nhật tự động)** được mở rộng cho hầu hết mọi nơi:\n- Event handler (`onClick`, `onChange`).\n- Bất đồng bộ (`Promise.then`, `async/await`).\n- `setTimeout` và native event listener (`addEventListener`).\n\nNhờ đó React chỉ thực hiện **1 lần re-render duy nhất** thay vì vẽ đi vẽ lại nhiều lần với trạng thái \"nửa vời\" (half-finished state).",
       "followUps": [
         "State as a Snapshot trong React nghĩa là gì?"
       ],
@@ -290,7 +583,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Forms", "State", "useRef"],
       "quickAnswer": "**Controlled Component**: React giữ giá trị input trong `state` (single source of truth) thông qua `value={val}` và `onChange` — dễ validate tức thì, format input và bật/tắt nút Submit. **Uncontrolled Component**: DOM tự giữ giá trị, React chỉ đọc khi cần (lúc submit) qua `useRef` hoặc `FormData` — ít re-render hơn.",
-      "deepDive": "Với các form nhỏ hoặc cần lọc/validate trực tiếp theo từng ký tự gõ (như thanh tìm kiếm), Controlled rất tiện. Với form lớn hàng chục trường, các thư viện như **React Hook Form** tận dụng Uncontrolled + `ref` để giảm thiểu re-render mà vẫn quản lý validation cực mạnh.",
+      "deepDive": "Cách chọn theo bài toán thực tế:\n- **Controlled:** Hợp với form nhỏ hoặc ô cần phản hồi ngay theo từng phím gõ (thanh tìm kiếm trực tiếp, định dạng số tiền, vô hiệu hóa nút Submit khi chưa hợp lệ).\n- **Uncontrolled:** Hợp với form rất lớn có hàng chục trường nhập để tránh re-render toàn form mỗi lần gõ 1 ký tự. Thư viện **React Hook Form** tận dụng hướng này (dùng `ref`) để vừa tối ưu hiệu năng vừa validate mạnh mẽ.",
       "followUps": [
         "Thẻ `<input type=\"file\" />` trong React luôn là Controlled hay Uncontrolled? (Luôn là Uncontrolled vì trình duyệt không cho JS gán `value` đường dẫn file vì lý do bảo mật)."
       ],
@@ -306,7 +599,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Virtual DOM", "Reconciliation", "Architecture"],
       "quickAnswer": "**Virtual DOM** là bản biểu diễn nhẹ của cây UI bằng object JavaScript trong RAM. Khi state đổi, React tạo cây Virtual DOM mới, so sánh (**Reconciliation**) với cây cũ theo 2 giả định O(n) (khác loại phần tử → tạo lại cả nhánh; cùng loại → chỉ cập nhật thuộc tính đổi, dùng `key` khớp danh sách) rồi áp dụng thay đổi tối thiểu lên Real DOM.",
-      "deepDive": "Lưu ý một hiểu nhầm phổ biến: Virtual DOM **không phải** lúc nào cũng nhanh hơn thao tác Real DOM trực tiếp viết tay siêu tối ưu; giá trị thực sự của nó là cho phép bạn viết UI **khai báo (declarative)** dễ bảo trì mà vẫn đủ nhanh cho hầu hết ứng dụng web.",
+      "deepDive": "2 điểm dễ bị hỏi vặn khi phỏng vấn:\n1. **3 bước cập nhật:** Trigger (có `setState`) → Render (tính Virtual DOM mới & diffing) → Commit (áp dụng tối thiểu lên Real DOM).\n2. **Hiểu nhầm phổ biến:** Virtual DOM **không phải** lúc nào cũng nhanh hơn JS thuần thao tác Real DOM viết tay siêu tối ưu. Giá trị thật sự của nó là cho phép viết UI **khai báo (declarative)** dễ đọc, dễ bảo trì mà vẫn đủ nhanh cho hầu hết ứng dụng web.",
       "followUps": [
         "3 giai đoạn trong chu trình hiển thị của React là gì? (Trigger → Render → Commit)."
       ],
@@ -322,7 +615,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Keys", "Reconciliation", "Pitfalls"],
       "quickAnswer": "`key` giúp React nhận diện chính xác phần tử nào được thêm, xóa hay đổi chỗ giữa các lần render. Dùng `index` làm `key` sẽ gây bug khi danh sách **bị sắp xếp lại, lọc, hoặc xóa phần tử ở đầu/giữa**: React ghép nhầm state nội bộ (như nội dung `<input>` hay trạng thái mở/đóng) của phần tử cũ sang phần tử mới đứng cùng vị trí index đó.",
-      "deepDive": "Chỉ có thể chấp nhận `index` làm `key` khi danh sách hoàn toàn tĩnh (không bao giờ thêm/xóa/sắp xếp lại) và phần tử không có ID duy nhất. Ngoài ra, thay đổi `key` trên một component là kỹ thuật chính thống để ép React unmount và remount sạch state của component đó.",
+      "deepDive": "Nguyên tắc chọn `key` ngắn gọn:\n- **Nên dùng:** ID duy nhất và ổn định gắn với chính dữ liệu (`item.id`).\n- **Chỉ chấp nhận `index` khi:** Danh sách hoàn toàn tĩnh (không bao giờ thêm, xóa, lọc, hay đảo thứ tự) và item không có ID.\n- **Cấm tuyệt đối:** `Math.random()` hay tạo ID mới ngay trong `.map()` (vì mỗi render sinh key mới làm React hủy/tạo lại toàn bộ DOM).\n- **Mẹo hay:** Đổi `key` của một component là kỹ thuật chuẩn để ép React unmount và **reset sạch state** của component đó.",
       "followUps": [
         "Tại sao KHÔNG bao giờ được dùng `key={Math.random()}`?"
       ],
@@ -338,7 +631,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Rendering", "Performance"],
       "quickAnswer": "Component re-render khi: (1) State của nó thay đổi; (2) Component cha re-render; (3) Context mà nó đăng ký thay đổi. **Re-render KHÔNG đồng nghĩa vẽ lại Real DOM**: React chỉ gọi lại hàm component để tính Virtual DOM mới; nếu kết quả giống hệt cũ, bước **Commit** sẽ không đụng vào Real DOM.",
-      "deepDive": "Một mẹo tối ưu kiến trúc cực hay mà không cần `React.memo`: **đẩy state xuống component con nhỏ nhất cần nó**, hoặc truyền component con nặng qua prop `children` (vì `children` được tạo ở component cha phía trên nên không bị re-render khi wrapper đổi state).",
+      "deepDive": "Hai mẹo tối ưu kiến trúc cực hiệu quả mà chưa cần dùng tới `React.memo`:\n1. **State Colocation (đẩy state xuống thấp):** Đặt state ở component con nhỏ nhất thực sự cần nó để không kéo cả cây giao diện cha re-render theo.\n2. **Composition qua `children`:** Truyền component con nặng qua prop `children` của wrapper có state đổi liên tục — vì `children` được tạo ở component cha phía trên nên không bị re-render theo wrapper.",
       "followUps": [
         "Tại sao trong chế độ Development với `<StrictMode>`, React gọi hàm component và `useEffect` **2 lần**?"
       ],
@@ -354,7 +647,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Hooks", "useEffect", "Lifecycle"],
       "quickAnswer": "Không có dependency array → chạy sau **mọi lần render**; mảng rỗng `[]` → chạy **1 lần duy nhất** sau mount; có `[a, b]` → chạy sau mount và mỗi khi `a` hoặc `b` thay đổi (theo `Object.is`). **Cleanup function** chạy **trước khi effect chạy lại lần tiếp theo** và khi **component unmount**.",
-      "deepDive": "Cleanup function cực kỳ quan trọng để tránh memory leak và bug race condition: hủy `setInterval`/`setTimeout`, gỡ `window.addEventListener`, ngắt kết nối WebSocket, hoặc gọi `AbortController.abort()` hủy request fetch cũ khi user đổi tham số lọc nhanh.",
+      "deepDive": "Tại sao **Cleanup function** (`return () => ...`) lại bắt buộc trong thực tế?\n- Hủy **`setInterval` / `setTimeout`** để tránh rò rỉ bộ nhớ (memory leak) khi component đã biến mất.\n- Gỡ **`window.addEventListener`** để không cộng dồn hàng chục listener trùng nhau.\n- Ngắt kết nối **WebSocket** hoặc gọi **`AbortController.abort()`** hủy request fetch cũ nhằm tránh bug **Race Condition** (request cũ về chậm ghi đè kết quả mới).",
       "followUps": [
         "Stale Closure trong `useEffect` là gì và tại sao ESLint cảnh báo `react-hooks/exhaustive-deps`?"
       ],
@@ -370,7 +663,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Hooks", "useRef", "State"],
       "quickAnswer": "Cả hai đều lưu giá trị bền vững qua các lần re-render. Điểm khác biệt cốt lõi: thay đổi **`useState`** sẽ kích hoạt **re-render** để cập nhật UI; còn thay đổi **`ref.current`** là đột biến trực tiếp và **KHÔNG kích hoạt re-render**. 2 tình huống dùng `useRef`: (1) trỏ trực tiếp vào DOM element (`inputRef.current.focus()`); (2) lưu `timerId` hoặc giá trị lần render trước.",
-      "deepDive": "Không nên đọc hoặc ghi `ref.current` trong lúc đang render JSX (ngoại trừ khởi tạo lười một lần), vì React không theo dõi thay đổi của ref nên UI có thể hiển thị dữ liệu cũ không nhất quán. Chỉ tương tác với `ref.current` trong event handler hoặc `useEffect`.",
+      "deepDive": "Quy tắc an toàn khi dùng `useRef`:\n- **Không đọc hoặc ghi `ref.current` trong lúc đang render JSX** (ngoại trừ khởi tạo 1 lần), vì React không theo dõi thay đổi của ref nên UI có thể hiển thị dữ liệu cũ không nhất quán.\n- Chỉ tương tác với `ref.current` bên trong **event handler** (`onClick`) hoặc **`useEffect`**.\n- So với biến `let timerId` khai báo trong hàm component, `useRef` không bị reset về `undefined` sau mỗi lần re-render.",
       "followUps": [
         "Nếu cần lưu một biến không dùng để render ra màn hình (ví dụ ID của `setTimeout`), tại sao dùng `useRef` thay vì khai báo biến `let timerId` bên trong thân component?"
       ],
@@ -386,7 +679,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Hooks", "Internals"],
       "quickAnswer": "2 quy tắc: (1) Chỉ gọi Hook ở **top-level** của React function component hoặc Custom Hook (không gọi trong `if`, `for`, hàm lồng nhau); (2) Chỉ gọi từ React function component hoặc Custom Hook. Lý do: bên dưới React lưu trạng thái các Hook của component trong một **danh sách liên kết theo đúng thứ tự gọi** — nếu gọi có điều kiện làm lệch thứ tự, React sẽ gắn nhầm state của Hook này sang Hook khác!",
-      "deepDive": "Custom Hook (hàm bắt đầu bằng chữ `use`, ví dụ `useDebounce`, `useLocalStorage`) giúp tái sử dụng **logic có state** giữa nhiều component mà không cần HOC hay Render Props lồng nhau phức tạp. Lưu ý: mỗi component gọi cùng một Custom Hook sẽ có **state riêng hoàn toàn độc lập**.",
+      "deepDive": "Liên hệ tới **Custom Hook** (hàm bắt đầu bằng chữ `use`, ví dụ `useDebounce`, `useLocalStorage`):\n- Giúp tách và tái sử dụng **logic có state** giữa nhiều component mà không phải lồng HOC hay Render Props phức tạp.\n- Lưu ý: mỗi component gọi cùng một Custom Hook sẽ sở hữu **bản sao state riêng hoàn toàn độc lập**, không dùng chung dữ liệu với nhau.\n- Tiền tố `use` giúp linter `eslint-plugin-react-hooks` tự kiểm tra Rules of Hooks bên trong.",
       "followUps": [
         "Hai component cùng gọi một Custom Hook `useCounter()` có chia sẻ chung giá trị `count` không?"
       ],
@@ -402,7 +695,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Performance", "Memoization", "Hooks"],
       "quickAnswer": "**`useMemo`** cache **kết quả tính toán**; **`useCallback`** cache **tham chiếu hàm**; **`React.memo`** bọc component để bỏ qua re-render nếu props không đổi. Dùng `useCallback` sẽ **vô tác dụng** nếu bạn truyền hàm đó xuống một component con **KHÔNG** bọc `React.memo` (hoặc thẻ HTML thường như `<button>`), vì con vẫn re-render mỗi khi cha re-render.",
-      "deepDive": "Chỉ nên dùng `useMemo`/`useCallback` trong 2 trường hợp rõ ràng: (1) phép tính thực sự nặng (đo được bằng Profiler); (2) giữ ổn định tham chiếu của prop truyền vào component con bọc `React.memo` hoặc giá trị nằm trong dependency array của `useEffect`.",
+      "deepDive": "Chỉ nên dùng `useMemo` / `useCallback` trong 2 tình huống rõ ràng:\n1. **Phép tính thực sự nặng** (như lọc/sắp xếp hàng nghìn dòng, đã đo thấy chậm bằng React DevTools Profiler).\n2. **Giữ ổn định tham chiếu (Reference Equality):** Khi truyền object/hàm xuống component con đã bọc `React.memo`, hoặc đưa hàm/object đó vào dependency array của `useEffect`.\n\nLưu ý: Bọc bừa mọi thứ làm tốn thêm bộ nhớ lưu cache và chi phí so sánh dependency ở mỗi lần render.",
       "followUps": [
         "Nếu component con bọc `React.memo` nhận prop `style={{ color: 'red' }}`, `React.memo` có bỏ qua được re-render không? (Không, vì `{ color: 'red' }` tạo object mới mỗi lần render)."
       ],
@@ -418,7 +711,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Performance", "Code Splitting", "Bundle"],
       "quickAnswer": "**Code Splitting** tách file bundle JavaScript khổng lồ thành nhiều chunk nhỏ để trình duyệt chỉ tải code của màn hình/tính năng người dùng đang truy cập, giúp giảm mạnh thời gian tải trang ban đầu (First Load). Trong React, ta dùng `const Page = React.lazy(() => import('./Page'))` bọc trong `<Suspense fallback={<Spinner />}>`.",
-      "deepDive": "Nơi hiệu quả nhất để áp dụng Code Splitting là ở cấp **Route** (trang Admin, trang Settings, biểu đồ nặng) hoặc các modal/editor hiếm khi mở. Ngoài ra nên đặt `<ErrorBoundary>` quanh `<Suspense>` để xử lý đẹp khi chunk tải thất bại do rớt mạng.",
+      "deepDive": "Những vị trí mang lại hiệu quả tách mã rõ rệt nhất:\n- **Cấp độ Route (đường dẫn):** Trang Admin, trang Cài đặt, trang Báo cáo ít người truy cập ngay lúc mở app.\n- **Tính năng nặng ít dùng ngay:** Trình soạn thảo văn bản (rich text editor), thư viện vẽ biểu đồ, modal phức tạp.\n- **Xử lý lỗi mạng:** Luôn bọc thêm **`<ErrorBoundary>`** bên ngoài `<Suspense>` để hiện UI thân thiện nếu tải file chunk thất bại do rớt mạng.",
       "followUps": [
         "`ErrorBoundary` trong React dùng để làm gì và tại sao nó vẫn cần viết bằng Class Component (hoặc thư viện `react-error-boundary`)?"
       ],
@@ -434,7 +727,7 @@
       "difficulty": "Đào sâu",
       "tags": ["useEffect", "Best Practices", "Performance"],
       "quickAnswer": "Không nên dùng `useEffect` cho: (1) **Tính dữ liệu dẫn xuất từ props/state** (tính thẳng trong lúc render hoặc dùng `useMemo`); (2) **Xử lý sự kiện người dùng** như bấm nút submit (đặt thẳng trong event handler); (3) **Reset state khi prop ID đổi** (dùng prop `key={id}` trên component thay vì `useEffect` gọi `setState`).",
-      "deepDive": "Dùng `useEffect` để đồng bộ state nội bộ gây ra **2 lần render liên tiếp** (render 1 lần với state cũ, chạy effect gọi `setState`, rồi render lại lần 2) — vừa chậm vừa dễ gây nháy giao diện. `useEffect` chỉ nên dành cho đồng bộ với hệ thống ngoài React.",
+      "deepDive": "Tại sao lạm dụng `useEffect` để đồng bộ state nội bộ lại có hại?\n- **Tốn gấp đôi lần render:** React render lần 1 với state cũ → chạy effect gọi `setState` → render lại lần 2 với state mới.\n- **Dễ nháy UI và lệch dữ liệu:** Người dùng có thể thoáng thấy trạng thái cũ trước khi effect cập nhật.\n\nNguyên tắc vàng: **`useEffect` chỉ dùng để đồng bộ component với hệ thống bên ngoài React** (fetch API, timer, event listener, WebSocket).",
       "followUps": [
         "Tại sao dùng `key={userId}` để reset form profile tốt hơn dùng `useEffect(() => setForm(initial), [userId])`?"
       ],
@@ -450,7 +743,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Context API", "State Management"],
       "quickAnswer": "**Prop Drilling** là việc phải truyền props qua nhiều tầng component trung gian không thực sự dùng tới nó. **Context API** (`createContext`, `Provider`, `useContext`) cho phép component con đọc trực tiếp dữ liệu từ tổ tiên. Nhược điểm: khi `value` của Provider đổi, **mọi component tiêu thụ Context đó đều re-render**, nên không phù hợp cho state đổi liên tục tần suất cao.",
-      "deepDive": "Cách khắc phục nhược điểm của Context: (1) Tách thành các Context nhỏ theo tần suất thay đổi (ví dụ tách `AuthStateContext` và `AuthActionsContext`); (2) Bọc `value` bằng `useMemo`; (3) Dùng **Component Composition** (truyền JSX qua `children`) trước khi vội tạo Context; hoặc dùng thư viện có selector như **Zustand** / **Redux Toolkit**.",
+      "deepDive": "4 cách khắc phục nhược điểm re-render của Context API:\n1. **Tách Context nhỏ theo tần suất thay đổi:** Ví dụ tách `AuthStateContext` (chỉ chứa `user`) và `AuthActionsContext` (chỉ chứa `login`/`logout`).\n2. **Bọc `value` bằng `useMemo`:** Tránh tạo object mới vô tình mỗi khi Provider cha re-render.\n3. **Dùng Component Composition (`children`):** Thử giải quyết trước khi vội tạo Context.\n4. **Dùng store có selector:** Nếu state toàn cục thay đổi liên tục, chuyển sang **Zustand** hoặc **Redux Toolkit** để chỉ component dùng đúng field đổi mới re-render.",
       "followUps": [
         "Khi nào nên chọn Zustand / Redux Toolkit thay vì chỉ dùng React Context?"
       ],
@@ -466,7 +759,7 @@
       "difficulty": "Cơ bản",
       "tags": ["State", "useReducer", "Architecture"],
       "quickAnswer": "**Lifting State Up** là đưa state chung lên component cha gần nhất để các component anh em cùng đồng bộ dữ liệu qua props. Nên chuyển sang **`useReducer`** khi component có nhiều biến state phụ thuộc chặt nhau, logic chuyển trạng thái phức tạp, hoặc muốn gom toàn bộ quy tắc cập nhật vào một hàm reducer thuần dễ viết unit test.",
-      "deepDive": "Ví dụ kinh điển của `useReducer`: quản lý trạng thái 1 luồng đa bước (`idle` → `loading` → `success` / `error`) hoặc giỏ hàng (`ADD_ITEM`, `REMOVE_ITEM`, `APPLY_COUPON`, `CLEAR`) — giúp tránh các trạng thái bất hợp lệ (như vừa `isLoading: true` vừa `error: '...'`).",
+      "deepDive": "2 ví dụ kinh điển nên dùng `useReducer`:\n- **Luồng gọi dữ liệu đa bước:** Quản lý 1 trạng thái rõ ràng (`idle` → `loading` → `success` / `error`) để tránh các trạng thái mâu thuẫn (như vừa `isLoading: true` vừa `error: 'Lỗi'`).\n- **Giỏ hàng / Bộ lọc phức tạp:** Các action rõ ngữ nghĩa (`ADD_ITEM`, `REMOVE_ITEM`, `APPLY_COUPON`, `CLEAR`) tập trung toàn bộ luật cập nhật ở 1 nơi dễ đọc và dễ test bằng unit test thuần.",
       "followUps": [
         "Hàm reducer trong `useReducer` cần tuân thủ tính chất quan trọng nào? (Phải là **pure function**, không mutate state cũ và không gọi side effect)."
       ],
@@ -482,7 +775,7 @@
       "difficulty": "Đào sâu",
       "tags": ["Data Fetching", "useEffect", "TanStack Query"],
       "quickAnswer": "**Race Condition** xảy ra khi user đổi tab/từ khóa nhanh (request A gửi trước, request B gửi sau), nhưng **request A phản hồi chậm hơn B** và ghi đè kết quả cũ lên màn hình. Phòng tránh bằng `AbortController` hoặc cờ `let ignore = false` trong cleanup của `useEffect`. **TanStack Query (React Query)** giải quyết trọn gói caching, deduplication, background refetch, loading/error và race condition.",
-      "deepDive": "Trong ứng dụng thực tế, dữ liệu từ backend là **Server State** (bất đồng bộ, có thể cũ đi, nhiều nơi cùng cần). Tự viết `useEffect` + `useState` cho hàng chục endpoint sẽ lặp lại boilerplate và rất dễ dính bug cache/race condition. TanStack Query giúp code gọn hơn hẳn và trải nghiệm người dùng mượt hơn nhờ cơ chế **stale-while-revalidate**.",
+      "deepDive": "Vì sao không nên tự viết `useEffect` + `useState` cho hàng chục API?\n- Dữ liệu từ backend là **Server State** (bất đồng bộ, có thể cũ đi do người khác sửa, nhiều component cùng cần dùng).\n- Tự quản lý dễ lặp lại rất nhiều code boilerplate (`loading`, `error`, `data`) và dễ dính bug cache/race condition.\n- **TanStack Query** tự động lo caching, gộp request trùng (deduplication), retry khi lỗi mạng và cập nhật ngầm theo cơ chế **stale-while-revalidate** (hiển thị dữ liệu cache ngay rồi âm thầm tải bản mới).",
       "followUps": [
         "Phân biệt **Client State** và **Server State** trong ứng dụng React?"
       ],
@@ -514,7 +807,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Composition", "Props", "Architecture"],
       "quickAnswer": "`children` là prop đặc biệt chứa toàn bộ nội dung JSX được đặt bên trong cặp thẻ mở/đóng của một component (`<Card><UserInfo /></Card>`). **Composition** giúp component khung (Modal, Card, Layout) không cần biết chi tiết bên trong hiển thị gì, tránh truyền hàng loạt props trung gian (Prop Drilling) và tránh re-render phần `children` khi state của khung bọc thay đổi.",
-      "deepDive": "Mẹo tối ưu cực hay với `children`: Nếu `<ScrollTracker>` có state `scrollY` thay đổi liên tục mỗi khi cuộn và bạn truyền `<HeavyPage />` qua `children` (`<ScrollTracker><HeavyPage /></ScrollTracker>`), thì khi `scrollY` đổi, React nhận thấy object `children` được tạo từ component cha phía trên không đổi tham chiếu nên **không re-render `<HeavyPage />`**!",
+      "deepDive": "Mẹo tối ưu cực hay với `children`:\n- Giả sử `<ScrollTracker>` có state `scrollY` thay đổi liên tục mỗi khi cuộn trang, và bạn đặt `<ScrollTracker><HeavyPage /></ScrollTracker>`.\n- Khi `scrollY` đổi, React chỉ re-render `<ScrollTracker>`.\n- Vì object JSX của `<HeavyPage />` (chính là `children`) được tạo ở **component cha phía trên** nên tham chiếu của nó không đổi → React **không re-render `<HeavyPage />`**!",
       "followUps": [
         "Ngoài `children`, khi một Layout cần 2 vùng riêng biệt (ví dụ `header` và `sidebar`), bạn có thể truyền JSX qua các props đặt tên thông thường được không? (Có, ví dụ `<Layout sidebar={<Nav />} header={<TopBar />} />`)."
       ],
@@ -530,7 +823,7 @@
       "difficulty": "Cơ bản",
       "tags": ["JSX", "Conditional Rendering", "Pitfalls"],
       "quickAnswer": "3 cách phổ biến: câu lệnh `if` (early return), toán tử 3 ngôi `cond ? <A /> : <B />`, và toán tử `&&`. Bẫy kinh điển của `{items.length && <List />}`: trong JS, khi `items.length === 0`, biểu thức trả về số **`0`** — và React sẽ **render thẳng số `0` lên màn hình** (chỉ `false`, `null`, `undefined` mới bị ẩn)! Cách đúng là `{items.length > 0 && <List />}`.",
-      "deepDive": "Luôn đảm bảo vế trái của toán tử `&&` trong JSX là kiểu **boolean rõ ràng** (`items.length > 0`, `Boolean(count)`, hoặc `!!count`). Nếu có 2 nhánh hiển thị khác nhau (ví dụ danh sách vs trạng thái rỗng), dùng toán tử 3 ngôi `items.length > 0 ? <List /> : <EmptyState />` sẽ sạch và dễ đọc hơn.",
+      "deepDive": "Quy tắc an toàn khi render có điều kiện:\n- Luôn đảm bảo vế trái của toán tử `&&` là kiểu **boolean rõ ràng**: `items.length > 0`, `Boolean(count)`, hoặc `!!count`.\n- Nếu có 2 nhánh hiển thị khác nhau (ví dụ danh sách vs trạng thái rỗng), dùng **toán tử 3 ngôi** `items.length > 0 ? <List /> : <EmptyState />` sẽ sạch và dễ đọc hơn.",
       "followUps": [
         "React render gì ra màn hình khi bạn trả về `null`, `false`, `undefined`, hay chuỗi rỗng `\"\"` từ một component?"
       ],
@@ -546,7 +839,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Hooks", "useState", "Performance"],
       "quickAnswer": "Khi truyền trực tiếp giá trị `useState(loadFromLocalStorage())`, hàm `loadFromLocalStorage()` sẽ **bị gọi lại ở MỌI lần re-render** dù React chỉ dùng kết quả ở lần mount đầu tiên. Khi truyền một hàm khởi tạo (**Lazy Initializer**: `useState(() => loadFromLocalStorage())`), React chỉ gọi hàm đó **đúng 1 lần duy nhất lúc mount**.",
-      "deepDive": "Nên dùng Lazy Initial State bất cứ khi nào giá trị khởi tạo tốn chi phí (đọc & `JSON.parse` từ `localStorage`, lọc/tạo mảng lớn, tính toán phức tạp). Với các giá trị đơn giản như `useState(0)`, `useState(\"\")`, `useState(false)` thì không cần bọc hàm.",
+      "deepDive": "Khi nào nên và không nên dùng Lazy Initial State?\n- **Nên dùng:** Khi giá trị khởi tạo tốn chi phí (đọc và `JSON.parse` từ `localStorage`, lọc/tạo mảng lớn, tính toán phức tạp).\n- **Không cần dùng:** Với các giá trị đơn giản như `useState(0)`, `useState(\"\")`, `useState(false)` — bọc thêm arrow function chỉ làm code dài hơn.",
       "followUps": [
         "Chuyện gì xảy ra nếu bạn viết `useState(loadFromStorage)` (truyền tham chiếu hàm) so với `useState(loadFromStorage())` (gọi hàm ngay)?"
       ],
@@ -562,7 +855,7 @@
       "difficulty": "Cơ bản",
       "tags": ["StrictMode", "useEffect", "Debugging"],
       "quickAnswer": "`<StrictMode>` cố tình chạy kiểm tra **mount → unmount (cleanup) → remount** ngay ở Development để giúp lập trình viên phát hiện sớm 2 lỗi phổ biến: (1) component không thuần (mutate biến ngoài trong lúc render); (2) quên viết **cleanup function** trong `useEffect` (rò rỉ listener/timer/fetch). Ở bản **Production**, React chỉ chạy đúng **1 lần**.",
-      "deepDive": "Nhiều bạn mới học React tưởng mình viết sai hoặc gỡ bỏ `<StrictMode>` khi thấy API bị gọi 2 lần lúc dev. Cách đúng là giữ nguyên `<StrictMode>` và bổ sung cleanup (ví dụ `AbortController.abort()` hoặc `clearInterval()`) để `useEffect` chịu được việc chạy lại an toàn (resilient).",
+      "deepDive": "Phản xạ đúng khi thấy API bị gọi 2 lần lúc dev:\n- **Không nên:** Gỡ bỏ `<StrictMode>` để \"giấu\" lỗi.\n- **Nên làm:** Giữ nguyên `<StrictMode>` và bổ sung cleanup function (`AbortController.abort()`, `clearInterval()`, `removeEventListener()`) để effect chịu được việc chạy lại an toàn (resilient).",
       "followUps": [
         "Nếu `useEffect` gọi `fetch` bị chạy 2 lần trong `<StrictMode>`, làm sao để request đầu tiên được hủy sạch sẽ?"
       ],
@@ -578,7 +871,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Rendering", "Pitfalls", "Performance"],
       "quickAnswer": "Vì mỗi lần Component cha re-render, hàm Component con định nghĩa bên trong sẽ được tạo mới với một **địa chỉ hàm mới hoàn toàn**. React coi đó là một loại component khác, nên sẽ **unmount (xóa sạch DOM & mất hết state/focus input)** của con cũ và **mount lại từ đầu** ở mỗi lần gõ phím hoặc đổi state!",
-      "deepDive": "Quy tắc vàng: luôn khai báo mọi Component ở **top-level của module** (ngoài hàm Component khác), và truyền dữ liệu cần thiết từ cha xuống qua `props`. Đây là một lỗi rất hay gặp khi người mới muốn Component con dùng trực tiếp biến state của cha mà lười truyền props.",
+      "deepDive": "Quy tắc vàng cần nhớ:\n- Luôn khai báo mọi Component ở **top-level của module** (bên ngoài hàm Component khác).\n- Truyền dữ liệu cần thiết từ cha xuống con thông qua **`props`**.\n- Đây là lỗi cực kỳ phổ biến khi người mới lười truyền props nên lồng component con vào trong cha để đọc trực tiếp biến state.",
       "followUps": [
         "Điều này khác gì với việc gọi một hàm helper trả về JSX hay truyền JSX qua prop `children`?"
       ],
@@ -594,7 +887,7 @@
       "difficulty": "Hay hỏi",
       "tags": ["Reconciliation", "State", "Keys"],
       "quickAnswer": "React gắn state vào **vị trí của Component trong cây UI** (cùng vị trí + cùng loại Component + cùng `key` thì **giữ state**). State sẽ tự động bị **reset** khi: (1) Component bị gỡ khỏi cây (unmount); (2) Cùng vị trí nhưng đổi sang loại Component khác; (3) Thay đổi prop **`key`** của Component đó.",
-      "deepDive": "Ứng dụng thực tế cực gọn: khi chuyển từ đoạn chat với User A sang User B dùng chung `<ChatBox user={activeUser} />`, nếu không đặt `key`, nội dung đang gõ dở trong ô input của User A sẽ bị dính sang User B! Chỉ cần viết `<ChatBox key={activeUser.id} user={activeUser} />`, React tự động reset sạch state của `ChatBox` mà không cần viết `useEffect` thủ công.",
+      "deepDive": "Ứng dụng thực tế cực gọn:\n- Khi chuyển từ đoạn chat với User A sang User B dùng chung `<ChatBox user={activeUser} />`, nếu không đặt `key`, chữ đang gõ dở trong ô input của User A sẽ bị **dính sang User B**!\n- Chỉ cần viết **`<ChatBox key={activeUser.id} user={activeUser} />`**, React sẽ tự động reset sạch state của `ChatBox` mà không cần viết `useEffect` thủ công.",
       "followUps": [
         "Tại sao dùng `key={activeUser.id}` tốt hơn viết `useEffect(() => setDraft(''), [activeUser.id])`?"
       ],
@@ -610,7 +903,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Hooks", "Custom Hooks", "Reusability"],
       "quickAnswer": "**Custom Hook** là hàm JavaScript bắt đầu bằng `use` (ví dụ `useDebounce`, `useWindowWidth`) bên trong có gọi các Hook chuẩn của React để đóng gói và tái sử dụng logic có state. Hai Component cùng gọi một Custom Hook **KHÔNG dùng chung state** — mỗi component có một bản sao state hoàn toàn độc lập; Custom Hook chỉ chia sẻ **logic**, không chia sẻ dữ liệu.",
-      "deepDive": "Nếu bạn thực sự muốn 2 component chia sẻ cùng một dữ liệu state, hãy đưa state lên cha chung (**Lifting State Up**), bọc bằng **Context API**, hoặc dùng external store (Zustand / Redux Toolkit). Đặt tên bắt đầu bằng `use` là quy ước bắt buộc để linter `eslint-plugin-react-hooks` kiểm tra Rules of Hooks bên trong.",
+      "deepDive": "2 điểm lưu ý khi viết Custom Hook:\n- **Nếu muốn 2 component dùng chung dữ liệu:** Hãy đưa state lên cha chung (**Lifting State Up**), bọc bằng **Context API**, hoặc dùng external store (**Zustand** / **Redux Toolkit**).\n- **Quy ước đặt tên:** Bắt buộc bắt đầu bằng `use` để linter `eslint-plugin-react-hooks` kiểm tra Rules of Hooks bên trong. Ngược lại, hàm tiện ích không gọi Hook nào thì không được đặt tiền tố `use`.",
       "followUps": [
         "Nếu một hàm tiện ích hoàn toàn không gọi bất kỳ React Hook nào bên trong (như hàm format tiền tệ), có nên đặt tên bắt đầu bằng `use` không? (Không — hãy viết hàm JS thuần bình thường)."
       ],
@@ -626,9 +919,9 @@
       "difficulty": "Hay hỏi",
       "tags": ["Hooks", "useEffect", "Closure", "Pitfalls"],
       "quickAnswer": "**Stale Closure** xảy ra khi một callback bên trong `useEffect(..., [])` \"đóng gói\" lại giá trị `state` của **lần render đầu tiên** (ví dụ `count = 0`) và mãi mãi đọc giá trị cũ đó vì dependency array bị bỏ trống. Cách khắc phục chuẩn: (1) khai báo đầy đủ dependency; hoặc (2) dùng **Functional Updater** `setCount(prev => prev + 1)` để không phụ thuộc biến `count` bên ngoài.",
-      "deepDive": "Ví dụ kinh điển: tạo `setInterval(() => setCount(count + 1), 1000)` trong `useEffect(..., [])` sẽ khiến đồng hồ chỉ nhảy từ `0` lên `1` rồi đứng im mãi ở `1`! Khi đổi sang `setCount(prev => prev + 1)`, callback không cần đọc biến `count` từ closure cũ nữa nên đếm `1, 2, 3...` chuẩn xác mà không phải tạo lại interval mỗi giây.",
+      "deepDive": "Ví dụ kinh điển để giải thích cho interviewer:\n- Tạo `setInterval(() => setCount(count + 1), 1000)` trong `useEffect(..., [])` → đồng hồ chỉ nhảy từ `0` lên `1` rồi **đứng im mãi ở `1`** vì closure giữ chết `count = 0`.\n- Đổi sang **`setCount(prev => prev + 1)`** → callback luôn lấy giá trị mới nhất từ hàng đợi React mà không cần tạo lại interval mỗi giây.",
       "codeSnippet": {
-        "language": "typescript",
+        "language": "tsx",
         "title": "Tránh Stale Closure trong setInterval bằng Functional Updater",
         "code": "useEffect(() => {\n  const id = setInterval(() => {\n    setSeconds((prev) => prev + 1); // Luôn lấy giá trị mới nhất\n  }, 1000);\n  return () => clearInterval(id);\n}, []);"
       },
@@ -647,7 +940,7 @@
       "difficulty": "Đào sâu",
       "tags": ["Hooks", "useEffect", "useLayoutEffect"],
       "quickAnswer": "`useEffect` chạy **bất đồng bộ sau khi trình duyệt đã vẽ (Paint)** giao diện lên màn hình nên không chặn hiển thị (dùng cho 99% tác vụ). `useLayoutEffect` chạy **đồng bộ ngay sau khi DOM cập nhật nhưng TRƯỚC khi trình duyệt Paint** — chỉ dùng khi cần đo tọa độ/kích thước DOM (`getBoundingClientRect`) rồi cập nhật vị trí tooltip/popover ngay lập tức để tránh người dùng thấy màn hình bị giật nháy (flicker).",
-      "deepDive": "Vì `useLayoutEffect` chặn bước Paint của trình duyệt cho đến khi chạy xong, tuyệt đối không dùng nó để gọi API hay xử lý tính toán nặng. Ngoài ra trong SSR (Next.js), `useLayoutEffect` sẽ hiện cảnh báo trên server vì server không có DOM để đo layout.",
+      "deepDive": "2 rủi ro khi lạm dụng `useLayoutEffect`:\n1. **Chặn hiển thị (blocking paint):** Nếu bên trong gọi API hoặc tính toán nặng, trình duyệt sẽ dừng vẽ màn hình làm UI bị đơ lag.\n2. **Cảnh báo SSR (Server-Side Rendering):** Trong framework như Next.js, server không có DOM để đo layout nên `useLayoutEffect` sẽ hiện cảnh báo ở môi trường server.",
       "followUps": [
         "Nếu dùng `useEffect` để đo chiều cao một tooltip rồi dịch chuyển vị trí nó lên trên nút bấm, người dùng sẽ thấy hiện tượng gì?"
       ],
@@ -663,7 +956,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Performance", "Pagination", "Virtualization"],
       "quickAnswer": "Có 2 giải pháp chuẩn: (1) **Server-side Pagination** (chỉ tải và render 20–50 dòng mỗi trang — ưu tiên hàng đầu vì giảm tải cả DB, mạng lẫn trình duyệt); (2) **List Virtualization / Windowing** (dùng `@tanstack/react-virtual` hoặc `react-window`) chỉ render ~15–20 dòng đang nằm trong khung nhìn màn hình khi buộc phải cuộn danh sách dài.",
-      "deepDive": "Nếu render thẳng 10.000 DOM node, bộ nhớ trình duyệt phình lớn và thao tác Layout/Paint cực chậm mỗi lần lọc hoặc cuộn. Virtualization tính toán chiều cao tổng để giữ thanh cuộn thật, nhưng trong DOM chỉ tồn tại đúng các phần tử quanh vị trí cuộn hiện tại.",
+      "deepDive": "Cơ chế hoạt động của **List Virtualization (ảo hóa danh sách)**:\n- Nếu render thẳng 10.000 DOM node, bộ nhớ trình duyệt phình lớn và thao tác Layout/Paint cực chậm mỗi lần lọc hoặc cuộn.\n- Virtualization giả lập chiều cao tổng để giữ thanh cuộn thật, nhưng **trong DOM chỉ tồn tại đúng các phần tử quanh khung nhìn hiện tại**.\n- Khi cuộn xuống, các dòng cũ đi ra khỏi màn hình sẽ bị gỡ/tái sử dụng cho dòng mới đi vào.",
       "followUps": [
         "Kết hợp thêm Debounce trên ô tìm kiếm của bảng 10.000 dòng mang lại lợi ích gì?"
       ],
@@ -679,7 +972,7 @@
       "difficulty": "Cơ bản",
       "tags": ["Error Handling", "React", "Resilience"],
       "quickAnswer": "**Error Boundary** là component bọc quanh một nhánh UI để bắt lỗi JavaScript xảy ra trong lúc **render** và hiển thị giao diện dự phòng (fallback UI) thay vì làm sập trắng toàn bộ ứng dụng. Tuy nhiên, nó **KHÔNG bắt được** lỗi trong **event handler** (`onClick`), **code bất đồng bộ** (`setTimeout`, `Promise`/`fetch`), hay lỗi xảy ra ở chính bản thân Error Boundary.",
-      "deepDive": "Vì Error Boundary cần dùng lifecycle `getDerivedStateFromError` và `componentDidCatch` (chưa có Hook tương đương trực tiếp), trong thực tế ta thường dùng thư viện gọn nhẹ **`react-error-boundary`** thay vì tự viết Class Component. Với lỗi trong event handler hoặc `fetch`, ta xử lý bằng `try/catch` kết hợp state lỗi như bình thường.",
+      "deepDive": "2 lưu ý khi dùng thực tế:\n- **Triển khai gọn nhẹ:** Do Error Boundary cần lifecycle `getDerivedStateFromError` / `componentDidCatch` (chưa có Hook tương đương), đa số dự án dùng thư viện **`react-error-boundary`** thay vì tự viết Class Component.\n- **Phạm vi xử lý:** Với lỗi trong event handler hoặc `fetch`, ta xử lý bằng `try/catch` kết hợp `useState` lỗi (hoặc state error của TanStack Query) như bình thường.",
       "followUps": [
         "Tại sao nên đặt nhiều Error Boundary ở từng khu vực độc lập (ví dụ biểu đồ, sidebar) thay vì chỉ đặt 1 cái duy nhất ở ngoài cùng `<App />`?"
       ],
@@ -695,7 +988,7 @@
       "difficulty": "Cơ bản",
       "tags": ["SPA", "Routing", "Architecture"],
       "quickAnswer": "Ở website truyền thống (MPA), mỗi lần bấm link trình duyệt gửi request lên server và **tải lại toàn bộ HTML/CSS/JS** từ đầu. Ở React **SPA**, thư viện Router chặn click thẻ link, dùng **History API (`history.pushState`)** (hoặc URL Hash `#...`) để đổi thanh địa chỉ rồi chỉ **hoán đổi component tương ứng** ngay trên trình duyệt — mượt mà, giữ nguyên header/state chung và giảm tải server.",
-      "deepDive": "Lưu ý rất hay gặp khi deploy SPA lên static host (Nginx, Vercel, GitHub Pages): khi dùng History mode (`/orders/42`) và user bấm **F5**, server sẽ tìm file `/orders/42` và báo **`404 Not Found`** nếu không cấu hình fallback rewrite mọi đường dẫn về `index.html`. Đó là lý do các static host không hỗ trợ rewrite (như GitHub Pages) thường dùng **Hash Routing (`#...`)**.",
+      "deepDive": "Lỗi thực chiến rất hay gặp khi deploy SPA:\n- Khi dùng **History mode** (URL đẹp như `/orders/42`) và user bấm **F5**, server sẽ đi tìm file vật lý `/orders/42` và trả về **`404 Not Found`** nếu bạn chưa cấu hình fallback rewrite mọi đường dẫn về `index.html`.\n- Với các static host không hỗ trợ rewrite URL (như GitHub Pages), giải pháp an toàn là dùng **Hash Routing** (`/#/orders/42`).",
       "followUps": [
         "Tại sao dùng thẻ `<Link to=\"/about\">` của React Router thay vì thẻ `<a href=\"/about\">` thông thường?"
       ],
@@ -711,7 +1004,7 @@
       "difficulty": "Cơ bản",
       "tags": ["State Management", "Architecture"],
       "quickAnswer": "**Client State** là dữ liệu do chính trình duyệt sở hữu, đồng bộ và chỉ thuộc phiên người dùng hiện tại (modal đang mở/đóng, theme Dark/Light, nội dung đang gõ trong form, tab đang chọn). **Server State** là dữ liệu thuộc sở hữu của backend (danh sách đơn hàng, thông tin tài khoản) — bất đồng bộ, có thể cũ đi (stale) do người khác sửa và cần caching/refetch.",
-      "deepDive": "Trước đây nhiều dự án nhồi cả dữ liệu API vào Redux/Context thủ công rất dài dòng. Tư duy React hiện đại tách rõ: dùng `useState`/URL/Context/Zustand cho **Client State** nhỏ gọn, và giao **Server State** cho **TanStack Query (React Query)** hoặc SWR để tự động hóa caching, loading, retry và invalidate sau khi mutate.",
+      "deepDive": "Tư duy quản lý state hiện đại:\n- **Client State:** Dùng `useState`, **URL State** (`searchParams` / hash), Context API hoặc **Zustand**.\n- **Server State:** Giao cho **TanStack Query (React Query)** hoặc **SWR** để tự động hóa caching, loading/error, retry và invalidate sau khi mutate (thêm/sửa/xóa), tránh nhồi dữ liệu API vào Redux/Context thủ công dài dòng.",
       "followUps": [
         "Những state nào nên lưu lên **URL (Query Params / Hash)** thay vì chỉ lưu trong `useState`? (Ví dụ: trang hiện tại, từ khóa tìm kiếm, bộ lọc, tab đang mở)."
       ],
