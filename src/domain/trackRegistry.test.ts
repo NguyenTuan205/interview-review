@@ -65,6 +65,11 @@ describe('Track Registry & Content Dataset Integrity', () => {
         if (note.codeSnippet?.title) {
           expect(note.codeSnippet.title).not.toContain('`');
         }
+        for (const section of note.sections ?? []) {
+          if (section.codeSnippet?.title) {
+            expect(section.codeSnippet.title).not.toContain('`');
+          }
+        }
       }
       for (const q of track.questions) {
         if (q.codeSnippet?.title) {
@@ -167,5 +172,71 @@ describe('Track Registry & Content Dataset Integrity', () => {
     expect(errors.some((e) => e.includes('reserved id "all"'))).toBe(true);
     expect(errors.some((e) => e.includes('Duplicate topic id: dup-t'))).toBe(true);
     expect(errors.some((e) => e.includes('missing title'))).toBe(true);
+  });
+
+  it('validates optional StudyNote sections and rejects malformed or empty section entries', () => {
+    const validWithSections = {
+      id: 'valid-sections',
+      order: 60,
+      title: 'Valid Sections',
+      shortTitle: 'Valid',
+      subtitle: 'Test valid sections',
+      accent: 'emerald',
+      topics: [{ id: 'oop', title: 'OOP' }],
+      studyNotes: [
+        {
+          id: 'note-with-sections',
+          topicId: 'oop',
+          title: '4 tính chất OOP',
+          summary: 'Tổng quan về OOP.',
+          sections: [
+            {
+              heading: '1. Encapsulation (Đóng gói)',
+              content: 'Ẩn dữ liệu bên trong class bằng `private` và truy cập qua getter/setter.',
+              codeSnippet: {
+                language: 'java',
+                title: 'Encapsulation example',
+                code: 'private int balance;',
+              },
+            },
+          ],
+          keyPoints: ['Đóng gói bảo vệ invariant'],
+          pitfalls: ['Không expose mutable list trực tiếp'],
+        },
+      ],
+      questions: [],
+    } as Track;
+
+    expect(validateTracks([validWithSections])).toEqual([]);
+
+    const invalidSections = {
+      ...validWithSections,
+      id: 'invalid-sections',
+      studyNotes: [
+        {
+          id: 'note-bad-sections-type',
+          topicId: 'oop',
+          title: 'Bad type',
+          summary: 'Summary',
+          sections: 'not-an-array',
+          keyPoints: [],
+          pitfalls: [],
+        },
+        {
+          id: 'note-empty-section',
+          topicId: 'oop',
+          title: 'Empty fields',
+          summary: 'Summary',
+          sections: [{ heading: '   ', content: 'Missing heading' }, { heading: 'OK', content: '' }],
+          keyPoints: [],
+          pitfalls: [],
+        },
+      ],
+    } as unknown as Track;
+
+    const errors = validateTracks([invalidSections]);
+    expect(errors.some((e) => e.includes('invalid sections (expected array)'))).toBe(true);
+    expect(errors.some((e) => e.includes('section[0]') && e.includes('missing heading or content'))).toBe(true);
+    expect(errors.some((e) => e.includes('section[1]') && e.includes('missing heading or content'))).toBe(true);
   });
 });

@@ -14,10 +14,29 @@ export function StudyNoteCard({ note }: StudyNoteCardProps) {
         <h3 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-[#f3f5f7]">
           <InlineFormattedText text={note.title} />
         </h3>
-        <p className="mt-3 text-[15px] leading-7 text-neutral-600 dark:text-[#b4bcc8]">
+        <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-neutral-600 dark:text-[#b4bcc8]">
           <InlineFormattedText text={note.summary} />
         </p>
       </div>
+
+      {note.sections && note.sections.length > 0 && (
+        <div className="space-y-4">
+          {note.sections.map((section, idx) => (
+            <section
+              key={`${section.heading}-${idx}`}
+              className="space-y-3 rounded-xl border border-neutral-200/90 border-l-2 border-l-emerald-500 bg-neutral-50/70 p-4 sm:p-5 dark:border-[#262b32] dark:border-l-emerald-500/80 dark:bg-[#161a1f]"
+            >
+              <h4 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-[#edf0f3]">
+                <InlineFormattedText text={section.heading} />
+              </h4>
+              <p className="whitespace-pre-line text-[15px] leading-7 text-neutral-700 dark:text-[#c7cfd9]">
+                <InlineFormattedText text={section.content} />
+              </p>
+              {section.codeSnippet && <CodeBlock snippet={section.codeSnippet} />}
+            </section>
+          ))}
+        </div>
+      )}
 
       {note.keyPoints.length > 0 && (
         <div className="space-y-2.5">

@@ -34,11 +34,18 @@ export interface Topic {
   description?: string;
 }
 
+export interface StudyNoteSection {
+  heading: string;
+  content: string;
+  codeSnippet?: CodeSnippet;
+}
+
 export interface StudyNote {
   id: string;
   topicId: string;
   title: string;
   summary: string;
+  sections?: StudyNoteSection[];
   keyPoints: string[];
   comparisonTable?: ComparisonTable;
   codeSnippet?: CodeSnippet;

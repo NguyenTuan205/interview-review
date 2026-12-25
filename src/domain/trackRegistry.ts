@@ -200,6 +200,20 @@ export function validateTracks(tracks: Track[]): string[] {
         if (!Array.isArray(note?.keyPoints) || !Array.isArray(note?.pitfalls)) {
           errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" missing keyPoints or pitfalls array`);
         }
+        if (note?.sections !== undefined) {
+          if (!Array.isArray(note.sections)) {
+            errors.push(`StudyNote "${note?.id ?? 'unknown'}" in "${track.id}" has invalid sections (expected array)`);
+          } else {
+            for (let i = 0; i < note.sections.length; i++) {
+              const section = note.sections[i];
+              if (!section?.heading?.trim() || !section?.content?.trim()) {
+                errors.push(
+                  `StudyNote "${note?.id ?? 'unknown'}" section[${i}] in "${track.id}" missing heading or content`
+                );
+              }
+            }
+          }
+        }
       }
     }
 

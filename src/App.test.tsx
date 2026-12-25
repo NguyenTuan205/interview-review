@@ -529,4 +529,46 @@ describe('App Shell, 2-Column Topic Layout & Flashcard-First Deck', () => {
     await user.type(searchInput, 'gil');
     expect(await screen.findByText('GIL là gì?')).toBeInTheDocument();
   });
+
+  it('renders structured StudyNote sections with inline formatting and section-level code snippets', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#java-core/notes/oop-object';
+
+    const tracksWithSections: Track[] = [
+      {
+        ...mockTracks[0],
+        studyNotes: [
+          {
+            ...mockTracks[0].studyNotes[0],
+            sections: [
+              {
+                heading: '1. Encapsulation (`private` fields)',
+                content:
+                  'Ẩn trạng thái bên trong **object** và chỉ cho phép sửa qua method kiểm soát.',
+                codeSnippet: {
+                  language: 'java',
+                  title: 'BankAccount.java',
+                  code: 'private int balance = 0;',
+                },
+              },
+            ],
+          },
+          mockTracks[0].studyNotes[1],
+        ],
+      },
+    ];
+
+    render(<App tracks={tracksWithSections} />);
+
+    expect(screen.getByText('Equals vs ==')).toBeInTheDocument();
+    const sectionHeading = screen.getByRole('heading', { name: /1\. Encapsulation/i });
+    expect(within(sectionHeading).getByText('private').tagName).toBe('CODE');
+    expect(screen.getByText('object').tagName).toBe('STRONG');
+    expect(screen.getByText('BankAccount.java')).toBeInTheDocument();
+
+    // Switching to a note without sections stays backward-compatible
+    await user.click(screen.getByRole('button', { name: /Chủ đề tiếp theo/i }));
+    expect(screen.getByText('HashMap Internals')).toBeInTheDocument();
+    expect(screen.queryByText('BankAccount.java')).not.toBeInTheDocument();
+  });
 });
